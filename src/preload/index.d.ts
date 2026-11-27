@@ -1,0 +1,99 @@
+export {}
+
+declare global {
+  type Tema = 'sistema' | 'claro' | 'escuro'
+
+  interface PaginaMeta {
+    id: string
+    titulo: string
+    icone: string
+    pai: string | null
+    filhos: string[]
+    favorito: boolean
+    criado: number
+    atualizado: number
+    lixeira?: number
+    capa?: Capa
+  }
+
+  interface Capa {
+    tipo: 'imagem' | 'gradiente'
+    valor: string
+    posY?: number
+  }
+
+  interface FotoBusca {
+    id: string
+    miniatura: string
+    grande: string
+    autor: string
+    link: string
+  }
+
+  interface ResultadoBusca {
+    fotos: FotoBusca[]
+    temMais: boolean
+    fonte: 'pixabay' | 'openverse' | 'picsum'
+  }
+
+  interface FotoGaleria {
+    id: string
+    autor: string
+  }
+
+  interface PaginaNotion {
+    chave: string
+    titulo: string
+    pai: string | null
+    md: string
+  }
+
+  interface Indice {
+    versao: number
+    raiz: string[]
+    paginas: Record<string, PaginaMeta>
+    tema: Tema
+  }
+
+  interface InfoCofre {
+    cofre: string
+    portatil: boolean
+    backup: { pasta: string; ativo: boolean; ultimo?: number; erro?: string }
+  }
+
+  interface ResultadoBackup {
+    arquivo: string
+    tamanho: number
+    novosAnexos: number
+  }
+
+  interface Window {
+    api: {
+      info: () => Promise<InfoCofre>
+      lerIndice: () => Promise<Indice | null>
+      salvarIndice: (indice: Indice) => Promise<void>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      lerPagina: (id: string) => Promise<any[] | null>
+      salvarPagina: (id: string, blocos: unknown) => Promise<void>
+      apagarPagina: (id: string) => Promise<void>
+      salvarAnexo: (dados: Uint8Array, ext: string) => Promise<string>
+      escolherCofre: () => Promise<boolean>
+      abrirCofre: () => Promise<string>
+      backupAgora: () => Promise<ResultadoBackup>
+      definirBackupAtivo: (ativo: boolean) => Promise<void>
+      escolherPastaBackup: () => Promise<boolean>
+      abrirPastaBackup: () => Promise<string>
+      restaurarBackup: () => Promise<boolean>
+      definirTema: (tema: Tema) => Promise<void>
+      aoPedirSalvar: (salvar: () => Promise<void>) => void
+      baixarImagem: (url: string) => Promise<{ dados: Uint8Array; tipo: string }>
+      listarGaleria: (pagina: number) => Promise<FotoGaleria[]>
+      buscarImagens: (termo: string, pagina: number) => Promise<ResultadoBusca>
+      bancoConectado: () => Promise<boolean>
+      salvarChaveBanco: (chave: string) => Promise<boolean>
+      notionAbrir: () => Promise<{ paginas: PaginaNotion[]; totalImagens: number } | null>
+      notionImagem: (indice: number) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | null>
+      notionFechar: () => Promise<void>
+    }
+  }
+}

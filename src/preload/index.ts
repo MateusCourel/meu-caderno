@@ -1,0 +1,39 @@
+import { contextBridge, ipcRenderer } from 'electron'
+
+const api = {
+  info: () => ipcRenderer.invoke('cofre:info'),
+  lerIndice: () => ipcRenderer.invoke('indice:ler'),
+  salvarIndice: (indice: unknown) => ipcRenderer.invoke('indice:salvar', indice),
+  lerPagina: (id: string) => ipcRenderer.invoke('pagina:ler', id),
+  salvarPagina: (id: string, blocos: unknown) => ipcRenderer.invoke('pagina:salvar', id, blocos),
+  apagarPagina: (id: string) => ipcRenderer.invoke('pagina:apagar', id),
+  salvarAnexo: (dados: Uint8Array, ext: string) => ipcRenderer.invoke('anexo:salvar', dados, ext),
+  escolherCofre: () => ipcRenderer.invoke('cofre:escolher'),
+  abrirCofre: () => ipcRenderer.invoke('cofre:abrir'),
+  backupAgora: () => ipcRenderer.invoke('backup:agora'),
+  definirBackupAtivo: (ativo: boolean) => ipcRenderer.invoke('backup:ativo', ativo),
+  escolherPastaBackup: () => ipcRenderer.invoke('backup:escolherPasta'),
+  abrirPastaBackup: () => ipcRenderer.invoke('backup:abrirPasta'),
+  restaurarBackup: () => ipcRenderer.invoke('backup:restaurar'),
+  definirTema: (tema: string) => ipcRenderer.invoke('tema:definir', tema),
+  baixarImagem: (url: string) => ipcRenderer.invoke('web:baixarImagem', url),
+  listarGaleria: (pagina: number) => ipcRenderer.invoke('galeria:listar', pagina),
+  buscarImagens: (termo: string, pagina: number) => ipcRenderer.invoke('imagens:buscar', termo, pagina),
+  bancoConectado: () => ipcRenderer.invoke('banco:status'),
+  salvarChaveBanco: (chave: string) => ipcRenderer.invoke('banco:salvarChave', chave),
+  notionAbrir: () => ipcRenderer.invoke('notion:abrir'),
+  notionImagem: (indice: number) => ipcRenderer.invoke('notion:imagem', indice),
+  notionFechar: () => ipcRenderer.invoke('notion:fechar'),
+  aoPedirSalvar: (salvar: () => Promise<void>) => {
+    ipcRenderer.removeAllListeners('app:salvar-tudo')
+    ipcRenderer.on('app:salvar-tudo', async () => {
+      try {
+        await salvar()
+      } finally {
+        ipcRenderer.send('app:pode-fechar')
+      }
+    })
+  }
+}
+
+contextBridge.exposeInMainWorld('api', api)

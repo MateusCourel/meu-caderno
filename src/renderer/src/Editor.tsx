@@ -1,0 +1,185 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { PartialBlock } from '@blocknote/core'
+import { pt } from '@blocknote/core/locales'
+import { useCreateBlockNote } from '@blocknote/react'
+import { BlockNoteView } from '@blocknote/mantine'
+import { enviarArquivo } from './anexos'
+import CapaPagina, { capaAleatoria } from './Capa'
+
+/* páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre) */
+const pendentes = new Map<string, () => Promise<void>>()
+export async function salvarPendentes(): Promise<void> {
+  await Promise.all([...pendentes.values()].map((f) => f()))
+}
+
+export interface AcoesEditor {
+  renomear: (id: string, titulo: string) => void
+  definirIcone: (id: string, icone: string) => void
+  definirCapa: (id: string, capa: Capa | undefined) => void
+  abrir: (id: string) => void
+  tocar: (id: string) => void
+}
+
+interface Props {
+  meta: PaginaMeta
+  caminho: PaginaMeta[]
+  escuro: boolean
+  acoes: AcoesEditor
+}
+
+export default function Editor(props: Props) {
+  const [blocos, setBlocos] = useState<PartialBlock[] | null | undefined>(undefined)
+  const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    let vivo = true
+    window.api
+      .lerPagina(props.meta.id)
+      .then((b) => vivo && setBlocos(b && b.length ? (b as PartialBlock[]) : null))
+      .catch((e: Error) => vivo && setErro(e.message))
+    return () => {
+      vivo = false
+    }
+  }, [props.meta.id])
+
+  // se o arquivo estiver corrompido, NÃO abre o editor (senão salvaria uma página vazia por cima)
+  if (erro) return <div className="pagina aviso">⚠ Não consegui abrir esta página: {erro}</div>
+  if (blocos === undefined) return <div className="pagina" />
+  return <EditorPagina {...props} inicial={blocos ?? undefined} />
+}
+
+function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: PartialBlock[] }) {
+  const id = meta.id
+  const editor = useCreateBlockNote({ initialContent: inicial, dictionary: pt, uploadFile: enviarArquivo })
+  const timer = useRef<number | undefined>(undefined)
+  const sujo = useRef(false)
+  const acoesRef = useRef(acoes)
+  acoesRef.current = acoes
+
+  useLayoutEffect(() => {
+    const salvar = async (): Promise<void> => {
+      window.clearTimeout(timer.current)
+      if (!sujo.current) return
+      sujo.current = false
+      const doc = editor.document // lido na hora, antes de qualquer espera
+      try {
+        await window.api.salvarPagina(id, doc)
+        acoesRef.current.tocar(id)
+      } catch (e) {
+        sujo.current = true
+        console.error('Falha ao salvar a página', e)
+      }
+    }
+    pendentes.set(id, salvar)
+    return () => {
+      pendentes.delete(id)
+      void salvar() // trocou de página: grava o que faltava
+    }
+  }, [editor, id])
+
+  const aoMudar = (): void => {
+    sujo.current = true
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => void pendentes.get(id)?.(), 600)
+  }
+
+  const irParaTexto = (): void => {
+    const primeiro = editor.document[0]
+    if (primeiro) editor.setTextCursorPosition(primeiro, 'start')
+    editor.focus()
+  }
+
+  return (
+    <>
+      <div className="barra-topo">
+        {caminho.map((p, n) => (
+          <span key={p.id}>
+            {n > 0 && <span className="sep">/</span>}
+            <button onClick={() => acoes.abrir(p.id)}>
+              {p.icone} {p.titulo || 'Sem título'}
+            </button>
+          </span>
+        ))}
+      </div>
+      {meta.capa && <CapaPagina capa={meta.capa} titulo={meta.titulo} onMudar={(c) => acoes.definirCapa(id, c)} />}
+      <div className={'pagina' + (meta.capa ? ' com-capa' : '')}>
+        <div className="cabecalho">
+          {!meta.capa && (
+            <div className="cabecalho-acoes">
+              <button onClick={() => acoes.definirCapa(id, capaAleatoria())}>🖼 Adicionar capa</button>
+            </div>
+          )}
+          <SeletorIcone icone={meta.icone} onEscolher={(i) => acoes.definirIcone(id, i)} />
+          <input
+            className="titulo"
+            value={meta.titulo}
+            placeholder="Sem título"
+            autoFocus={!meta.titulo}
+            onChange={(e) => acoes.renomear(id, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault()
+                irParaTexto()
+              }
+            }}
+          />
+        </div>
+        <BlockNoteView editor={editor} theme={escuro ? 'dark' : 'light'} onChange={aoMudar} />
+      </div>
+    </>
+  )
+}
+
+const EMOJIS = [
+  '📄', '📝', '📚', '📖', '✏️', '💡', '⭐', '🔥', '✅', '📌', '📎', '🗂️', '📁', '🧠', '💻', '🖥️',
+  '⚙️', '🔧', '🔌', '📡', '🤖', '🎯', '🎓', '🏫', '💼', '📊', '📈', '🗓️', '⏰', '🏠', '🚗', '🎵',
+  '🎮', '🍔', '☕', '🌱', '🌎', '❤️', '😀', '🚀', '🔒', '🧪', '🛠️', '📷', '✈️', '💰', '🏃', '🎨'
+]
+
+function SeletorIcone({ icone, onEscolher }: { icone: string; onEscolher: (i: string) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [proprio, setProprio] = useState('')
+  const caixa = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: MouseEvent): void => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false)
+    }
+    document.addEventListener('mousedown', fora)
+    return () => document.removeEventListener('mousedown', fora)
+  }, [aberto])
+
+  const escolher = (i: string): void => {
+    onEscolher(i)
+    setAberto(false)
+    setProprio('')
+  }
+
+  return (
+    <div className="seletor-icone" ref={caixa}>
+      <button className="icone-grande" title="Trocar ícone" onClick={() => setAberto(!aberto)}>
+        {icone || '📄'}
+      </button>
+      {aberto && (
+        <div className="popover">
+          <div className="grade-emojis">
+            {EMOJIS.map((e) => (
+              <button key={e} onClick={() => escolher(e)}>
+                {e}
+              </button>
+            ))}
+          </div>
+          <input
+            placeholder="Ou cole qualquer emoji (Win + .)"
+            value={proprio}
+            onChange={(e) => setProprio(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && proprio.trim()) escolher(proprio.trim())
+            }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,300 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import BarraLateral from './BarraLateral'
+import Editor, { salvarPendentes } from './Editor'
+import Configuracoes from './Configuracoes'
+import {
+  BOAS_VINDAS,
+  caminhoAte,
+  criarMeta,
+  desligarDoPai,
+  indiceVazio,
+  naLixeira,
+  novoId,
+  primeiraVisivel,
+  subarvore
+} from './util'
+
+export default function App() {
+  const [indice, setIndice] = useState<Indice | null>(null)
+  const [atual, setAtual] = useState<string | null>(null)
+  const [vendoLixeira, setVendoLixeira] = useState(false)
+  const [configAberta, setConfigAberta] = useState(false)
+  const [expandidos, setExpandidos] = useState<Set<string>>(
+    () => new Set<string>(JSON.parse(localStorage.getItem('expandidos') || '[]'))
+  )
+  const [sistemaEscuro, setSistemaEscuro] = useState(
+    () => matchMedia('(prefers-color-scheme: dark)').matches
+  )
+  const indiceRef = useRef<Indice | null>(null)
+  const timerIndice = useRef<number | undefined>(undefined)
+
+  /* ---------- índice (árvore de páginas) ---------- */
+  const salvarIndiceAgora = useCallback(async () => {
+    window.clearTimeout(timerIndice.current)
+    if (indiceRef.current) await window.api.salvarIndice(indiceRef.current)
+  }, [])
+
+  const alterar = useCallback((fn: (i: Indice) => void) => {
+    const base = indiceRef.current
+    if (!base) return
+    const novo = structuredClone(base)
+    fn(novo)
+    indiceRef.current = novo
+    setIndice(novo)
+    window.clearTimeout(timerIndice.current)
+    timerIndice.current = window.setTimeout(() => void window.api.salvarIndice(novo), 400)
+  }, [])
+
+  const salvarTudo = useCallback(async () => {
+    await salvarPendentes()
+    await salvarIndiceAgora()
+  }, [salvarIndiceAgora])
+
+  /* ---------- carregar ---------- */
+  useEffect(() => {
+    void (async () => {
+      let i = await window.api.lerIndice()
+      if (!i) {
+        i = indiceVazio()
+        const id = novoId()
+        i.paginas[id] = criarMeta(id, null, 'Bem-vindo ao Meu Caderno', '👋')
+        i.raiz.push(id)
+        await window.api.salvarPagina(id, BOAS_VINDAS)
+        await window.api.salvarIndice(i)
+      }
+      indiceRef.current = i
+      setIndice(i)
+      const ultima = localStorage.getItem('ultimaPagina')
+      setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
+    })()
+    window.api.aoPedirSalvar(salvarTudo)
+  }, [salvarTudo])
+
+  /* ---------- tema ---------- */
+  useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const f = (e: MediaQueryListEvent): void => setSistemaEscuro(e.matches)
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+  const tema: Tema = indice?.tema ?? 'sistema'
+  const escuro = tema === 'escuro' || (tema === 'sistema' && sistemaEscuro)
+  useEffect(() => {
+    document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro'
+  }, [escuro])
+  useEffect(() => {
+    void window.api.definirTema(tema)
+  }, [tema])
+
+  useEffect(() => {
+    localStorage.setItem('expandidos', JSON.stringify([...expandidos]))
+  }, [expandidos])
+
+  /* ---------- ações ---------- */
+  const abrir = useCallback((id: string) => {
+    setAtual(id)
+    setVendoLixeira(false)
+    localStorage.setItem('ultimaPagina', id)
+  }, [])
+
+  const novaPagina = useCallback(
+    (pai: string | null = null) => {
+      const id = novoId()
+      alterar((i) => {
+        const paiValido = pai && i.paginas[pai] ? pai : null
+        i.paginas[id] = criarMeta(id, paiValido)
+        if (paiValido) i.paginas[paiValido].filhos.push(id)
+        else i.raiz.push(id)
+      })
+      if (pai) setExpandidos((s) => new Set(s).add(pai))
+      abrir(id)
+    },
+    [alterar, abrir]
+  )
+
+  const paraLixeira = (id: string): void => {
+    if (!indice) return
+    if (atual && caminhoAte(indice, atual).some((p) => p.id === id)) {
+      const proxima = primeiraVisivel(indice, [id])
+      setAtual(proxima)
+    }
+    alterar((i) => {
+      if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
+    })
+  }
+
+  const restaurar = (id: string): void => {
+    alterar((i) => {
+      const p = i.paginas[id]
+      if (!p) return
+      delete p.lixeira
+      if (p.pai && (!i.paginas[p.pai] || naLixeira(i, p.pai))) {
+        desligarDoPai(i, id) // o pai sumiu ou está na lixeira: volta para a raiz
+        p.pai = null
+        i.raiz.push(id)
+      }
+    })
+    abrir(id)
+  }
+
+  const excluirDeVez = (ids: string[]): void => {
+    if (!indice) return
+    const todos = ids.flatMap((id) => subarvore(indice, id))
+    alterar((i) => {
+      for (const id of ids) desligarDoPai(i, id)
+      for (const id of todos) delete i.paginas[id]
+    })
+    for (const id of todos) void window.api.apagarPagina(id)
+  }
+
+  const acoesEditor = {
+    abrir,
+    renomear: (id: string, titulo: string) =>
+      alterar((i) => {
+        if (i.paginas[id]) i.paginas[id].titulo = titulo
+      }),
+    definirIcone: (id: string, icone: string) =>
+      alterar((i) => {
+        if (i.paginas[id]) i.paginas[id].icone = icone
+      }),
+    definirCapa: (id: string, capa: Capa | undefined) =>
+      alterar((i) => {
+        const p = i.paginas[id]
+        if (!p) return
+        if (capa) p.capa = capa
+        else delete p.capa
+      }),
+    tocar: (id: string) =>
+      alterar((i) => {
+        if (i.paginas[id]) i.paginas[id].atualizado = Date.now()
+      })
+  }
+
+  /* ---------- atalhos ---------- */
+  useEffect(() => {
+    const teclas = (e: KeyboardEvent): void => {
+      if (!e.ctrlKey && !e.metaKey) return
+      if (e.key.toLowerCase() === 'n') {
+        e.preventDefault()
+        novaPagina(null)
+      } else if (e.key === ',') {
+        e.preventDefault()
+        setConfigAberta(true)
+      }
+    }
+    window.addEventListener('keydown', teclas)
+    return () => window.removeEventListener('keydown', teclas)
+  }, [novaPagina])
+
+  const fecharConfig = useCallback(() => setConfigAberta(false), [])
+
+  if (!indice) return <div className="carregando">Carregando…</div>
+
+  const meta = atual ? indice.paginas[atual] : undefined
+  const lixo = Object.values(indice.paginas)
+    .filter((p) => p.lixeira)
+    .sort((a, b) => (b.lixeira ?? 0) - (a.lixeira ?? 0))
+
+  return (
+    <div className="app">
+      <BarraLateral
+        indice={indice}
+        atual={atual}
+        expandidos={expandidos}
+        vendoLixeira={vendoLixeira}
+        acoes={{
+          abrir,
+          novaPagina,
+          paraLixeira,
+          alternarFavorito: (id) =>
+            alterar((i) => {
+              if (i.paginas[id]) i.paginas[id].favorito = !i.paginas[id].favorito
+            }),
+          alternarExpandido: (id) =>
+            setExpandidos((s) => {
+              const n = new Set(s)
+              if (n.has(id)) n.delete(id)
+              else n.add(id)
+              return n
+            }),
+          verLixeira: () => setVendoLixeira(true),
+          abrirConfig: () => setConfigAberta(true)
+        }}
+      />
+
+      <main className="principal">
+        {vendoLixeira ? (
+          <div className="pagina lixeira">
+            <h1>🗑 Lixeira</h1>
+            {lixo.length === 0 ? (
+              <p className="sutil">A lixeira está vazia.</p>
+            ) : (
+              <>
+                <button
+                  className="botao perigo"
+                  onClick={() =>
+                    confirm('Apagar para sempre tudo que está na lixeira?') &&
+                    excluirDeVez(lixo.map((p) => p.id))
+                  }
+                >
+                  Esvaziar lixeira
+                </button>
+                {lixo.map((p) => (
+                  <div className="linha-lixeira" key={p.id}>
+                    <span className="nome">
+                      {p.icone} {p.titulo || 'Sem título'}
+                    </span>
+                    <span className="sutil">
+                      {new Date(p.lixeira ?? 0).toLocaleString('pt-BR')}
+                    </span>
+                    <button className="botao" onClick={() => restaurar(p.id)}>
+                      Restaurar
+                    </button>
+                    <button
+                      className="botao perigo"
+                      onClick={() =>
+                        confirm(
+                          `Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`
+                        ) && excluirDeVez([p.id])
+                      }
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        ) : meta && !naLixeira(indice, meta.id) ? (
+          <Editor
+            key={meta.id}
+            meta={meta}
+            caminho={caminhoAte(indice, meta.id)}
+            escuro={escuro}
+            acoes={acoesEditor}
+          />
+        ) : (
+          <div className="pagina vazio">
+            <p className="sutil">Nenhuma página aberta.</p>
+            <button className="botao primario" onClick={() => novaPagina(null)}>
+              ＋ Criar página
+            </button>
+          </div>
+        )}
+      </main>
+
+      {configAberta && (
+        <Configuracoes
+          tema={tema}
+          onTema={(t) =>
+            alterar((i) => {
+              i.tema = t
+            })
+          }
+          salvarTudo={salvarTudo}
+          onFechar={fecharConfig}
+        />
+      )}
+    </div>
+  )
+}
