@@ -24,6 +24,10 @@ const api = {
   notionAbrir: () => ipcRenderer.invoke('notion:abrir'),
   notionImagem: (indice: number) => ipcRenderer.invoke('notion:imagem', indice),
   notionFechar: () => ipcRenderer.invoke('notion:fechar'),
+  iaStatus: () => ipcRenderer.invoke('ia:status'),
+  iaModelos: () => ipcRenderer.invoke('ia:modelos'),
+  iaSalvar: (novo: unknown) => ipcRenderer.invoke('ia:salvar', novo),
+  iaGerar: (sistema: string, pedido: string, json: boolean) => ipcRenderer.invoke('ia:gerar', sistema, pedido, json),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.on('app:salvar-tudo', async () => {

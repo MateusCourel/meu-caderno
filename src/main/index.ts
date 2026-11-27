@@ -7,6 +7,7 @@ import { gzip, gunzip } from 'zlib'
 import { promisify } from 'util'
 import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
+import { registrarIA } from './ia'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -421,6 +422,7 @@ if (!app.requestSingleInstanceLock()) {
     registrarIPC()
     registrarImagens()
     registrarNotion()
+    registrarIA()
     criarJanela()
 
     // backup automático a cada 30 min (só se algo mudou)

@@ -506,3 +506,29 @@ button.link { padding: 0; color: var(--sutil); text-decoration: underline; font-
   font-size: 13px; line-height: 1.5;
 }
 .aviso-pexels a { color: var(--destaque); }
+
+/* ===== assistente de IA ===== */
+.barra-topo { display: flex; align-items: center; gap: 8px; }
+.trilha-itens { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barra-topo .botao-ia { padding: 4px 10px; border-radius: 6px; color: var(--sutil); flex-shrink: 0; }
+.barra-topo .botao-ia:hover { background: var(--hover); color: var(--texto); }
+.modal-ia { width: min(860px, 94vw); }
+.modos-ia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.cartao-ia {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left;
+  border: 1px solid var(--borda); border-radius: 10px; background: var(--bg);
+}
+.cartao-ia:hover { border-color: var(--destaque); }
+.cartao-icone { font-size: 26px; }
+.manual-ia textarea, .previa-ia pre {
+  width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--borda);
+  background: var(--bg); color: var(--texto); font-family: Consolas, monospace; font-size: 12px;
+}
+.manual-ia textarea { resize: vertical; }
+.previa-ia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.previa-ia h4 { margin: 0 0 6px; font-size: 13px; color: var(--sutil); }
+.previa-ia pre { height: 46vh; margin: 0; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.linha-modelo { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.linha-modelo select {
+  padding: 5px 8px; border-radius: 6px; border: 1px solid var(--borda); background: var(--bg); color: var(--texto);
+}

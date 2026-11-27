@@ -5,6 +5,7 @@ import { useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
+import Assistente from './Assistente'
 
 /* páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre) */
 const pendentes = new Map<string, () => Promise<void>>()
@@ -50,11 +51,30 @@ export default function Editor(props: Props) {
 
 function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: PartialBlock[] }) {
   const id = meta.id
-  const editor = useCreateBlockNote({ initialContent: inicial, dictionary: pt, uploadFile: enviarArquivo })
+  const editor = useCreateBlockNote({
+    initialContent: inicial,
+    dictionary: pt,
+    uploadFile: enviarArquivo,
+    // texto colado com "- ", "# ", "1. " etc. vira lista/título de verdade
+    pasteHandler: ({ defaultPasteHandler }) => defaultPasteHandler({ plainTextAsMarkdown: true })
+  })
   const timer = useRef<number | undefined>(undefined)
   const sujo = useRef(false)
   const acoesRef = useRef(acoes)
   acoesRef.current = acoes
+  const [assistente, setAssistente] = useState(false)
+
+  // Ctrl+J abre o assistente de IA
+  useEffect(() => {
+    const atalho = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault()
+        setAssistente(true)
+      }
+    }
+    window.addEventListener('keydown', atalho)
+    return () => window.removeEventListener('keydown', atalho)
+  }, [])
 
   useLayoutEffect(() => {
     const salvar = async (): Promise<void> => {
@@ -92,15 +112,21 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   return (
     <>
       <div className="barra-topo">
-        {caminho.map((p, n) => (
-          <span key={p.id}>
-            {n > 0 && <span className="sep">/</span>}
-            <button onClick={() => acoes.abrir(p.id)}>
-              {p.icone} {p.titulo || 'Sem título'}
-            </button>
-          </span>
-        ))}
+        <div className="trilha-itens">
+          {caminho.map((p, n) => (
+            <span key={p.id}>
+              {n > 0 && <span className="sep">/</span>}
+              <button onClick={() => acoes.abrir(p.id)}>
+                {p.icone} {p.titulo || 'Sem título'}
+              </button>
+            </span>
+          ))}
+        </div>
+        <button className="botao-ia" title="Assistente de IA (Ctrl+J)" onClick={() => setAssistente(true)}>
+          ✨ Assistente
+        </button>
       </div>
+      {assistente && <Assistente editor={editor} titulo={meta.titulo} onFechar={() => setAssistente(false)} />}
       {meta.capa && <CapaPagina capa={meta.capa} titulo={meta.titulo} onMudar={(c) => acoes.definirCapa(id, c)} />}
       <div className={'pagina' + (meta.capa ? ' com-capa' : '')}>
         <div className="cabecalho">

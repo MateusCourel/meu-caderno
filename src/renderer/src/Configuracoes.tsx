@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { tamanhoLegivel } from './util'
 import { importarNotion } from './importarNotion'
+import { SecaoIA } from './Assistente'
 
 interface Props {
   tema: Tema
@@ -111,6 +112,8 @@ export default function Configuracoes({ tema, onTema, salvarTudo, onFechar }: Pr
           <p className="sutil">{info.portatil ? 'Versão portátil: o cofre fica ao lado do .exe.' : 'Versão instalada.'}</p>
         </section>
 
+        <SecaoIA />
+        
         <section>
           <h3>Importar do Notion</h3>
           <p className="sutil">

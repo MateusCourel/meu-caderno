@@ -48,6 +48,12 @@ declare global {
     md: string
   }
 
+  interface StatusIA {
+    provedor: 'manual' | 'gemini'
+    modelo: string
+    temChave: boolean
+  }
+
   interface Indice {
     versao: number
     raiz: string[]
@@ -94,6 +100,10 @@ declare global {
       notionAbrir: () => Promise<{ paginas: PaginaNotion[]; totalImagens: number } | null>
       notionImagem: (indice: number) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | null>
       notionFechar: () => Promise<void>
+      iaStatus: () => Promise<StatusIA>
+      iaModelos: () => Promise<string[]>
+      iaSalvar: (novo: { provedor?: 'manual' | 'gemini'; chave?: string; modelo?: string }) => Promise<StatusIA>
+      iaGerar: (sistema: string, pedido: string, json: boolean) => Promise<string>
     }
   }
 }
