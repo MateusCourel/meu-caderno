@@ -32,11 +32,11 @@ npm run build:win  # gera o instalador e a versão portátil em /dist
 
 ## 🚧 Próximos passos
 
-- [ ] Assistente de IA para organizar páginas sem alterar o texto
+- [x] Assistente de IA para organizar páginas sem alterar o texto
 - [ ] Busca rápida no conteúdo (Ctrl+K)
 - [ ] Links entre páginas e backlinks
 - [ ] Templates e nota do dia
 
 ---
 
-Feito por **Mateus Antonio Courel** — estudante da Fatec Botucatu.
+Feito por **Mateus Antonio Courel**.
