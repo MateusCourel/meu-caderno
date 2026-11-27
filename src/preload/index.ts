@@ -28,6 +28,11 @@ const api = {
   iaModelos: () => ipcRenderer.invoke('ia:modelos'),
   iaSalvar: (novo: unknown) => ipcRenderer.invoke('ia:salvar', novo),
   iaGerar: (sistema: string, pedido: string, json: boolean) => ipcRenderer.invoke('ia:gerar', sistema, pedido, json),
+  exportarSalvar: (nome: string, formato: string, conteudo: string | Uint8Array) =>
+    ipcRenderer.invoke('exportar:salvar', nome, formato, conteudo),
+  exportarAbrir: (caminho: string) => ipcRenderer.invoke('exportar:abrir', caminho),
+  exportarMostrar: (caminho: string) => ipcRenderer.invoke('exportar:mostrar', caminho),
+  anexoLer: (url: string) => ipcRenderer.invoke('anexo:ler', url),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.on('app:salvar-tudo', async () => {

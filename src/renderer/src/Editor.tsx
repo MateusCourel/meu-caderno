@@ -6,6 +6,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
+import MenuExportar from './MenuExportar'
 
 /* páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre) */
 const pendentes = new Map<string, () => Promise<void>>()
@@ -122,6 +123,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
             </span>
           ))}
         </div>
+        <MenuExportar editor={editor} titulo={meta.titulo} icone={meta.icone} />
         <button className="botao-ia" title="Assistente de IA (Ctrl+J)" onClick={() => setAssistente(true)}>
           ✨ Assistente
         </button>

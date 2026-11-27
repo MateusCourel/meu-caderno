@@ -532,3 +532,22 @@ button.link { padding: 0; color: var(--sutil); text-decoration: underline; font-
 .linha-modelo select {
   padding: 5px 8px; border-radius: 6px; border: 1px solid var(--borda); background: var(--bg); color: var(--texto);
 }
+
+/* ===== exportar ===== */
+.modal a { color: var(--destaque); }
+.modal a:hover { text-decoration: underline; }
+.menu-exportar { position: relative; flex-shrink: 0; }
+.popover-exportar {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: 330px; padding: 6px;
+  background: var(--modal); border: 1px solid var(--borda); border-radius: 10px; box-shadow: var(--sombra);
+  color: var(--texto); font-size: 13px;
+}
+.popover-exportar > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; text-align: left;
+}
+.popover-exportar > button:hover { background: var(--hover); }
+.popover-exportar b { display: block; font-size: 14px; }
+.popover-exportar small { color: var(--sutil); }
+.fmt-icone { font-size: 20px; }
+.aviso-salvo { padding: 12px; }
+.aviso-salvo p { margin: 0 0 6px; }

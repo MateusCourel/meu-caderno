@@ -104,6 +104,10 @@ declare global {
       iaModelos: () => Promise<string[]>
       iaSalvar: (novo: { provedor?: 'manual' | 'gemini'; chave?: string; modelo?: string }) => Promise<StatusIA>
       iaGerar: (sistema: string, pedido: string, json: boolean) => Promise<string>
+      exportarSalvar: (nome: string, formato: string, conteudo: string | Uint8Array) => Promise<string | null>
+      exportarAbrir: (caminho: string) => Promise<string>
+      exportarMostrar: (caminho: string) => Promise<void>
+      anexoLer: (url: string) => Promise<{ dados: Uint8Array; tipo: string } | null>
     }
   }
 }
