@@ -108,6 +108,7 @@ declare global {
       exportarAbrir: (caminho: string) => Promise<string>
       exportarMostrar: (caminho: string) => Promise<void>
       anexoLer: (url: string) => Promise<{ dados: Uint8Array; tipo: string } | null>
+      buscaTextos: () => Promise<Record<string, string>>
     }
   }
 }

@@ -9,6 +9,7 @@ import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
+import { registrarBusca } from './busca'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -425,6 +426,7 @@ if (!app.requestSingleInstanceLock()) {
     registrarNotion()
     registrarIA()
     registrarExportar(dirAnexos)
+    registrarBusca(dirPaginas)
     criarJanela()
 
     // backup automático a cada 30 min (só se algo mudou)

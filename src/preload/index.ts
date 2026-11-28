@@ -33,6 +33,7 @@ const api = {
   exportarAbrir: (caminho: string) => ipcRenderer.invoke('exportar:abrir', caminho),
   exportarMostrar: (caminho: string) => ipcRenderer.invoke('exportar:mostrar', caminho),
   anexoLer: (url: string) => ipcRenderer.invoke('anexo:ler', url),
+  buscaTextos: () => ipcRenderer.invoke('busca:textos'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.on('app:salvar-tudo', async () => {

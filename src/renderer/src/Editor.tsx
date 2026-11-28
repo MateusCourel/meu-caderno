@@ -7,6 +7,7 @@ import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
+import { atualizarBusca } from './busca'
 
 /* páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre) */
 const pendentes = new Map<string, () => Promise<void>>()
@@ -83,6 +84,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
       if (!sujo.current) return
       sujo.current = false
       const doc = editor.document // lido na hora, antes de qualquer espera
+      atualizarBusca(id, doc)
       try {
         await window.api.salvarPagina(id, doc)
         acoesRef.current.tocar(id)

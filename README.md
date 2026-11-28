@@ -34,7 +34,7 @@ npm run build:win  # gera o instalador e a versão portátil em /dist
 ## 🚧 Próximos passos
 
 - [x] Assistente de IA para organizar páginas sem alterar o texto
-- [ ] Busca rápida no conteúdo (Ctrl+K)
+- [x] Busca rápida no conteúdo (Ctrl+K)
 - [ ] Links entre páginas e backlinks
 - [ ] Templates e nota do dia
 

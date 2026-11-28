@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import type { ReactNode, MouseEvent } from 'react'
-import { naLixeira } from './util'
+import type { ReactNode, MouseEvent, DragEvent } from 'react'
+import { caminhoAte, naLixeira } from './util'
+
+export type PosicaoSoltar = 'antes' | 'depois' | 'dentro' | 'raiz'
 
 export interface AcoesBarra {
   abrir: (id: string) => void
@@ -8,6 +10,8 @@ export interface AcoesBarra {
   paraLixeira: (id: string) => void
   alternarFavorito: (id: string) => void
   alternarExpandido: (id: string) => void
+  mover: (id: string, alvo: string | null, posicao: PosicaoSoltar) => void
+  abrirBusca: () => void
   verLixeira: () => void
   abrirConfig: () => void
 }
@@ -21,9 +25,10 @@ interface Props {
 }
 
 export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, acoes }: Props) {
-  const [filtro, setFiltro] = useState('')
-  const vivas = (ids: string[]): string[] =>
-    ids.filter((id) => indice.paginas[id] && !indice.paginas[id].lixeira)
+  const [arrastando, setArrastando] = useState<string | null>(null)
+  const [alvo, setAlvo] = useState<{ id: string; pos: PosicaoSoltar } | null>(null)
+
+  const vivas = (ids: string[]): string[] => ids.filter((id) => indice.paginas[id] && !indice.paginas[id].lixeira)
   const paginas = Object.values(indice.paginas)
   const favoritos = paginas.filter((p) => p.favorito && !naLixeira(indice, p.id))
   const qtdLixeira = paginas.filter((p) => p.lixeira).length
@@ -33,40 +38,66 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
     f()
   }
 
+  // não deixa soltar uma página dentro dela mesma ou de uma subpágina dela
+  const podeSoltarEm = (id: string): boolean =>
+    !!arrastando && !caminhoAte(indice, id).some((p) => p.id === arrastando)
+
+  const fimArraste = (): void => {
+    setArrastando(null)
+    setAlvo(null)
+  }
+
+  const sobre = (e: DragEvent, id: string): void => {
+    if (!podeSoltarEm(id)) return
+    e.preventDefault()
+    const r = e.currentTarget.getBoundingClientRect()
+    const y = e.clientY - r.top
+    const pos: PosicaoSoltar = y < r.height * 0.28 ? 'antes' : y > r.height * 0.72 ? 'depois' : 'dentro'
+    if (alvo?.id !== id || alvo.pos !== pos) setAlvo({ id, pos })
+  }
+
+  const soltar = (e: DragEvent): void => {
+    e.preventDefault()
+    if (arrastando && alvo) acoes.mover(arrastando, alvo.id, alvo.pos)
+    fimArraste()
+  }
+
   const item = (id: string, nivel: number, arvore: boolean, prefixo: string): ReactNode => {
     const p = indice.paginas[id]
     if (!p) return null
     const filhos = arvore ? vivas(p.filhos) : []
     const aberto = expandidos.has(id)
+    const marcado = arvore && alvo?.id === id ? ' soltar-' + alvo.pos : ''
     return (
       <div key={prefixo + id}>
         <div
-          className={'item' + (id === atual && !vendoLixeira ? ' ativo' : '')}
+          className={'item' + (id === atual && !vendoLixeira ? ' ativo' : '') + (arrastando === id ? ' arrastando' : '') + marcado}
           style={{ paddingLeft: 6 + nivel * 14 }}
           onClick={() => acoes.abrir(id)}
+          draggable={arvore}
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/plain', id)
+            e.dataTransfer.effectAllowed = 'move'
+            setArrastando(id)
+          }}
+          onDragEnd={fimArraste}
+          onDragOver={arvore ? (e) => sobre(e, id) : undefined}
+          onDragLeave={() => alvo?.id === id && setAlvo(null)}
+          onDrop={arvore ? soltar : undefined}
         >
-          <button
-            className="seta"
-            onClick={(e) => parar(e, () => filhos.length && acoes.alternarExpandido(id))}
-          >
+          <button className="seta" onClick={(e) => parar(e, () => filhos.length && acoes.alternarExpandido(id))}>
             {filhos.length ? (aberto ? '▾' : '▸') : ''}
           </button>
           <span className="ic">{p.icone}</span>
           <span className="tt">{p.titulo || 'Sem título'}</span>
           <span className="acoes">
-            <button
-              title={p.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
-              onClick={(e) => parar(e, () => acoes.alternarFavorito(id))}
-            >
+            <button title={p.favorito ? 'Tirar dos favoritos' : 'Favoritar'} onClick={(e) => parar(e, () => acoes.alternarFavorito(id))}>
               {p.favorito ? '★' : '☆'}
             </button>
             <button title="Nova subpágina" onClick={(e) => parar(e, () => acoes.novaPagina(id))}>
               ＋
             </button>
-            <button
-              title="Mover para a lixeira"
-              onClick={(e) => parar(e, () => acoes.paraLixeira(id))}
-            >
+            <button title="Mover para a lixeira" onClick={(e) => parar(e, () => acoes.paraLixeira(id))}>
               🗑
             </button>
           </span>
@@ -76,45 +107,36 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
     )
   }
 
-  const busca = filtro.trim().toLowerCase()
-  const encontrados = busca
-    ? paginas.filter(
-        (p) => !naLixeira(indice, p.id) && (p.titulo || 'sem título').toLowerCase().includes(busca)
-      )
-    : []
-
   return (
     <aside className="lateral">
       <div className="logo">📓 Meu Caderno</div>
-      <input
-        className="busca"
-        placeholder="🔍 Buscar página..."
-        value={filtro}
-        onChange={(e) => setFiltro(e.target.value)}
-      />
+      <button className="busca botao-busca" onClick={acoes.abrirBusca}>
+        🔍 Buscar <kbd>Ctrl+K</kbd>
+      </button>
       <button className="lat-botao" onClick={() => acoes.novaPagina(null)}>
         ＋ Nova página
       </button>
 
       <div className="lista">
-        {busca ? (
-          encontrados.length ? (
-            encontrados.map((p) => item(p.id, 0, false, 'b-'))
-          ) : (
-            <div className="sutil pad">Nada encontrado</div>
-          )
-        ) : (
+        {favoritos.length > 0 && (
           <>
-            {favoritos.length > 0 && (
-              <>
-                <div className="secao">Favoritos</div>
-                {favoritos.map((p) => item(p.id, 0, false, 'f-'))}
-              </>
-            )}
-            <div className="secao">Páginas</div>
-            {vivas(indice.raiz).map((id) => item(id, 0, true, 'a-'))}
+            <div className="secao">Favoritos</div>
+            {favoritos.map((p) => item(p.id, 0, false, 'f-'))}
           </>
         )}
+        <div
+          className={'secao' + (arrastando ? ' soltar-raiz' : '')}
+          title={arrastando ? 'Solte aqui para mover para o nível principal' : undefined}
+          onDragOver={(e) => arrastando && e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (arrastando) acoes.mover(arrastando, null, 'raiz')
+            fimArraste()
+          }}
+        >
+          Páginas
+        </div>
+        {vivas(indice.raiz).map((id) => item(id, 0, true, 'a-'))}
       </div>
 
       <div className="rodape-lateral">

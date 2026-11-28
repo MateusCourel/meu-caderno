@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import BarraLateral from './BarraLateral'
 import Editor, { salvarPendentes } from './Editor'
 import Configuracoes from './Configuracoes'
+import Paleta from './Paleta'
+import type { PosicaoSoltar } from './BarraLateral'
 import {
   BOAS_VINDAS,
   caminhoAte,
@@ -19,12 +21,11 @@ export default function App() {
   const [atual, setAtual] = useState<string | null>(null)
   const [vendoLixeira, setVendoLixeira] = useState(false)
   const [configAberta, setConfigAberta] = useState(false)
+  const [paletaAberta, setPaletaAberta] = useState(false)
   const [expandidos, setExpandidos] = useState<Set<string>>(
     () => new Set<string>(JSON.parse(localStorage.getItem('expandidos') || '[]'))
   )
-  const [sistemaEscuro, setSistemaEscuro] = useState(
-    () => matchMedia('(prefers-color-scheme: dark)').matches
-  )
+  const [sistemaEscuro, setSistemaEscuro] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const indiceRef = useRef<Indice | null>(null)
   const timerIndice = useRef<number | undefined>(undefined)
 
@@ -98,11 +99,11 @@ export default function App() {
   }, [])
 
   const novaPagina = useCallback(
-    (pai: string | null = null) => {
+    (pai: string | null = null, titulo = '') => {
       const id = novoId()
       alterar((i) => {
         const paiValido = pai && i.paginas[pai] ? pai : null
-        i.paginas[id] = criarMeta(id, paiValido)
+        i.paginas[id] = criarMeta(id, paiValido, titulo)
         if (paiValido) i.paginas[paiValido].filhos.push(id)
         else i.raiz.push(id)
       })
@@ -121,6 +122,34 @@ export default function App() {
     alterar((i) => {
       if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
     })
+  }
+
+  /* arrastar na barra lateral: antes/depois de outra página, dentro dela, ou no nível principal */
+  const moverPagina = (id: string, alvo: string | null, pos: PosicaoSoltar): void => {
+    if (!indice || id === alvo) return
+    if (alvo && caminhoAte(indice, alvo).some((p) => p.id === id)) return // não move para dentro de si mesma
+    alterar((i) => {
+      const p = i.paginas[id]
+      if (!p) return
+      desligarDoPai(i, id)
+      if (pos === 'raiz' || !alvo || !i.paginas[alvo]) {
+        p.pai = null
+        i.raiz.push(id)
+        return
+      }
+      const a = i.paginas[alvo]
+      if (pos === 'dentro') {
+        p.pai = alvo
+        a.filhos.push(id)
+        return
+      }
+      const paiAlvo = a.pai && i.paginas[a.pai] ? a.pai : null
+      const lista = paiAlvo ? i.paginas[paiAlvo].filhos : i.raiz
+      const k = lista.indexOf(alvo)
+      lista.splice(pos === 'antes' ? k : k + 1, 0, id)
+      p.pai = paiAlvo
+    })
+    if (pos === 'dentro' && alvo) setExpandidos((s) => new Set(s).add(alvo))
   }
 
   const restaurar = (id: string): void => {
@@ -177,6 +206,9 @@ export default function App() {
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
         novaPagina(null)
+      } else if (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setPaletaAberta((a) => !a)
       } else if (e.key === ',') {
         e.preventDefault()
         setConfigAberta(true)
@@ -217,6 +249,8 @@ export default function App() {
               else n.add(id)
               return n
             }),
+          mover: moverPagina,
+          abrirBusca: () => setPaletaAberta(true),
           verLixeira: () => setVendoLixeira(true),
           abrirConfig: () => setConfigAberta(true)
         }}
@@ -232,10 +266,7 @@ export default function App() {
               <>
                 <button
                   className="botao perigo"
-                  onClick={() =>
-                    confirm('Apagar para sempre tudo que está na lixeira?') &&
-                    excluirDeVez(lixo.map((p) => p.id))
-                  }
+                  onClick={() => confirm('Apagar para sempre tudo que está na lixeira?') && excluirDeVez(lixo.map((p) => p.id))}
                 >
                   Esvaziar lixeira
                 </button>
@@ -244,19 +275,13 @@ export default function App() {
                     <span className="nome">
                       {p.icone} {p.titulo || 'Sem título'}
                     </span>
-                    <span className="sutil">
-                      {new Date(p.lixeira ?? 0).toLocaleString('pt-BR')}
-                    </span>
+                    <span className="sutil">{new Date(p.lixeira ?? 0).toLocaleString('pt-BR')}</span>
                     <button className="botao" onClick={() => restaurar(p.id)}>
                       Restaurar
                     </button>
                     <button
                       className="botao perigo"
-                      onClick={() =>
-                        confirm(
-                          `Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`
-                        ) && excluirDeVez([p.id])
-                      }
+                      onClick={() => confirm(`Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`) && excluirDeVez([p.id])}
                     >
                       Excluir
                     </button>
@@ -266,13 +291,7 @@ export default function App() {
             )}
           </div>
         ) : meta && !naLixeira(indice, meta.id) ? (
-          <Editor
-            key={meta.id}
-            meta={meta}
-            caminho={caminhoAte(indice, meta.id)}
-            escuro={escuro}
-            acoes={acoesEditor}
-          />
+          <Editor key={meta.id} meta={meta} caminho={caminhoAte(indice, meta.id)} escuro={escuro} acoes={acoesEditor} />
         ) : (
           <div className="pagina vazio">
             <p className="sutil">Nenhuma página aberta.</p>
@@ -282,6 +301,21 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {paletaAberta && (
+        <Paleta
+          indice={indice}
+          onAbrir={abrir}
+          onNova={(titulo) => novaPagina(null, titulo)}
+          onConfig={() => setConfigAberta(true)}
+          onAlternarTema={() =>
+            alterar((i) => {
+              i.tema = escuro ? 'claro' : 'escuro'
+            })
+          }
+          onFechar={() => setPaletaAberta(false)}
+        />
+      )}
 
       {configAberta && (
         <Configuracoes
