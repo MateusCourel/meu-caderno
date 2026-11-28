@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import { tamanhoLegivel } from './util'
 import { importarNotion } from './importarNotion'
+import type { AlterarIndice } from './importarNotion'
 import { SecaoIA } from './Assistente'
 
 interface Props {
   tema: Tema
   onTema: (t: Tema) => void
   salvarTudo: () => Promise<void>
+  alterarIndice: AlterarIndice
   onFechar: () => void
 }
 
 const dataHora = (ts?: number): string => (ts ? new Date(ts).toLocaleString('pt-BR') : 'nunca')
 
-export default function Configuracoes({ tema, onTema, salvarTudo, onFechar }: Props) {
+export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice, onFechar }: Props) {
   const [info, setInfo] = useState<InfoCofre | null>(null)
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -64,13 +66,14 @@ export default function Configuracoes({ tema, onTema, salvarTudo, onFechar }: Pr
   const importar = (): Promise<void> =>
     tarefa(async () => {
       await salvarTudo()
-      const n = await importarNotion(setMsg)
+      const n = await importarNotion(setMsg, alterarIndice)
       if (n === 0) {
         setMsg('')
         return
       }
-      setMsg(`✓ ${n} página(s) importada(s)! Recarregando…`)
-      setTimeout(() => location.reload(), 900)
+      setMsg('Salvando…')
+      await salvarTudo() // grava já o índice da memória (com as páginas importadas)
+      setMsg(`✓ ${n} página(s) importada(s)! Elas já estão na barra lateral.`)
     })
 
   if (!info) return null

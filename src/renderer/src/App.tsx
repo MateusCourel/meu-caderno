@@ -326,6 +326,7 @@ export default function App() {
             })
           }
           salvarTudo={salvarTudo}
+          alterarIndice={alterar}
           onFechar={fecharConfig}
         />
       )}
