@@ -186,31 +186,126 @@ async function rotacionar(pasta: string): Promise<void> {
   for (const f of arqs) if (!manter.has(f)) await fs.unlink(join(pasta, f)).catch(() => undefined)
 }
 
-async function restaurarBackup(arquivo: string): Promise<void> {
-  const pacote = JSON.parse((await gunzipP(await fs.readFile(arquivo))).toString('utf8'))
-  if (pacote?.formato !== 'meu-caderno-backup' || !pacote.indice)
-    throw new Error('Esse arquivo não é um backup do Meu Caderno.')
+const ehObjeto = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
 
-  // segurança: antes de restaurar, guarda o estado atual como um backup novo
+interface BackupValidado {
+  indice: Record<string, unknown>
+  paginas: [string, string][] // [id, conteúdo já em JSON]
+}
+
+/* lê, descompacta e confere o backup inteiro. Não mexe em nada do cofre:
+   se algo estiver errado, lança um erro com mensagem clara. */
+async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
+  const invalido = (motivo: string): Error =>
+    new Error('Backup inválido: ' + motivo + ' Nada foi alterado no seu caderno.')
+
+  let pacote: unknown
+  try {
+    const gz = await fs.readFile(arquivo)
+    // limite para um arquivo malicioso não "explodir" na memória ao descompactar
+    const texto = (await gunzipP(gz, { maxOutputLength: 512 * 1024 * 1024 })).toString('utf8')
+    pacote = JSON.parse(texto)
+  } catch {
+    throw invalido('o arquivo está corrompido, não é um .gz do Meu Caderno ou é grande demais.')
+  }
+
+  if (!ehObjeto(pacote) || pacote.formato !== 'meu-caderno-backup')
+    throw new Error('Esse arquivo não é um backup do Meu Caderno. Nada foi alterado no seu caderno.')
+
+  // índice: { raiz: string[], paginas: { [id]: { id, pai, filhos, ... } } }
+  const indice = pacote.indice
+  if (!ehObjeto(indice)) throw invalido('o índice das páginas está ausente.')
+  if (!Array.isArray(indice.raiz) || !indice.raiz.every(idValido))
+    throw invalido('a lista de páginas principais do índice está com formato errado.')
+  if (!ehObjeto(indice.paginas)) throw invalido('a lista de páginas do índice está com formato errado.')
+  for (const [id, meta] of Object.entries(indice.paginas)) {
+    if (!idValido(id)) throw invalido(`o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`)
+    if (
+      !ehObjeto(meta) ||
+      meta.id !== id ||
+      !(meta.pai === null || meta.pai === undefined || idValido(meta.pai)) ||
+      !Array.isArray(meta.filhos) ||
+      !meta.filhos.every(idValido)
+    )
+      throw invalido(`os dados da página "${id}" no índice estão com formato errado.`)
+  }
+
+  // conteúdo das páginas: { [id]: { blocos: [...] } }
+  if (!ehObjeto(pacote.paginas)) throw invalido('o conteúdo das páginas está ausente.')
+  const paginas: [string, string][] = []
+  for (const [id, conteudo] of Object.entries(pacote.paginas)) {
+    if (!idValido(id)) throw invalido(`há uma página com id inválido ("${String(id).slice(0, 40)}").`)
+    if (!ehObjeto(conteudo) || !Array.isArray(conteudo.blocos))
+      throw invalido(`o conteúdo da página "${id}" está com formato errado.`)
+    paginas.push([id, JSON.stringify(conteudo)])
+  }
+
+  return { indice, paginas }
+}
+
+async function restaurarBackup(arquivo: string): Promise<void> {
+  // 1) valida TUDO antes de tocar no cofre
+  const { indice, paginas } = await lerBackupValidado(arquivo)
+
+  // 2) segurança: guarda o estado atual como um backup novo
   if (existsSync(arqIndice())) await fazerBackup()
 
-  for (const f of await fs.readdir(dirPaginas()))
-    await fs.unlink(join(dirPaginas(), f)).catch(() => undefined)
-  for (const [id, conteudo] of Object.entries(pacote.paginas as Record<string, unknown>)) {
-    if (idValido(id))
-      await gravarAtomico(join(dirPaginas(), id + '.json'), JSON.stringify(conteudo))
+  // 3) grava as páginas restauradas numa pasta temporária dentro do cofre
+  //    (mesmo disco, para a troca no fim ser um simples "renomear")
+  const sufixo = randomBytes(4).toString('hex')
+  const dirNovo = join(cofre(), 'paginas.restaurando-' + sufixo)
+  const dirAntigo = join(cofre(), 'paginas.antigo-' + sufixo)
+  try {
+    await fs.mkdir(dirNovo)
+    for (const [id, json] of paginas) await fs.writeFile(join(dirNovo, id + '.json'), json)
+  } catch (e) {
+    await fs.rm(dirNovo, { recursive: true, force: true }).catch(() => undefined)
+    throw new Error(
+      'Não consegui preparar a restauração (' + (e as Error).message + '). Nada foi alterado no seu caderno.',
+      { cause: e }
+    )
   }
-  await gravarAtomico(arqIndice(), JSON.stringify(pacote.indice))
 
-  // traz de volta anexos que estiverem faltando (pasta "anexos" ao lado da pasta "versoes")
+  // 4) troca as pastas: paginas -> paginas.antigo, paginas.restaurando -> paginas
+  try {
+    await fs.rename(dirPaginas(), dirAntigo)
+  } catch (e) {
+    await fs.rm(dirNovo, { recursive: true, force: true }).catch(() => undefined)
+    throw new Error(
+      'Não consegui substituir as páginas (' +
+        (e as Error).message +
+        '). Feche programas que possam estar usando a pasta do cofre (OneDrive, antivírus, Explorer) e tente de novo. Nada foi alterado no seu caderno.',
+      { cause: e }
+    )
+  }
+  try {
+    await fs.rename(dirNovo, dirPaginas())
+    await gravarAtomico(arqIndice(), JSON.stringify(indice))
+  } catch (e) {
+    // desfaz: devolve a pasta antiga para o lugar (o índice antigo não foi trocado)
+    await fs.rm(dirPaginas(), { recursive: true, force: true }).catch(() => undefined)
+    await fs.rename(dirAntigo, dirPaginas()).catch(() => undefined)
+    await fs.rm(dirNovo, { recursive: true, force: true }).catch(() => undefined)
+    throw new Error(
+      'A restauração falhou no meio (' + (e as Error).message + ') e foi desfeita. Suas páginas atuais continuam como estavam.',
+      { cause: e }
+    )
+  }
+  // deu certo: descarta as páginas antigas (elas estão no backup feito no passo 2)
+  await fs.rm(dirAntigo, { recursive: true, force: true }).catch(() => undefined)
+  alterado = true
+
+  // 5) traz de volta anexos que estiverem faltando (pasta "anexos" ao lado da pasta "versoes").
+  //    As páginas já foram restauradas: um anexo com problema não desfaz a restauração.
   const anexosBk = join(dirname(dirname(arquivo)), 'anexos')
   if (existsSync(anexosBk)) {
-    for (const f of await fs.readdir(anexosBk)) {
-      const d = join(dirAnexos(), f)
-      if (!existsSync(d)) await fs.copyFile(join(anexosBk, f), d)
+    for (const f of await fs.readdir(anexosBk).catch(() => [] as string[])) {
+      const d = join(dirAnexos(), basename(f))
+      if (!existsSync(d))
+        await fs.copyFile(join(anexosBk, f), d).catch((e) => console.error('Anexo não restaurado', f, e))
     }
   }
-  alterado = true
 }
 
 /* =========================================================
