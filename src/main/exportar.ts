@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
-import { basename, dirname, extname, join } from 'path'
+import { basename, dirname, extname, join, resolve } from 'path'
 import { randomBytes } from 'crypto'
 import { tratar } from './seguranca'
 
@@ -30,7 +30,19 @@ const MIME: Record<string, string> = {
 const RE_ANEXO = /cofre:\/\/anexo\/([A-Za-z0-9._-]+)/g
 let pastaAnexos = ''
 
-const nomeSeguro = (n: string): string => n.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Sem título'
+/* arquivos que o app exportou nesta sessão: só esses podem ser abertos/mostrados
+   (assim a interface não consegue pedir para abrir um caminho qualquer, como um .exe) */
+const exportados = new Set<string>()
+const chaveCaminho = (c: string): string =>
+  process.platform === 'win32' ? resolve(c).toLowerCase() : resolve(c)
+
+function caminhoExportado(caminho: unknown): string {
+  if (typeof caminho !== 'string' || !exportados.has(chaveCaminho(caminho)))
+    throw new Error('Esse arquivo não foi exportado pelo app nesta sessão.')
+  return caminho
+}
+
+const nomeSeguro =(n: string): string => n.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Sem título'
 
 async function escolherDestino(janela: BrowserWindow | null, nome: string, ext: string): Promise<string | null> {
   const r = await dialog.showSaveDialog(janela!, {
@@ -107,6 +119,7 @@ export function registrarExportar(dirAnexos: () => string): void {
     } else {
       await fs.writeFile(destino, String(conteudo), 'utf8')
     }
+    exportados.add(chaveCaminho(destino)) // só depois de gravar com sucesso
     return destino
   })
 
@@ -122,6 +135,6 @@ export function registrarExportar(dirAnexos: () => string): void {
     }
   })
 
-  tratar('exportar:abrir', (_e, caminho: string) => shell.openPath(String(caminho)))
-  tratar('exportar:mostrar', (_e, caminho: string) => shell.showItemInFolder(String(caminho)))
+  tratar('exportar:abrir', (_e, caminho: unknown) => shell.openPath(caminhoExportado(caminho)))
+  tratar('exportar:mostrar', (_e, caminho: unknown) => shell.showItemInFolder(caminhoExportado(caminho)))
 }
