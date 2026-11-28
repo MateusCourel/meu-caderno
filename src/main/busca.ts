@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron'
+import { tratar } from './seguranca'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 
@@ -33,7 +33,7 @@ export function textoDosBlocos(blocos: any[]): string {
 }
 
 export function registrarBusca(dirPaginas: () => string): void {
-  ipcMain.handle('busca:textos', async () => {
+  tratar('busca:textos', async () => {
     const r: Record<string, string> = {}
     for (const f of await fs.readdir(dirPaginas())) {
       if (!f.endsWith('.json')) continue

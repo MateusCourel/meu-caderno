@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, dialog, protocol, net, shell, nativeTheme } from 'electron'
 import { join, basename, dirname } from 'path'
 import { promises as fs, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { pathToFileURL } from 'url'
@@ -10,6 +10,7 @@ import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca } from './busca'
+import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -226,39 +227,39 @@ protocol.registerSchemesAsPrivileged([
    IPC (a "ponte" entre a interface e os arquivos)
    ========================================================= */
 function registrarIPC(): void {
-  ipcMain.handle('cofre:info', () => ({
+  tratar('cofre:info', () => ({
     cofre: cofre(),
     portatil: PORTATIL,
     backup: config.backup
   }))
 
-  ipcMain.handle('indice:ler', async () => {
+  tratar('indice:ler', async () => {
     if (!existsSync(arqIndice())) return null
     return JSON.parse(await fs.readFile(arqIndice(), 'utf8'))
   })
-  ipcMain.handle('indice:salvar', async (_e, indice: unknown) => {
+  tratar('indice:salvar', async (_e, indice: unknown) => {
     await gravarAtomico(arqIndice(), JSON.stringify(indice))
     alterado = true
   })
 
-  ipcMain.handle('pagina:ler', async (_e, id: unknown) => {
+  tratar('pagina:ler', async (_e, id: unknown) => {
     if (!idValido(id)) return null
     const arq = join(dirPaginas(), id + '.json')
     if (!existsSync(arq)) return null
     return JSON.parse(await fs.readFile(arq, 'utf8')).blocos ?? null
   })
-  ipcMain.handle('pagina:salvar', async (_e, id: unknown, blocos: unknown) => {
+  tratar('pagina:salvar', async (_e, id: unknown, blocos: unknown) => {
     if (!idValido(id)) throw new Error('id inválido')
     await gravarAtomico(join(dirPaginas(), id + '.json'), JSON.stringify({ blocos }))
     alterado = true
   })
-  ipcMain.handle('pagina:apagar', async (_e, id: unknown) => {
+  tratar('pagina:apagar', async (_e, id: unknown) => {
     if (!idValido(id)) return
     await fs.unlink(join(dirPaginas(), id + '.json')).catch(() => undefined)
     alterado = true
   })
 
-  ipcMain.handle('anexo:salvar', async (_e, dados: Uint8Array, ext: string) => {
+  tratar('anexo:salvar', async (_e, dados: Uint8Array, ext: string) => {
     const buf = Buffer.from(dados)
     const hash = createHash('sha256').update(buf).digest('hex').slice(0, 32)
     const nome =
@@ -274,7 +275,7 @@ function registrarIPC(): void {
     return 'cofre://anexo/' + nome
   })
 
-  ipcMain.handle('cofre:escolher', async () => {
+  tratar('cofre:escolher', async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: 'Escolha a pasta do cofre',
       defaultPath: cofre(),
@@ -286,14 +287,14 @@ function registrarIPC(): void {
     salvarConfig()
     return true
   })
-  ipcMain.handle('cofre:abrir', () => shell.openPath(cofre()))
+  tratar('cofre:abrir', () => shell.openPath(cofre()))
 
-  ipcMain.handle('backup:agora', () => fazerBackup())
-  ipcMain.handle('backup:ativo', (_e, ativo: boolean) => {
+  tratar('backup:agora', () => fazerBackup())
+  tratar('backup:ativo', (_e, ativo: boolean) => {
     config.backup.ativo = !!ativo
     salvarConfig()
   })
-  ipcMain.handle('backup:escolherPasta', async () => {
+  tratar('backup:escolherPasta', async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: 'Escolha onde guardar os backups',
       defaultPath: config.backup.pasta,
@@ -304,11 +305,11 @@ function registrarIPC(): void {
     salvarConfig()
     return true
   })
-  ipcMain.handle('backup:abrirPasta', async () => {
+  tratar('backup:abrirPasta', async () => {
     await fs.mkdir(config.backup.pasta, { recursive: true })
     return shell.openPath(config.backup.pasta)
   })
-  ipcMain.handle('backup:restaurar', async () => {
+  tratar('backup:restaurar', async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: 'Escolha o backup para restaurar',
       defaultPath: join(config.backup.pasta, 'versoes'),
@@ -320,11 +321,11 @@ function registrarIPC(): void {
     return true
   })
 
-  ipcMain.handle('tema:definir', (_e, tema: string) => {
+  tratar('tema:definir', (_e, tema: string) => {
     nativeTheme.themeSource = tema === 'escuro' ? 'dark' : tema === 'claro' ? 'light' : 'system'
   })  
   // ===== imagens da internet (capas) =====
-  ipcMain.handle('web:baixarImagem', async (_e, url: unknown) => {
+  tratar('web:baixarImagem', async (_e, url: unknown) => {
     if (typeof url !== 'string' || !/^https:\/\//i.test(url)) throw new Error('Use um link que comece com https://')
     const r = await net.fetch(url)
     if (!r.ok) throw new Error('Não consegui baixar a imagem (erro ' + r.status + ')')
@@ -335,7 +336,7 @@ function registrarIPC(): void {
     return { dados, tipo }
   })
 
-  ipcMain.handle('galeria:listar', async (_e, pagina: unknown) => {
+  tratar('galeria:listar', async (_e, pagina: unknown) => {
     const p = Math.max(1, Math.min(60, Number(pagina) || 1))
     const r = await net.fetch(`https://picsum.photos/v2/list?page=${p}&limit=24`)
     if (!r.ok) throw new Error('Galeria indisponível')
@@ -367,11 +368,8 @@ function criarJanela(): void {
 
   win.on('ready-to-show', () => win?.show())
 
-  // links externos abrem no navegador, nunca dentro do app
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  // a janela nunca sai da interface do app; links https abrem no navegador
+  protegerJanela(win)
 
   // antes de fechar, pede para a interface salvar o que estiver pendente
   win.on('close', (e) => {
@@ -387,14 +385,15 @@ function criarJanela(): void {
     win = null
   })
 
-  if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  const dev = urlDev()
+  if (dev) {
+    win.loadURL(dev)
   } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(caminhoIndexHtml)
   }
 }
 
-ipcMain.on('app:pode-fechar', () => {
+ouvir('app:pode-fechar', () => {
   podeFechar = true
   win?.close()
 })

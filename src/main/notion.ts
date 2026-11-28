@@ -1,4 +1,5 @@
-import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { dialog, BrowserWindow } from 'electron'
+import { tratar } from './seguranca'
 import { readFile } from 'fs/promises'
 import { posix } from 'path'
 import { unzipSync } from 'fflate'
@@ -186,7 +187,7 @@ function montarPaginas(): PaginaImport[] {
 }
 
 export function registrarNotion(): void {
-  ipcMain.handle('notion:abrir', async (e) => {
+  tratar('notion:abrir', async (e) => {
     const janela = BrowserWindow.fromWebContents(e.sender)
     const r = await dialog.showOpenDialog(janela!, {
       title: 'Escolha o .zip exportado do Notion',
@@ -204,14 +205,14 @@ export function registrarNotion(): void {
     return { paginas, totalImagens: imagens.length }
   })
 
-  ipcMain.handle('notion:imagem', (_e, indice: unknown) => {
+  tratar('notion:imagem', (_e, indice: unknown) => {
     const caminho = imagens[Number(indice)]
     const dados = caminho ? arquivos?.get(caminho) : undefined
     if (!caminho || !dados) return null
     return { dados, tipo: EXT_IMAGEM[extDe(caminho)] || 'application/octet-stream', nome: posix.basename(caminho) }
   })
 
-  ipcMain.handle('notion:fechar', () => {
+  tratar('notion:fechar', () => {
     arquivos = null
     imagens = []
   })

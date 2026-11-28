@@ -1,4 +1,5 @@
-import { app, ipcMain, net } from 'electron'
+import { app, net } from 'electron'
+import { tratar } from './seguranca'
 import { join } from 'path'
 import { readFileSync, writeFileSync } from 'fs'
 
@@ -121,7 +122,7 @@ async function buscarPicsum(pagina: number): Promise<ResultadoBusca> {
 export function registrarImagens(): void {
   carregar()
 
-  ipcMain.handle('imagens:buscar', async (_e, termo: unknown, pagina: unknown) => {
+  tratar('imagens:buscar', async (_e, termo: unknown, pagina: unknown) => {
     const t = typeof termo === 'string' ? termo.trim().slice(0, 100) : ''
     const p = Math.max(1, Math.min(20, Number(pagina) || 1))
     const chaveCache = (chavePixabay ? 'pb' : 'ov') + '|' + t.toLowerCase() + '|' + p
@@ -140,9 +141,9 @@ export function registrarImagens(): void {
     }
   })
 
-  ipcMain.handle('banco:status', () => !!chavePixabay)
+  tratar('banco:status', () => !!chavePixabay)
 
-  ipcMain.handle('banco:salvarChave', async (_e, chave: unknown) => {
+  tratar('banco:salvarChave', async (_e, chave: unknown) => {
     const c = typeof chave === 'string' ? chave.trim() : ''
     if (c) await buscarPixabay('natureza', 1, c, 3) // testa a chave antes de salvar
     chavePixabay = c

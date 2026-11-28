@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import { randomBytes } from 'crypto'
+import { tratar } from './seguranca'
 
 /* =========================================================
    EXPORTAÇÃO (PDF, Word, Markdown, HTML, TXT)
@@ -89,7 +90,7 @@ async function gerarPdf(html: string, destino: string): Promise<void> {
 }
 
 export function registrarExportar(dirAnexos: () => string): void {
-  ipcMain.handle('exportar:salvar', async (e, nome: string, formato: string, conteudo: string | Uint8Array) => {
+  tratar('exportar:salvar', async (e, nome: string, formato: string, conteudo: string | Uint8Array) => {
     if (!FILTROS[formato]) throw new Error('Formato desconhecido: ' + formato)
     pastaAnexos = dirAnexos()
     const destino = await escolherDestino(BrowserWindow.fromWebContents(e.sender), String(nome), formato)
@@ -110,7 +111,7 @@ export function registrarExportar(dirAnexos: () => string): void {
   })
 
   // lê uma imagem do cofre (usado para colocar imagens no Word)
-  ipcMain.handle('anexo:ler', async (_e, url: unknown) => {
+  tratar('anexo:ler', async (_e, url: unknown) => {
     const m = typeof url === 'string' ? /^cofre:\/\/anexo\/([A-Za-z0-9._-]+)$/.exec(url) : null
     if (!m) return null
     try {
@@ -121,6 +122,6 @@ export function registrarExportar(dirAnexos: () => string): void {
     }
   })
 
-  ipcMain.handle('exportar:abrir', (_e, caminho: string) => shell.openPath(String(caminho)))
-  ipcMain.handle('exportar:mostrar', (_e, caminho: string) => shell.showItemInFolder(String(caminho)))
+  tratar('exportar:abrir', (_e, caminho: string) => shell.openPath(String(caminho)))
+  tratar('exportar:mostrar', (_e, caminho: string) => shell.showItemInFolder(String(caminho)))
 }

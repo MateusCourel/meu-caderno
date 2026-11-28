@@ -1,4 +1,5 @@
-import { app, ipcMain, net } from 'electron'
+import { app, net } from 'electron'
+import { tratar } from './seguranca'
 import { join } from 'path'
 import { readFileSync, writeFileSync } from 'fs'
 
@@ -95,15 +96,15 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
 export function registrarIA(): void {
   carregar()
 
-  ipcMain.handle('ia:status', () => ({
+  tratar('ia:status', () => ({
     provedor: cfg.provedor,
     modelo: cfg.modelo,
     temChave: !!cfg.chave
   }))
 
-  ipcMain.handle('ia:modelos', async () => (cfg.chave ? listarModelos(cfg.chave) : []))
+  tratar('ia:modelos', async () => (cfg.chave ? listarModelos(cfg.chave) : []))
 
-  ipcMain.handle('ia:salvar', async (_e, novo: Partial<ConfigIA>) => {
+  tratar('ia:salvar', async (_e, novo: Partial<ConfigIA>) => {
     const prox: ConfigIA = { ...cfg, ...novo }
     if (prox.provedor === 'gemini') {
       if (!prox.chave) throw new Error('Cole a chave do Gemini.')
@@ -116,7 +117,7 @@ export function registrarIA(): void {
     return { provedor: cfg.provedor, modelo: cfg.modelo, temChave: !!cfg.chave }
   })
 
-  ipcMain.handle('ia:gerar', (_e, sistema: string, pedido: string, json: boolean) =>
+  tratar('ia:gerar', (_e, sistema: string, pedido: string, json: boolean) =>
     gerar(String(sistema), String(pedido), !!json)
   )
 }
