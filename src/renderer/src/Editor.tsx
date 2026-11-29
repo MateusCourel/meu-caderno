@@ -1,8 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { filterSuggestionItems } from '@blocknote/core'
 import type { PartialBlock } from '@blocknote/core'
 import { pt } from '@blocknote/core/locales'
-import { useCreateBlockNote } from '@blocknote/react'
+import {
+  BasicTextStyleButton,
+  FormattingToolbar,
+  FormattingToolbarController,
+  getDefaultReactSlashMenuItems,
+  getFormattingToolbarItems,
+  SuggestionMenuController,
+  useCreateBlockNote
+} from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
+import { extensoesCodigo, ITENS_SEM_DICA, schema } from './codigo'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
@@ -54,6 +64,8 @@ export default function Editor(props: Props) {
 function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: PartialBlock[] }) {
   const id = meta.id
   const editor = useCreateBlockNote({
+    schema, // bloco de código com seletor de linguagem
+    extensions: extensoesCodigo, // cores no código
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,
@@ -154,10 +166,38 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
             }}
           />
         </div>
-        <BlockNoteView editor={editor} theme={escuro ? 'dark' : 'light'} onChange={aoMudar} />
+        <BlockNoteView
+          editor={editor}
+          theme={escuro ? 'dark' : 'light'}
+          onChange={aoMudar}
+          formattingToolbar={false}
+          slashMenu={false}
+        >
+          <FormattingToolbarController formattingToolbar={BarraFormatacao} />
+          {/* menu "/" padrão, sem as dicas dos atalhos Ctrl+Alt que foram desativados */}
+          <SuggestionMenuController
+            triggerCharacter="/"
+            getItems={async (busca) =>
+              filterSuggestionItems(
+                getDefaultReactSlashMenuItems(editor).map((i) =>
+                  ITENS_SEM_DICA.has((i as { key?: string }).key ?? '') ? { ...i, badge: undefined } : i
+                ),
+                busca
+              )
+            }
+          />
+        </BlockNoteView>
       </div>
     </>
   )
+}
+
+/* barra que aparece ao selecionar texto: a padrão + botão de código (inline) depois do tachado */
+function BarraFormatacao(): React.JSX.Element {
+  const itens = getFormattingToolbarItems()
+  const k = itens.findIndex((i) => i.key === 'strikeStyleButton')
+  itens.splice(k + 1, 0, <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />)
+  return <FormattingToolbar>{itens}</FormattingToolbar>
 }
 
 const EMOJIS = [
