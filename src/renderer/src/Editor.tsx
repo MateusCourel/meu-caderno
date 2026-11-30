@@ -8,12 +8,17 @@ import {
   FormattingToolbarController,
   getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
+  SideMenu,
+  SideMenuController,
   SuggestionMenuController,
   useCreateBlockNote
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, ITENS_SEM_DICA, schema } from './codigo'
 import SeletorTipoBloco from './SeletorTipoBloco'
+import MenuBloco from './MenuBloco'
+import { duplicarBlocos } from './acoesBloco'
+import { selecaoDeBlocos } from './selecaoBlocos'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
@@ -63,7 +68,8 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   const id = meta.id
   const editor = useCreateBlockNote({
     schema, // bloco de código com seletor de linguagem
-    extensions: extensoesCodigo, // cores no código
+    // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc)
+    extensions: [...extensoesCodigo, selecaoDeBlocos()],
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,
@@ -87,6 +93,19 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
   }, [])
+
+  // Ctrl+D com o cursor no texto duplica o bloco (ou os blocos selecionados) logo abaixo.
+  // Com blocos selecionados pelos ⠿ quem trata é o selecaoBlocos.ts (ele marca o evento como tratado).
+  useEffect(() => {
+    const atalho = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
+      if (e.key.toLowerCase() !== 'd' || !editor.isFocused()) return
+      e.preventDefault()
+      duplicarBlocos(editor, editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block])
+    }
+    window.addEventListener('keydown', atalho)
+    return () => window.removeEventListener('keydown', atalho)
+  }, [editor])
 
   useLayoutEffect(() => {
     const salvar = async (): Promise<void> => {
@@ -186,7 +205,10 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
           onChange={aoMudar}
           formattingToolbar={false}
           slashMenu={false}
+          sideMenu={false}
         >
+          {/* ⠿ e + do BlockNote, com o nosso menu (Transformar em, Duplicar, Copiar, Cores, Excluir) */}
+          <SideMenuController sideMenu={MenuLateral} />
           <FormattingToolbarController formattingToolbar={BarraFormatacao} />
           {/* menu "/" padrão, sem as dicas dos atalhos Ctrl+Alt que foram desativados */}
           <SuggestionMenuController
@@ -204,6 +226,11 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
       </div>
     </>
   )
+}
+
+/* + e ⠿ à esquerda do bloco; o ⠿ continua arrastando, só o menu dele é o nosso */
+function MenuLateral(): React.JSX.Element {
+  return <SideMenu dragHandleMenu={MenuBloco} />
 }
 
 /* barra que aparece ao selecionar texto: a padrão + botão de código (inline) depois do tachado */

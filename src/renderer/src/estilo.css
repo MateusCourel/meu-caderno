@@ -775,3 +775,140 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
   padding: 10px 16px; background: #c62828; color: #fff;
   font-size: 13px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
+
+/* ===== Menu dos 6 pontinhos (⠿): Transformar em, Duplicar, Copiar texto, Cores, Excluir =====
+   As cores de fundo/texto vêm do tema claro/escuro do BlockNote (o mesmo do menu "/"). */
+.bn-mantine .bn-menu-dropdown.menu-bloco {
+  min-width: 220px;
+}
+.bn-mantine .menu-bloco .mantine-Menu-item {
+  font-size: 13px;
+}
+.menu-bloco-rotulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.menu-bloco-atalho {
+  color: var(--sutil);
+  font-size: 11px;
+}
+/* "Cores" usa o item do BlockNote (sem espaço de ícone): o ícone vai junto do texto */
+.menu-bloco-com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.bn-mantine .menu-bloco .mantine-Menu-item.menu-bloco-excluir,
+.bn-mantine .menu-bloco .mantine-Menu-item.menu-bloco-excluir:hover {
+  color: var(--perigo);
+}
+
+/* Campo "Pesquisar ações…" no topo do menu dos ⠿ (Menu.Search do Mantine: setas + Enter) */
+.bn-mantine .menu-bloco .menu-bloco-pesquisa input {
+  font-size: 13px;
+  background: transparent;
+  color: var(--bn-colors-menu-text);
+  border-color: var(--bn-colors-border);
+}
+.bn-mantine .menu-bloco .menu-bloco-pesquisa input::placeholder {
+  color: var(--sutil);
+}
+/* item escolhido pelas setas na pesquisa = mesmo visual do item com o mouse em cima */
+.bn-mantine .menu-bloco .mantine-Menu-item[data-menu-active] {
+  background-color: var(--bn-colors-hovered-background);
+  color: var(--bn-colors-hovered-text);
+}
+.menu-bloco-vazio {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--sutil);
+}
+
+/* ===== Bloco selecionado pelos ⠿ (com os filhos): destaque azul estilo Notion =====
+   A classe vem da extensão selecaoBlocos.ts (decoração no .bn-block-outer). */
+:root {
+  --selecao-bloco: rgba(35, 131, 226, 0.14);
+}
+:root[data-tema='escuro'] {
+  --selecao-bloco: rgba(35, 131, 226, 0.28);
+}
+.bn-editor .bn-block-outer.bloco-selecionado > .bn-block {
+  position: relative;
+}
+.bn-editor .bn-block-outer.bloco-selecionado > .bn-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background-color: var(--selecao-bloco);
+  pointer-events: none;
+}
+/* blocos selecionados: esconde a seleção de texto e o cursor por baixo do destaque */
+.bn-editor[data-selecao-blocos] {
+  caret-color: transparent;
+}
+.bn-editor[data-selecao-blocos] ::selection {
+  background-color: transparent;
+}
+
+/* ===== Cores de fundo — paleta suave estilo Notion =====
+   O BlockNote 0.57 define as cores em variáveis no .bn-root (tema claro) e no
+   .bn-root[data-color-scheme='dark'] (tema escuro); trocamos só as de fundo.
+   Valem para o fundo do bloco, para o marca-texto (botão "A" → Fundo) e para as
+   amostras dos menus de cor. */
+.bn-root {
+  --bn-colors-highlights-gray-background: #f1f1ef;
+  --bn-colors-highlights-brown-background: #f4eeee;
+  --bn-colors-highlights-orange-background: #fbecdd;
+  --bn-colors-highlights-yellow-background: #fbf3db;
+  --bn-colors-highlights-green-background: #edf3ec;
+  --bn-colors-highlights-blue-background: #e7f3f8;
+  --bn-colors-highlights-purple-background: #f6f3f9;
+  --bn-colors-highlights-pink-background: #faf1f5;
+  --bn-colors-highlights-red-background: #fdebec;
+}
+.bn-root[data-color-scheme='dark'] {
+  --bn-colors-highlights-gray-background: #2f2f2f;
+  --bn-colors-highlights-brown-background: #4a3228;
+  --bn-colors-highlights-orange-background: #5c3b23;
+  --bn-colors-highlights-yellow-background: #564328;
+  --bn-colors-highlights-green-background: #243d30;
+  --bn-colors-highlights-blue-background: #143a4e;
+  --bn-colors-highlights-purple-background: #3c2d49;
+  --bn-colors-highlights-pink-background: #4e2c3c;
+  --bn-colors-highlights-red-background: #522e2a;
+}
+
+/* Fundo do bloco: o BlockNote pinta o .bn-block (bloco + filhos) quando o conteúdo tem
+   data-background-color. Cantos de 6px e um respiro de 6px nas laterais, compensado com
+   margem negativa para o texto continuar alinhado com os blocos sem cor; 1px em cima e
+   embaixo separa levemente dois blocos coloridos seguidos. */
+.bn-editor .bn-block:has(> .bn-block-content[data-background-color]) {
+  border-radius: 6px;
+  padding-inline: 6px;
+  margin: 1px -6px;
+}
+/* o conteúdo também recebe a cor; fica transparente para não sobrepor outra camada */
+.bn-editor .bn-block > .bn-block-content[data-background-color] {
+  background-color: transparent;
+}
+/* texto selecionado dentro de bloco colorido continua legível nos dois temas */
+.bn-editor .bn-block:has(> .bn-block-content[data-background-color]) ::selection {
+  background-color: rgba(35, 131, 226, 0.3);
+  color: inherit;
+}
+
+/* Marca-texto (cor de fundo no meio do texto): cantos de 3px, mesma paleta */
+.bn-editor [data-style-type='backgroundColor'] {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* tema escuro: fundo do bloco de código um pouco mais claro que a página */
+:root[data-tema='escuro'] .bn-editor .bn-block-content[data-content-type='codeBlock'] {
+  background-color: #262626;
+  border: 1px solid #2f2f2f;
+}
