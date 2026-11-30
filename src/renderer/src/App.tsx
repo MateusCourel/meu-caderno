@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BarraLateral from './BarraLateral'
-import Editor, { salvarPendentes } from './Editor'
+import Editor from './Editor'
+import {
+  esquecerPagina,
+  registrarFalha,
+  registrarSucesso,
+  salvarPendentes,
+  useFalhasSalvar
+} from './salvamento'
 import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
 import type { PosicaoSoltar } from './BarraLateral'
@@ -30,26 +37,41 @@ export default function App() {
   const timerIndice = useRef<number | undefined>(undefined)
 
   /* ---------- índice (árvore de páginas) ---------- */
-  const salvarIndiceAgora = useCallback(async () => {
+  /* grava sempre o índice mais recente; se falhar, avisa na tela, tenta de novo sozinho e repassa o erro */
+  const salvarIndiceAgora = useCallback(async function salvar(): Promise<void> {
     window.clearTimeout(timerIndice.current)
-    if (indiceRef.current) await window.api.salvarIndice(indiceRef.current)
+    const i = indiceRef.current
+    if (!i) return
+    try {
+      await window.api.salvarIndice(i)
+      registrarSucesso('indice')
+    } catch (e) {
+      registrarFalha('indice', e, salvar)
+      throw e
+    }
   }, [])
 
-  const alterar = useCallback((fn: (i: Indice) => void) => {
-    const base = indiceRef.current
-    if (!base) return
-    const novo = structuredClone(base)
-    fn(novo)
-    indiceRef.current = novo
-    setIndice(novo)
-    window.clearTimeout(timerIndice.current)
-    timerIndice.current = window.setTimeout(() => void window.api.salvarIndice(novo), 400)
-  }, [])
+  const alterar = useCallback(
+    (fn: (i: Indice) => void) => {
+      const base = indiceRef.current
+      if (!base) return
+      const novo = structuredClone(base)
+      fn(novo)
+      indiceRef.current = novo
+      setIndice(novo)
+      window.clearTimeout(timerIndice.current)
+      timerIndice.current = window.setTimeout(() => salvarIndiceAgora().catch(() => {}), 400)
+    },
+    [salvarIndiceAgora]
+  )
 
   const salvarTudo = useCallback(async () => {
-    await salvarPendentes()
-    await salvarIndiceAgora()
+    // tenta os dois mesmo se um falhar; depois avisa quem chamou (backup, trocar cofre...)
+    const [paginas, ind] = await Promise.allSettled([salvarPendentes(), salvarIndiceAgora()])
+    if (paginas.status === 'rejected') throw paginas.reason
+    if (ind.status === 'rejected') throw ind.reason
   }, [salvarIndiceAgora])
+  const falhasSalvar = useFalhasSalvar()
 
   /* ---------- carregar ---------- */
   useEffect(() => {
@@ -173,7 +195,10 @@ export default function App() {
       for (const id of ids) desligarDoPai(i, id)
       for (const id of todos) delete i.paginas[id]
     })
-    for (const id of todos) void window.api.apagarPagina(id)
+    for (const id of todos) {
+      esquecerPagina(id) // não tenta mais gravar o que foi excluído
+      void window.api.apagarPagina(id)
+    }
   }
 
   const acoesEditor = {
@@ -229,6 +254,14 @@ export default function App() {
 
   return (
     <div className="app">
+      {falhasSalvar.length > 0 && (
+        <div className="faixa-erro-salvar" role="alert">
+          <strong>⚠ Não foi possível salvar — suas últimas alterações podem não estar no disco.</strong>
+          <span>
+            Motivo: {[...new Set(falhasSalvar)].join(' · ')}. Tentando de novo a cada poucos segundos…
+          </span>
+        </div>
+      )}
       <BarraLateral
         indice={indice}
         atual={atual}

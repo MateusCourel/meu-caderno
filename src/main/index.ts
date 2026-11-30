@@ -444,6 +444,46 @@ function registrarIPC(): void {
    JANELA
    ========================================================= */
 let podeFechar = false
+let fechando = false // já pediu para salvar (ou o diálogo está aberto): ignora novos cliques no X
+let pedidoSalvar = 0 // número do último pedido, para ignorar respostas atrasadas
+let timerSalvar: NodeJS.Timeout | undefined
+const ESPERA_SALVAR = 10_000
+
+/* pede para a interface gravar tudo; a resposta chega em 'app:resultado-salvar' */
+function pedirSalvarAntesDeFechar(): void {
+  const n = ++pedidoSalvar
+  clearTimeout(timerSalvar)
+  timerSalvar = setTimeout(() => {
+    void respostaSalvar(n, { ok: false, motivo: 'o app não respondeu a tempo ao pedido de salvar.' })
+  }, ESPERA_SALVAR)
+  win?.webContents.send('app:salvar-tudo', n)
+}
+
+function fecharDeVez(): void {
+  podeFechar = true
+  win?.close()
+}
+
+async function respostaSalvar(n: number, r: { ok: boolean; motivo?: string }): Promise<void> {
+  if (n !== pedidoSalvar || !fechando || !win) return // resposta velha ou janela já fechada
+  clearTimeout(timerSalvar)
+  pedidoSalvar++ // invalida o timer/resposta que ainda possam chegar deste pedido
+  if (r.ok) return fecharDeVez()
+
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning',
+    title: 'Meu Caderno',
+    message: 'Não foi possível salvar suas últimas alterações.',
+    detail: `Motivo: ${r.motivo || 'erro desconhecido'}\n\nSe fechar agora, o que não foi gravado será perdido.`,
+    buttons: ['Tentar de novo', 'Fechar mesmo assim', 'Cancelar'],
+    defaultId: 0, // Enter = tentar de novo
+    cancelId: 2, // Esc / X do diálogo = cancelar
+    noLink: true
+  })
+  if (response === 0) pedirSalvarAntesDeFechar()
+  else if (response === 1) fecharDeVez()
+  else fechando = false // cancelar: volta ao app
+}
 
 function criarJanela(): void {
   win = new BrowserWindow({
@@ -466,15 +506,14 @@ function criarJanela(): void {
   // a janela nunca sai da interface do app; links https abrem no navegador
   protegerJanela(win)
 
-  // antes de fechar, pede para a interface salvar o que estiver pendente
+  // antes de fechar, pede para a interface salvar o que estiver pendente;
+  // se falhar, pergunta ao usuário em vez de fechar em silêncio
   win.on('close', (e) => {
     if (podeFechar) return
     e.preventDefault()
-    win?.webContents.send('app:salvar-tudo')
-    setTimeout(() => {
-      podeFechar = true
-      win?.close()
-    }, 3000)
+    if (fechando) return
+    fechando = true
+    pedirSalvarAntesDeFechar()
   })
   win.on('closed', () => {
     win = null
@@ -488,9 +527,9 @@ function criarJanela(): void {
   }
 }
 
-ouvir('app:pode-fechar', () => {
-  podeFechar = true
-  win?.close()
+ouvir('app:resultado-salvar', (_e, n, ok, motivo) => {
+  if (typeof n !== 'number') return
+  void respostaSalvar(n, { ok: ok === true, motivo: typeof motivo === 'string' ? motivo.slice(0, 500) : undefined })
 })
 
 /* =========================================================

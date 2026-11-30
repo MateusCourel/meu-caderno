@@ -710,3 +710,11 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 :root[data-tema='escuro'] .bn-editor .bn-inline-content code:not(pre code) {
   background: rgba(135, 131, 120, 0.25);
 }
+
+/* ===== aviso de falha ao salvar ===== */
+.faixa-erro-salvar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10000;
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
+  padding: 10px 16px; background: #c62828; color: #fff;
+  font-size: 13px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}

@@ -36,11 +36,14 @@ const api = {
   buscaTextos: () => ipcRenderer.invoke('busca:textos'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
-    ipcRenderer.on('app:salvar-tudo', async () => {
+    // responde ao main se deu certo; se falhou, manda o motivo (o main pergunta ao usuário)
+    ipcRenderer.on('app:salvar-tudo', async (_e, n: number) => {
       try {
         await salvar()
-      } finally {
-        ipcRenderer.send('app:pode-fechar')
+        ipcRenderer.send('app:resultado-salvar', n, true)
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        ipcRenderer.send('app:resultado-salvar', n, false, msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
       }
     })
   }

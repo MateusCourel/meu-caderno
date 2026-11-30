@@ -19,12 +19,7 @@ import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
 import { atualizarBusca } from './busca'
-
-/* páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre) */
-const pendentes = new Map<string, () => Promise<void>>()
-export async function salvarPendentes(): Promise<void> {
-  await Promise.all([...pendentes.values()].map((f) => f()))
-}
+import { gravarPagina, pendentes, rascunhos } from './salvamento'
 
 export interface AcoesEditor {
   renomear: (id: string, titulo: string) => void
@@ -42,11 +37,13 @@ interface Props {
 }
 
 export default function Editor(props: Props) {
-  const [blocos, setBlocos] = useState<PartialBlock[] | null | undefined>(undefined)
+  // se a última versão desta página ainda não foi gravada, abre ela (não a antiga do disco)
+  const [blocos, setBlocos] = useState<PartialBlock[] | null | undefined>(() => rascunhos.get(props.meta.id))
   const [erro, setErro] = useState('')
 
   useEffect(() => {
     let vivo = true
+    if (rascunhos.has(props.meta.id)) return
     window.api
       .lerPagina(props.meta.id)
       .then((b) => vivo && setBlocos(b && b.length ? (b as PartialBlock[]) : null))
@@ -74,7 +71,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     pasteHandler: ({ defaultPasteHandler }) => defaultPasteHandler({ plainTextAsMarkdown: true })
   })
   const timer = useRef<number | undefined>(undefined)
-  const sujo = useRef(false)
+  const sujo = useRef(rascunhos.has(id)) // aberta de um rascunho = ainda precisa gravar
   const acoesRef = useRef(acoes)
   acoesRef.current = acoes
   const [assistente, setAssistente] = useState(false)
@@ -99,24 +96,40 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
       const doc = editor.document // lido na hora, antes de qualquer espera
       atualizarBusca(id, doc)
       try {
-        await window.api.salvarPagina(id, doc)
+        await gravarPagina(id, doc)
+        rascunhos.delete(id)
         acoesRef.current.tocar(id)
       } catch (e) {
-        sujo.current = true
-        console.error('Falha ao salvar a página', e)
+        sujo.current = true // continua pendente; gravarPagina já agendou nova tentativa
+        throw e
       }
     }
     pendentes.set(id, salvar)
     return () => {
-      pendentes.delete(id)
-      void salvar() // trocou de página: grava o que faltava
+      window.clearTimeout(timer.current)
+      if (pendentes.get(id) === salvar) pendentes.delete(id)
+      if (!sujo.current) return
+      // trocou de página: grava o que faltava. O conteúdo fica guardado na memória
+      // até a gravação dar certo, para não se perder se o disco falhar.
+      const doc = editor.document
+      rascunhos.set(id, doc)
+      const gravarRascunho = async (): Promise<void> => {
+        const d = rascunhos.get(id)
+        if (!d) return
+        await gravarPagina(id, d)
+        if (rascunhos.get(id) === d) rascunhos.delete(id)
+        if (pendentes.get(id) === gravarRascunho) pendentes.delete(id)
+        acoesRef.current.tocar(id)
+      }
+      pendentes.set(id, gravarRascunho)
+      gravarRascunho().catch(() => {}) // a falha já aparece na faixa vermelha
     }
   }, [editor, id])
 
   const aoMudar = (): void => {
     sujo.current = true
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => void pendentes.get(id)?.(), 600)
+    timer.current = window.setTimeout(() => pendentes.get(id)?.().catch(() => {}), 600)
   }
 
   const irParaTexto = (): void => {
