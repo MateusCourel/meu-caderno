@@ -68,6 +68,12 @@ async function gravarAgora(arq: string, dados: string | Buffer): Promise<void> {
   }
 }
 
+/** espera terminarem as gravações já pedidas para esse arquivo (dando certo ou não).
+ *  Ler depois disso garante ver a versão mais nova (ex.: mover blocos entre páginas). */
+export function aguardarFila(arq: string): Promise<void> {
+  return (filas.get(chaveDaFila(arq)) ?? Promise.resolve()).catch(() => undefined)
+}
+
 /** grava o arquivo com segurança; chamadas para o mesmo arquivo entram numa fila */
 export function gravarAtomico(arq: string, dados: string | Buffer): Promise<void> {
   const chave = chaveDaFila(arq)

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'url'
 import { createHash, randomBytes } from 'crypto'
 import { gzip, gunzip } from 'zlib'
 import { promisify } from 'util'
-import { gravarAtomico } from './gravacao' // fila por arquivo + fsync + tentativas no renomear
+import { aguardarFila, gravarAtomico } from './gravacao' // fila por arquivo + fsync + tentativas no renomear
 import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
@@ -490,6 +490,7 @@ function registrarIPC(): void {
   tratar('pagina:ler', async (_e, id: unknown) => {
     if (!idValido(id)) return null
     const arq = join(dirPaginas(), id + '.json')
+    await aguardarFila(arq) // uma gravação já pedida termina antes: lê sempre a versão mais nova
     if (!existsSync(arq)) return null
     return JSON.parse(await fs.readFile(arq, 'utf8')).blocos ?? null
   })

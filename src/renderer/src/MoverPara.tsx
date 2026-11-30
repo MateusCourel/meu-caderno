@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as TeclaReact } from 'react'
+import { caminhoAte, naLixeira } from './util'
+import { fecharAviso, fecharMoverPara, moverPara, useAvisoMover, useMoverPara } from './moverBlocos'
+
+/* =========================================================
+   JANELINHA "MOVER PARA…" (menu dos ⠿ ou Ctrl+Shift+P) e o AVISO "Movido para … — Abrir"
+   ========================================================= */
+
+/** "Configuração" e "configuracao" casam: sem acentos e em minúsculas */
+const normalizar = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+interface Opcao {
+  id: string
+  icone: string
+  titulo: string
+  caminho: string
+}
+
+/** páginas na ordem da barra lateral, sem a de origem e sem as que estão na Lixeira */
+function opcoesDeDestino(indice: Indice, origem: string): Opcao[] {
+  const saida: Opcao[] = []
+  const visitar = (id: string): void => {
+    const p = indice.paginas[id]
+    if (!p || p.lixeira) return // na lixeira: some com as subpáginas
+    if (id !== origem) {
+      saida.push({
+        id,
+        icone: p.icone || '📄',
+        titulo: p.titulo || 'Sem título',
+        caminho: caminhoAte(indice, id)
+          .slice(0, -1)
+          .map((c) => c.titulo || 'Sem título')
+          .join(' / ')
+      })
+    }
+    p.filhos.forEach(visitar)
+  }
+  indice.raiz.forEach(visitar)
+  return saida.filter((o) => !naLixeira(indice, o.id))
+}
+
+export function JanelaMoverPara({ indice }: { indice: Indice }): React.JSX.Element | null {
+  const pedido = useMoverPara()
+  if (!pedido) return null
+  return <Janela key={pedido.origem + pedido.ids.join()} indice={indice} />
+}
+
+function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
+  const pedido = useMoverPara()
+  const [consulta, setConsulta] = useState('')
+  const [sel, setSel] = useState(0)
+  const lista = useRef<HTMLDivElement>(null)
+
+  const opcoes = useMemo(() => {
+    if (!pedido) return []
+    const termos = normalizar(consulta).split(/\s+/).filter(Boolean)
+    return opcoesDeDestino(indice, pedido.origem).filter((o) => {
+      const alvo = normalizar(o.titulo + ' ' + o.caminho)
+      return termos.every((t) => alvo.includes(t))
+    })
+  }, [indice, pedido, consulta])
+
+  useEffect(() => {
+    lista.current?.querySelector('.resultado.sel')?.scrollIntoView({ block: 'nearest' })
+  }, [sel])
+
+  if (!pedido) return null
+
+  const escolher = (o: Opcao | undefined): void => {
+    if (!o) return
+    fecharMoverPara()
+    void moverPara(pedido, o.id)
+  }
+
+  const teclas = (e: TeclaReact): void => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSel((s) => Math.min(opcoes.length - 1, s + 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSel((s) => Math.max(0, s - 1))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      escolher(opcoes[sel])
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      fecharMoverPara()
+    }
+  }
+
+  const qtd = pedido.ids.length
+  return (
+    <div
+      className="fundo-paleta"
+      onMouseDown={(e) => e.target === e.currentTarget && fecharMoverPara()}
+    >
+      <div className="paleta mover-para" role="dialog" aria-label="Mover para">
+        <div className="mover-para-titulo">Mover {qtd === 1 ? 'bloco' : `${qtd} blocos`} para…</div>
+        <input
+          autoFocus
+          className="paleta-campo"
+          placeholder="Buscar página…"
+          value={consulta}
+          onChange={(e) => {
+            setConsulta(e.target.value)
+            setSel(0) // nova busca: volta para o primeiro resultado
+          }}
+          onKeyDown={teclas}
+        />
+        <div className="paleta-lista" ref={lista}>
+          {!opcoes.length && <div className="sutil pad">Nenhuma página encontrada.</div>}
+          {opcoes.map((o, n) => (
+            <div
+              key={o.id}
+              className={'resultado' + (n === sel ? ' sel' : '')}
+              onMouseMove={() => setSel(n)}
+              onClick={() => escolher(o)}
+            >
+              <span className="res-icone">{o.icone}</span>
+              <span className="res-corpo">
+                <span className="res-titulo">
+                  {o.titulo}
+                  {o.caminho && <small> — {o.caminho}</small>}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="paleta-rodape">
+          ↑↓ navegar · Enter mover para o fim da página · Esc cancelar
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** aviso discreto no canto: "Movido para <página> — Abrir" (ou o erro) */
+export function AvisoMovido({
+  indice,
+  atual,
+  onAbrir
+}: {
+  indice: Indice
+  atual: string | null
+  onAbrir: (id: string) => void
+}): React.JSX.Element | null {
+  const aviso = useAvisoMover()
+  if (!aviso) return null
+  const pagina = aviso.destino ? indice.paginas[aviso.destino] : undefined
+  const podeAbrir = !!pagina && aviso.destino !== atual
+  return (
+    <div className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')} role="status">
+      <span>
+        {aviso.texto}
+        {aviso.tipo === 'ok' && pagina && (
+          <strong>
+            {' '}
+            {pagina.icone} {pagina.titulo || 'Sem título'}
+          </strong>
+        )}
+        {podeAbrir && ' —'}
+      </span>
+      {podeAbrir && (
+        <button
+          onClick={() => {
+            fecharAviso()
+            onAbrir(aviso.destino!)
+          }}
+        >
+          Abrir
+        </button>
+      )}
+      <button className="aviso-mover-fechar" title="Fechar" onClick={fecharAviso}>
+        ×
+      </button>
+    </div>
+  )
+}

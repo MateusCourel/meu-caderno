@@ -18,7 +18,8 @@ import { extensoesCodigo, ITENS_SEM_DICA, schema } from './codigo'
 import SeletorTipoBloco from './SeletorTipoBloco'
 import MenuBloco from './MenuBloco'
 import { duplicarBlocos } from './acoesBloco'
-import { selecaoDeBlocos } from './selecaoBlocos'
+import { restaurarRecorte, selecaoDeBlocos } from './selecaoBlocos'
+import { registrarEditor } from './moverBlocos'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
@@ -81,6 +82,18 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   const acoesRef = useRef(acoes)
   acoesRef.current = acoes
   const [assistente, setAssistente] = useState(false)
+
+  // avisa o moverBlocos que esta página está aberta (para mover blocos de/para ela pelo editor)
+  // e, se blocos desta página estão recortados (Ctrl+X), mostra a marca de novo.
+  // useLayoutEffect: ao fechar a página, sai do registro na hora (antes de gravar o rascunho).
+  useLayoutEffect(() => {
+    const fechar = registrarEditor(id, editor)
+    const t = window.setTimeout(() => restaurarRecorte(editor), 0) // espera o editor montar
+    return () => {
+      window.clearTimeout(t)
+      fechar()
+    }
+  }, [editor, id])
 
   // Ctrl+J abre o assistente de IA
   useEffect(() => {

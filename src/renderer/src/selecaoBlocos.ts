@@ -5,6 +5,14 @@ import type { EditorState, Transaction } from 'prosemirror-state'
 import type { Node as NoPM } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { duplicarBlocos } from './acoesBloco'
+import {
+  concluirColarEntrePaginas,
+  guardarRecorte,
+  paginaDoEditor,
+  pedirMoverPara,
+  recorteEntrePaginas
+} from './moverBlocos'
+import type { RecorteGlobal } from './moverBlocos'
 
 /* =========================================================
    SELEÇÃO DE BLOCO INTEIRO (estilo Notion)
@@ -21,9 +29,14 @@ import { duplicarBlocos } from './acoesBloco'
    - Ctrl+X copia como o Ctrl+C e só MARCA o(s) bloco(s) como recortado(s) (apagado + tracejado).
    - Ctrl+V na mesma página, fora dos recortados: cola e apaga os originais na MESMA
      transação (um Ctrl+Z desfaz tudo). Colar dentro do próprio bloco recortado não faz nada.
-   - Esc, novo Ctrl+C/Ctrl+X, editar o bloco recortado, trocar de página (o editor é
-     recriado) ou fechar o app cancelam o recorte: nada é apagado.
+   - Ctrl+V em OUTRA página: move de verdade (moverBlocos.ts): cola, grava esta página e só
+     então tira os originais da página de origem. Esse colar não entra no Ctrl+Z (desfazer
+     só aqui apagaria os blocos, que já saíram da origem).
+   - Esc, novo Ctrl+C/Ctrl+X, editar o bloco recortado ou fechar o app cancelam o recorte:
+     nada é apagado. Trocar de página NÃO cancela (para poder colar em outra); voltando à
+     página de origem, a marca reaparece.
    - A marca é só uma decoração na tela: nunca vai para o arquivo da página.
+   - Ctrl+Shift+P (com blocos selecionados ou o cursor num bloco): "Mover para…".
    ========================================================= */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -192,11 +205,30 @@ export function recorteAtual(editor: Editor): Recorte | null {
   return view ? (chaveRecorte.getState(view.state) ?? null) : null
 }
 
-/** desfaz a marca de recortado (o bloco volta ao normal; nada é apagado) */
+/** desfaz a marca de recortado (o bloco volta ao normal; nada é apagado), nesta página
+ *  e o recorte guardado para colar em outra página */
 export function cancelarRecorte(editor: Editor): void {
+  guardarRecorte(null)
   const view = editor.prosemirrorView
   if (view && chaveRecorte.getState(view.state))
     view.dispatch(view.state.tr.setMeta(chaveRecorte, null))
+}
+
+/** ao abrir a página de onde os blocos foram recortados, a marca volta (se ainda estão lá) */
+export function restaurarRecorte(editor: Editor): void {
+  const r = recorteEntrePaginas()
+  const view = editor.prosemirrorView
+  if (!r || !view || r.origem !== paginaDoEditor(editor)) return
+  const itens: Recorte['itens'] = []
+  view.state.doc.descendants((no, pos) => {
+    if (no.type.isInGroup('bnBlock') && r.ids.includes(String(no.attrs.id))) {
+      itens.push({ pos, no })
+      return false
+    }
+    return true
+  })
+  if (itens.length !== r.ids.length) return guardarRecorte(null) // mudaram: o recorte não vale
+  view.dispatch(view.state.tr.setMeta(chaveRecorte, { itens, html: r.html, texto: r.texto }))
 }
 
 /** recortar = copiar + marcar (o bloco só sai do lugar ao colar, como no Explorador) */
@@ -213,6 +245,22 @@ export function recortarBlocos(editor: Editor): void {
     texto: dados.getData('text/plain')
   }
   view.dispatch(view.state.tr.setMeta(chaveRecorte, recorte))
+  // guarda fora do editor também, para colar em outra página (o editor é recriado)
+  const origem = paginaDoEditor(editor)
+  if (origem)
+    guardarRecorte({
+      origem,
+      ids: itens.map(({ no }) => String(no.attrs.id)),
+      html: recorte.html,
+      texto: recorte.texto
+    })
+}
+
+/** a área de transferência tem o que foi recortado? */
+function mesmoConteudo(dados: DataTransfer | null, r: { html: string; texto: string }): boolean {
+  return r.html
+    ? normalizarDados(dados?.getData('blocknote/html')) === normalizarDados(r.html)
+    : normalizarDados(dados?.getData('text/plain')) === normalizarDados(r.texto)
 }
 
 /** a seleção (cursor ou blocos) encosta em algum bloco recortado? */
@@ -283,11 +331,28 @@ function teclaDeTexto(e: KeyboardEvent): boolean {
 
 /** true só durante o Ctrl+V que deve MOVER os blocos recortados (um evento de colar por vez) */
 let colandoRecorte = false
+/** true só durante o Ctrl+V do que foi recortado em OUTRA página */
+let colandoDeOutraPagina = false
 
 /** plugin dos blocos recortados: marca visual (decoração, nunca salva) e o "mover" ao colar */
-function pluginRecorte(): Plugin {
+function pluginRecorte(editor: Editor): Plugin {
   return new Plugin<Recorte | null>({
     key: chaveRecorte,
+    // a marca sumiu nesta página (editou o bloco, colou e moveu, Esc...): o recorte guardado
+    // para outras páginas também deixa de valer. Fechar a página (destroy) não passa aqui.
+    view: () => ({
+      update: (view, anterior) => {
+        if (!chaveRecorte.getState(anterior) || chaveRecorte.getState(view.state)) return
+        const r = recorteEntrePaginas()
+        if (r && r.origem === paginaDoEditor(editor)) guardarRecorte(null)
+      }
+    }),
+    // colar o que veio de OUTRA página não entra no Ctrl+Z: desfazer aqui apagaria os blocos,
+    // que já foram tirados da página de origem
+    filterTransaction: (tr) => {
+      if (colandoDeOutraPagina && tr.getMeta('paste')) tr.setMeta('addToHistory', false)
+      return true
+    },
     state: {
       init: () => null,
       apply: (tr, recorte, _velho, novo) => {
@@ -335,7 +400,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
   key: 'selecaoDeBlocos',
 
   prosemirrorPlugins: [
-    pluginRecorte(),
+    pluginRecorte(editor),
     new Plugin({
       key: new PluginKey('selecaoDeBlocos'),
       props: {
@@ -360,7 +425,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
   mount: ({ dom, signal }) => {
     // Esc cancela o recorte (o "teclar" abaixo continua tirando a seleção de bloco)
     const escRecorte = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || !recorteAtual(editor)) return
+      if (e.key !== 'Escape' || !(recorteAtual(editor) || recorteEntrePaginas())) return
       if (document.querySelector('.bn-drag-handle-menu')) return // Esc fecha o menu primeiro
       const view = editor.prosemirrorView
       const alvo = e.target instanceof Element ? e.target : null
@@ -377,17 +442,21 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
     // Ctrl+V com blocos recortados: se é o conteúdo recortado, colar = mover
     const colar = (e: ClipboardEvent): void => {
       const view = editor.prosemirrorView
-      const recorte = view ? chaveRecorte.getState(view.state) : null
-      if (!view || !recorte) return
+      if (!view) return
       if (!(e.target instanceof Node) || !view.dom.contains(e.target)) return
-      const dados = e.clipboardData
-      const igual = recorte.html
-        ? normalizarDados(dados?.getData('blocknote/html')) === normalizarDados(recorte.html)
-        : normalizarDados(dados?.getData('text/plain')) === normalizarDados(recorte.texto)
-      if (!igual) {
+      const recorte = chaveRecorte.getState(view.state)
+      const global = recorteEntrePaginas()
+      const deOutra = !recorte && global && global.origem !== paginaDoEditor(editor) ? global : null
+      if (!recorte && !deOutra) return
+      if (!mesmoConteudo(e.clipboardData, (recorte ?? deOutra)!)) {
         cancelarRecorte(editor) // a área de transferência mudou (copiou em outro programa)
         return
       }
+      if (deOutra) {
+        colarDeOutraPagina(view.state, deOutra)
+        return
+      }
+      if (!recorte) return
       if (selecaoNoRecorte(view.state, recorte)) {
         // colar dentro do próprio bloco recortado: não faz nada
         e.preventDefault()
@@ -398,6 +467,40 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       if (view.state.selection.$from.parent.type.spec.code) return
       colandoRecorte = true
       window.setTimeout(() => (colandoRecorte = false), 0)
+    }
+
+    // colar aqui o que foi recortado em outra página: o BlockNote cola normalmente (sem entrar
+    // no Ctrl+Z) e, logo depois, o moverBlocos grava esta página e tira os originais da origem
+    const colarDeOutraPagina = (antes: EditorState, r: RecorteGlobal): void => {
+      // dentro de bloco de código o BlockNote cola só o texto: aí é cópia, o original fica
+      if (antes.selection.$from.parent.type.spec.code) return
+      colandoDeOutraPagina = true
+      window.setTimeout(() => {
+        colandoDeOutraPagina = false
+        if (editor.prosemirrorView?.state.doc === antes.doc) return // nada foi colado
+        void concluirColarEntrePaginas(editor, r)
+      }, 0)
+    }
+
+    // Ctrl+Shift+P: "Mover para…" (blocos selecionados, ou o bloco do cursor / da seleção de texto)
+    const atalhoMover = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.isComposing || e.altKey) return
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'p') return
+      const view = editor.prosemirrorView
+      if (!view) return
+      const alvo = e.target instanceof Element ? e.target : null
+      const noEditor = !!alvo && view.dom.contains(alvo)
+      const emBloco = blocosSelecionados(editor)
+      const noMenuOuSolto =
+        !!alvo && (!!alvo.closest(MENUS + ', .bn-side-menu') || alvo === document.body)
+      if (!noEditor && !(emBloco.length && noMenuOuSolto)) return
+      const blocos = emBloco.length
+        ? emBloco
+        : (editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block])
+      e.preventDefault()
+      e.stopPropagation()
+      if (document.querySelector('.bn-drag-handle-menu')) fecharMenu()
+      pedirMoverPara(editor, blocos)
     }
 
     const teclar = (e: KeyboardEvent): void => {
@@ -462,6 +565,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       limparSelecao(editor)
     }
 
+    window.addEventListener('keydown', atalhoMover, { capture: true, signal })
     window.addEventListener('keydown', escRecorte, { capture: true, signal })
     window.addEventListener('keydown', teclar, { capture: true, signal })
     window.addEventListener('copy', outraCopia, { capture: true, signal })

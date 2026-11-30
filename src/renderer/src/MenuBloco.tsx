@@ -13,6 +13,7 @@ import {
 import { Menu } from '@mantine/core'
 import { acaoConverterEmCodigo, textoDoBloco } from './converterEmCodigo'
 import { blocosAlvo, duplicarBlocos, textoParaCopiar } from './acoesBloco'
+import { pedirMoverPara } from './moverBlocos'
 import {
   blocosSelecionados,
   copiarBlocos,
@@ -23,8 +24,8 @@ import {
 
 /* =========================================================
    MENU DOS 6 PONTINHOS (⠿) — estilo Notion
-   Pesquisar ações… · Transformar em ▸ · Duplicar · Copiar bloco · Recortar · Copiar texto ·
-   Cores · Excluir
+   Pesquisar ações… · Transformar em ▸ · Duplicar · Mover para… · Copiar bloco · Recortar ·
+   Copiar texto · Cores · Excluir
    - Ao abrir, o bloco (com os filhos) fica selecionado como bloco (selecaoBlocos.ts).
      Se o ⠿ for de um dos blocos já selecionados, a ação vale para todos eles.
    - Os atalhos (Ctrl+C, Ctrl+X, Ctrl+D, Del) são tratados em selecaoBlocos.ts.
@@ -119,6 +120,7 @@ function Icone({ d, size = 16 }: { d: string; size?: number }): React.JSX.Elemen
 const ICONES = {
   transformar: 'M4 9h13l-4-4M20 15H7l4 4',
   duplicar: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  moverPara: 'M5 12h14M13 6l6 6-6 6',
   copiarBloco: 'M8 8h12v12H8zM4 16V4h12',
   recortar:
     'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
@@ -251,6 +253,15 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
         const novos = duplicarBlocos(editor, alvos())
         if (novos.length) selecionarBlocos(editor, novos)
       }
+    },
+    {
+      // abre a janelinha com as páginas; os blocos vão para o FIM da escolhida (moverBlocos.ts)
+      chave: 'mover-para',
+      nome: 'Mover para…',
+      busca: 'mover outra pagina levar transferir',
+      dica: 'Ctrl+Shift+P',
+      icone: <Icone d={ICONES.moverPara} />,
+      executar: () => pedirMoverPara(editor, alvos())
     },
     {
       chave: 'copiar-bloco',

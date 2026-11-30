@@ -79,6 +79,38 @@ export async function salvarPendentes(): Promise<void> {
   if (falha) throw new Error('Não foi possível salvar a página: ' + motivoDoErro(falha.reason))
 }
 
+/* ---------- páginas FECHADAS (sem editor aberto), ex.: mover blocos entre páginas ---------- */
+
+/** Versão mais recente de uma página fechada: o rascunho ainda não gravado, se houver;
+ *  senão o disco (o main espera gravações já pedidas terminarem antes de ler).
+ *  null = a página não tem arquivo. */
+export async function lerMaisRecente(id: string): Promise<PartialBlock[] | null> {
+  const rascunho = rascunhos.get(id)
+  if (rascunho) return rascunho
+  return ((await window.api.lerPagina(id)) as PartialBlock[] | null) ?? null
+}
+
+/** Grava uma página fechada com conteúdo novo. Lança o erro se falhar (e aí nada muda na
+ *  memória: o rascunho anterior, se havia, continua valendo e sendo tentado de novo). */
+export async function gravarPaginaFechada(id: string, doc: PartialBlock[]): Promise<void> {
+  const anterior = rascunhos.get(id)
+  // durante a gravação, o conteúdo novo é o rascunho: se a página for aberta nesse meio-tempo,
+  // abre já com ele (e não com uma versão que logo seria gravada por cima)
+  rascunhos.set(id, doc)
+  try {
+    await window.api.salvarPagina(id, doc)
+  } catch (e) {
+    if (rascunhos.get(id) === doc) {
+      if (anterior) rascunhos.set(id, anterior)
+      else rascunhos.delete(id)
+    }
+    throw e
+  }
+  // gravou: o disco tem a versão mais nova; um rascunho antigo não pode mais gravar por cima
+  if (rascunhos.get(id) === doc) rascunhos.delete(id)
+  registrarSucesso('pagina:' + id)
+}
+
 /** A página foi excluída de vez: não há mais o que gravar dela. */
 export function esquecerPagina(id: string): void {
   pendentes.delete(id)

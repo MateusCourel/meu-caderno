@@ -10,6 +10,8 @@ import {
 } from './salvamento'
 import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
+import { AvisoMovido, JanelaMoverPara } from './MoverPara'
+import { configurarMover } from './moverBlocos'
 import Recuperacao from './Recuperacao'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
@@ -240,10 +242,21 @@ export default function App() {
       })
   }
 
+  // mover blocos entre páginas marca as duas como editadas agora
+  useEffect(() => {
+    configurarMover({
+      tocar: (id) =>
+        alterar((i) => {
+          if (i.paginas[id]) i.paginas[id].atualizado = Date.now()
+        })
+    })
+  }, [alterar])
+
   /* ---------- atalhos ---------- */
   useEffect(() => {
     const teclas = (e: KeyboardEvent): void => {
-      if (!e.ctrlKey && !e.metaKey) return
+      // já tratado (ex.: Ctrl+Shift+P = "Mover para…" no editor)
+      if (e.defaultPrevented || (!e.ctrlKey && !e.metaKey)) return
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
         novaPagina(null)
@@ -366,6 +379,9 @@ export default function App() {
           onFechar={() => setPaletaAberta(false)}
         />
       )}
+
+      <JanelaMoverPara indice={indice} />
+      <AvisoMovido indice={indice} atual={vendoLixeira ? null : atual} onAbrir={abrir} />
 
       {configAberta && (
         <Configuracoes

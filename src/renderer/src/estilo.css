@@ -639,6 +639,27 @@ kbd {
 mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; padding: 0 1px; }
 .paleta-rodape { padding: 8px 14px; border-top: 1px solid var(--borda); font-size: 12px; color: var(--sutil); }
 
+/* ===== "Mover para…" (MoverPara.tsx): usa o visual da paleta, um pouco menor ===== */
+.mover-para { width: min(520px, 92vw); }
+.mover-para-titulo { padding: 12px 18px 0; font-size: 12px; color: var(--sutil); }
+.mover-para .paleta-campo { padding: 10px 18px 14px; font-size: 15px; }
+
+/* aviso discreto no canto: "Movido para <página> — Abrir" (some sozinho) */
+.aviso-mover {
+  position: fixed; right: 20px; bottom: 20px; z-index: 130; max-width: min(460px, 90vw);
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px;
+  border-radius: 8px; border: 1px solid var(--borda); background: var(--modal);
+  box-shadow: var(--sombra); font-size: 13px; color: var(--texto);
+}
+.aviso-mover > span { min-width: 0; overflow-wrap: anywhere; } /* caminhos longos quebram a linha */
+.aviso-mover.erro { border-color: var(--perigo); }
+.aviso-mover button {
+  border: 0; background: transparent; color: var(--destaque); font: inherit; font-weight: 600;
+  padding: 2px 6px; border-radius: 5px; cursor: pointer; flex-shrink: 0;
+}
+.aviso-mover button:hover { background: var(--hover); }
+.aviso-mover .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
+
 /* ===== arrastar páginas ===== */
 .item[draggable='true'] { cursor: pointer; }
 .item.arrastando { opacity: 0.4; }
