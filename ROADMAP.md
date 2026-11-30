@@ -23,7 +23,7 @@
 - [ ] 14. Abertura mais rápida
 
 ## ✏️ Editor estilo Notion
-- [ ] Menu dos 6 pontinhos: Transformar em, Duplicar, Copiar, Mover para, Excluir, Cores
+- [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Copiar, Mover para, Excluir, Cores
 - [ ] Seleção múltipla: segurar Ctrl e clicar nos ⠿ marca blocos espalhados pelo texto (Shift+clique marca um intervalo, Esc limpa); barra de ações para todos os marcados: transformar em (código, título, lista…), juntar em um bloco (na posição do primeiro), duplicar, mover para outra página, cor, excluir
 - [x] Títulos 4–6 e títulos expansíveis (toggle)
 - [x] Opção "Código" no menu de tipo de bloco, juntando várias linhas
