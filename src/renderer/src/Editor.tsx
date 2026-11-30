@@ -13,6 +13,7 @@ import {
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, ITENS_SEM_DICA, schema } from './codigo'
+import SeletorTipoBloco from './SeletorTipoBloco'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
@@ -194,7 +195,10 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
 
 /* barra que aparece ao selecionar texto: a padrão + botão de código (inline) depois do tachado */
 function BarraFormatacao(): React.JSX.Element {
-  const itens = getFormattingToolbarItems()
+  // o seletor "Parágrafo ▾" padrão vira o nosso, com a opção "Código"
+  const itens = getFormattingToolbarItems().map((i) =>
+    i.key === 'blockTypeSelect' ? <SeletorTipoBloco key="blockTypeSelect" /> : i
+  )
   const k = itens.findIndex((i) => i.key === 'strikeStyleButton')
   itens.splice(k + 1, 0, <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />)
   return <FormattingToolbar>{itens}</FormattingToolbar>
