@@ -827,12 +827,16 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 }
 
 /* ===== Bloco selecionado pelos ⠿ (com os filhos): destaque azul estilo Notion =====
-   A classe vem da extensão selecaoBlocos.ts (decoração no .bn-block-outer). */
+   As classes vêm da extensão selecaoBlocos.ts (decorações no .bn-block-outer; nunca salvas).
+   O destaque é um ::after absoluto (não mexe no layout) que passa 4px em cima/embaixo e
+   8px nas laterais do bloco: só preenchimento azul translúcido, sem contorno.
+   Bloco recortado (Ctrl+X): esmaecido, com as cores originais, e um contorno tracejado
+   cinza bem sutil, sem preenchimento. */
 :root {
-  --selecao-bloco: rgba(35, 131, 226, 0.14);
+  --selecao-bloco: rgba(35, 131, 226, 0.08);
 }
 :root[data-tema='escuro'] {
-  --selecao-bloco: rgba(35, 131, 226, 0.28);
+  --selecao-bloco: rgba(35, 131, 226, 0.18);
 }
 .bn-editor .bn-block-outer.bloco-selecionado > .bn-block {
   position: relative;
@@ -840,10 +844,39 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 .bn-editor .bn-block-outer.bloco-selecionado > .bn-block::after {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: 4px;
+  inset: -4px -8px;
+  border-radius: 6px;
   background-color: var(--selecao-bloco);
   pointer-events: none;
+}
+/* bloco com cor de fundo já tem 6px de respiro nas laterais: o destaque passa só mais 2px */
+.bn-editor
+  .bn-block-outer.bloco-selecionado
+  > .bn-block:has(> .bn-block-content[data-background-color])::after {
+  inset: -4px -2px;
+}
+/* vários blocos seguidos: um retângulo por bloco, com 2px entre eles (sem sobrepor) */
+.bn-editor .bn-block-outer.bloco-selecionado:has(+ .bn-block-outer.bloco-selecionado) > .bn-block::after {
+  bottom: 1px;
+}
+.bn-editor .bn-block-outer.bloco-selecionado + .bn-block-outer.bloco-selecionado > .bn-block::after {
+  top: 1px;
+}
+/* o bloco inteiro (com o fundo colorido e os filhos) fica esmaecido + contorno tracejado.
+   O outline não ocupa espaço (não mexe no layout) e segue o border-radius. Ele também é
+   esmaecido pela opacidade do bloco: --sutil (texto secundário, cinza nos dois temas)
+   x 0,45 = contorno com ~45% de opacidade. O border-radius não aparece em bloco sem fundo;
+   no bloco colorido ele já é 6px. */
+.bn-editor .bn-block-outer.bloco-recortado > .bn-block {
+  opacity: 0.45;
+  outline: 1px dashed var(--sutil);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* + e ⠿ um pouco mais à esquerda, para ficarem fora do destaque (que passa 8px do bloco).
+   O BlockNote posiciona o menu lateral pela largura dele, então o respiro o afasta do texto. */
+.bn-mantine .bn-side-menu {
+  padding-right: 10px;
 }
 /* blocos selecionados: esconde a seleção de texto e o cursor por baixo do destaque */
 .bn-editor[data-selecao-blocos] {
@@ -898,6 +931,10 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 .bn-editor .bn-block:has(> .bn-block-content[data-background-color]) ::selection {
   background-color: rgba(35, 131, 226, 0.3);
   color: inherit;
+}
+/* ...menos com blocos selecionados pelos ⠿: aí só aparece o destaque do bloco */
+.bn-editor[data-selecao-blocos] .bn-block:has(> .bn-block-content[data-background-color]) ::selection {
+  background-color: transparent;
 }
 
 /* Marca-texto (cor de fundo no meio do texto): cantos de 3px, mesma paleta */

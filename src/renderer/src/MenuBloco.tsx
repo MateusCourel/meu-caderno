@@ -17,12 +17,14 @@ import {
   blocosSelecionados,
   copiarBlocos,
   focarDepoisDoMenu,
+  recortarBlocos,
   selecionarBlocos
 } from './selecaoBlocos'
 
 /* =========================================================
    MENU DOS 6 PONTINHOS (⠿) — estilo Notion
-   Pesquisar ações… · Transformar em ▸ · Duplicar · Copiar bloco · Copiar texto · Cores · Excluir
+   Pesquisar ações… · Transformar em ▸ · Duplicar · Copiar bloco · Recortar · Copiar texto ·
+   Cores · Excluir
    - Ao abrir, o bloco (com os filhos) fica selecionado como bloco (selecaoBlocos.ts).
      Se o ⠿ for de um dos blocos já selecionados, a ação vale para todos eles.
    - Os atalhos (Ctrl+C, Ctrl+X, Ctrl+D, Del) são tratados em selecaoBlocos.ts.
@@ -118,6 +120,8 @@ const ICONES = {
   transformar: 'M4 9h13l-4-4M20 15H7l4 4',
   duplicar: 'M9 9h11v11H9zM5 15H4V4h11v1',
   copiarBloco: 'M8 8h12v12H8zM4 16V4h12',
+  recortar:
+    'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
   copiar: 'M8 4h8v3H8zM16 5h3v16H5V5h3M9 12h6M9 16h4',
   cores:
     'M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.5 1-2 2.2-2H18a3 3 0 0 0 3-3c0-5-4-8.5-9-8.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01',
@@ -254,6 +258,15 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
       dica: 'Ctrl+C',
       icone: <Icone d={ICONES.copiarBloco} />,
       executar: () => copiarBlocos(editor)
+    },
+    {
+      // como no Explorador: só marca; o bloco sai do lugar quando for colado (Ctrl+V)
+      chave: 'recortar',
+      nome: 'Recortar',
+      busca: 'cortar mover',
+      dica: 'Ctrl+X',
+      icone: <Icone d={ICONES.recortar} />,
+      executar: () => recortarBlocos(editor)
     },
     ...(temTexto
       ? [
