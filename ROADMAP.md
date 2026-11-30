@@ -11,9 +11,9 @@
 - Auditoria de segurança (itens 1–4)
 
 ## 🔒 Auditoria (em andamento)
-- [ ] 5. Aviso visível quando o salvamento falha
-- [ ] 6. indice.json corrompido não trava o app
-- [ ] 7. Fila de gravação + fsync
+- [x] 5. Aviso visível quando o salvamento falha
+- [x] 6. indice.json corrompido não trava o app
+- [x] 7. Fila de gravação + fsync
 - [ ] 8. Limites no zip do Notion
 - [ ] 9. Download de imagem: timeout e limites
 - [ ] 10. Sandbox na janela principal

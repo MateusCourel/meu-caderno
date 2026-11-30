@@ -5,6 +5,7 @@ import { pathToFileURL } from 'url'
 import { createHash, randomBytes } from 'crypto'
 import { gzip, gunzip } from 'zlib'
 import { promisify } from 'util'
+import { gravarAtomico } from './gravacao' // fila por arquivo + fsync + tentativas no renomear
 import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
@@ -70,18 +71,6 @@ const arqIndice = (): string => join(cofre(), 'indice.json')
 function prepararCofre(): void {
   mkdirSync(dirPaginas(), { recursive: true })
   mkdirSync(dirAnexos(), { recursive: true })
-}
-
-/* grava num arquivo temporário e depois renomeia: se faltar luz no meio, o arquivo antigo continua inteiro */
-async function gravarAtomico(arq: string, dados: string | Buffer): Promise<void> {
-  const tmp = arq + '.' + randomBytes(4).toString('hex') + '.tmp'
-  await fs.writeFile(tmp, dados)
-  try {
-    await fs.rename(tmp, arq)
-  } catch {
-    await fs.writeFile(arq, dados)
-    await fs.unlink(tmp).catch(() => undefined)
-  }
 }
 
 const idValido = (id: unknown): id is string =>
