@@ -10,6 +10,7 @@ import {
 } from './salvamento'
 import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
+import Recuperacao from './Recuperacao'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
   BOAS_VINDAS,
@@ -74,23 +75,38 @@ export default function App() {
   const falhasSalvar = useFalhasSalvar()
 
   /* ---------- carregar ---------- */
+  // índice com problema: mostra a tela de recuperação (o main já renomeou o arquivo ruim)
+  const [problemaIndice, setProblemaIndice] = useState<
+    Extract<EstadoIndice, { estado: 'problema' }> | { erroLeitura: string } | null
+  >(null)
   useEffect(() => {
-    void (async () => {
-      let i = await window.api.lerIndice()
-      if (!i) {
-        i = indiceVazio()
-        const id = novoId()
-        i.paginas[id] = criarMeta(id, null, 'Bem-vindo ao Meu Caderno', '👋')
-        i.raiz.push(id)
-        await window.api.salvarPagina(id, BOAS_VINDAS)
-        await window.api.salvarIndice(i)
-      }
-      indiceRef.current = i
-      setIndice(i)
-      const ultima = localStorage.getItem('ultimaPagina')
-      setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
-    })()
     window.api.aoPedirSalvar(salvarTudo)
+    void (async () => {
+      try {
+        const r = await window.api.lerIndice()
+        if (r.estado === 'problema') {
+          setProblemaIndice(r)
+          return
+        }
+        let i: Indice
+        if (r.estado === 'ok') i = r.indice
+        else {
+          i = indiceVazio()
+          const id = novoId()
+          i.paginas[id] = criarMeta(id, null, 'Bem-vindo ao Meu Caderno', '👋')
+          i.raiz.push(id)
+          await window.api.salvarPagina(id, BOAS_VINDAS)
+          await window.api.salvarIndice(i)
+        }
+        indiceRef.current = i
+        setIndice(i)
+        const ultima = localStorage.getItem('ultimaPagina')
+        setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        setProblemaIndice({ erroLeitura: msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+      }
+    })()
   }, [salvarTudo])
 
   /* ---------- tema ---------- */
@@ -245,6 +261,7 @@ export default function App() {
 
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
 
+  if (problemaIndice) return <Recuperacao problema={problemaIndice} onTentarDeNovo={() => location.reload()} />
   if (!indice) return <div className="carregando">Carregando…</div>
 
   const meta = atual ? indice.paginas[atual] : undefined

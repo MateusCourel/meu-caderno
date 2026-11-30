@@ -61,6 +61,18 @@ declare global {
     tema: Tema
   }
 
+  /** resultado de ler o indice.json */
+  type EstadoIndice =
+    | { estado: 'ok'; indice: Indice }
+    | { estado: 'novo' } // cofre vazio: a interface cria a página de boas-vindas
+    | {
+        estado: 'problema' // índice inválido (já renomeado para `copia`) ou ausente com páginas na pasta
+        motivo: string
+        copia?: string // nome do arquivo indice.corrompido-<data>.json
+        paginas: number // quantos paginas/*.json existem
+        ultimoBackup?: number // data do backup mais recente
+      }
+
   interface InfoCofre {
     cofre: string
     portatil: boolean
@@ -76,8 +88,10 @@ declare global {
   interface Window {
     api: {
       info: () => Promise<InfoCofre>
-      lerIndice: () => Promise<Indice | null>
+      lerIndice: () => Promise<EstadoIndice>
       salvarIndice: (indice: Indice) => Promise<void>
+      reconstruirIndice: () => Promise<void>
+      restaurarUltimoBackup: () => Promise<{ arquivo: string; data?: number }>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       lerPagina: (id: string) => Promise<any[] | null>
       salvarPagina: (id: string, blocos: unknown) => Promise<void>

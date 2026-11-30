@@ -69,6 +69,63 @@ input {
   height: 100%;
 }
 
+/* ===== tela de recuperação (índice com problema) ===== */
+.recuperacao {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 48px 24px;
+}
+.recuperacao-caixa {
+  max-width: 640px;
+  width: 100%;
+  line-height: 1.5;
+}
+.recuperacao-caixa h1 {
+  font-size: 24px;
+  margin: 0 0 12px;
+}
+.recuperacao-caixa code {
+  background: var(--hover);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  word-break: break-all;
+}
+.recuperacao-opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0;
+}
+.recuperacao-opcao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+.recuperacao-opcao:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--destaque);
+}
+.recuperacao-opcao:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.recuperacao-acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.recuperacao-erro {
+  color: var(--perigo);
+  white-space: pre-wrap;
+}
+
 /* ===== barra lateral ===== */
 .lateral {
   width: 260px;

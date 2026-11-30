@@ -9,7 +9,7 @@ import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
-import { registrarBusca } from './busca'
+import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
 
 const gzipP = promisify(gzip)
@@ -87,6 +87,15 @@ async function gravarAtomico(arq: string, dados: string | Buffer): Promise<void>
 const idValido = (id: unknown): id is string =>
   typeof id === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(id)
 
+/* tira a marca BOM do começo (o Bloco de Notas às vezes coloca, e o JSON.parse não aceita) */
+const semBOM = (t: string): string => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t)
+
+/* resultado de 'indice:ler' (o mesmo tipo EstadoIndice de preload/index.d.ts) */
+type EstadoIndiceMain =
+  | { estado: 'ok'; indice: unknown }
+  | { estado: 'novo' }
+  | { estado: 'problema'; motivo: string; copia?: string; paginas: number; ultimoBackup?: number }
+
 /* =========================================================
    BACKUP
    - Textos: um único .json.gz por backup (texto comprime muito, fica pequeno)
@@ -124,9 +133,16 @@ async function executarBackup(): Promise<ResultadoBackup> {
     await fs.mkdir(dirVersoes, { recursive: true })
     await fs.mkdir(dirAnexosBk, { recursive: true })
 
-    const indice = existsSync(arqIndice())
-      ? JSON.parse(await fs.readFile(arqIndice(), 'utf8'))
-      : null
+    // um backup sem índice válido não serve para restaurar e, pela rotação, poderia
+    // empurrar backups bons para fora: nesse caso não faz o backup
+    let indice: unknown = null
+    try {
+      indice = JSON.parse(semBOM(await fs.readFile(arqIndice(), 'utf8')))
+    } catch {
+      /* ausente ou ilegível: cai na checagem abaixo */
+    }
+    const motivoIndice = validarIndice(indice)
+    if (motivoIndice) throw new Error('Backup não foi feito: o indice.json do cofre está ausente ou inválido (' + motivoIndice + ')')
     const paginas: Record<string, unknown> = {}
     for (const f of await fs.readdir(dirPaginas())) {
       if (!f.endsWith('.json')) continue
@@ -189,6 +205,110 @@ async function rotacionar(pasta: string): Promise<void> {
 const ehObjeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/* confere o formato do índice: { raiz: id[], paginas: { [id]: { id, pai, filhos, ... } } }.
+   Devolve null se estiver tudo certo, ou o motivo (frase curta) se estiver errado. */
+function validarIndice(indice: unknown): string | null {
+  if (!ehObjeto(indice)) return 'o índice não é um objeto.'
+  if (!Array.isArray(indice.raiz) || !indice.raiz.every(idValido))
+    return 'a lista de páginas principais do índice está com formato errado.'
+  if (!ehObjeto(indice.paginas)) return 'a lista de páginas do índice está com formato errado.'
+  for (const [id, meta] of Object.entries(indice.paginas)) {
+    if (!idValido(id)) return `o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`
+    if (
+      !ehObjeto(meta) ||
+      meta.id !== id ||
+      !(meta.pai === null || meta.pai === undefined || idValido(meta.pai)) ||
+      !Array.isArray(meta.filhos) ||
+      !meta.filhos.every(idValido)
+    )
+      return `os dados da página "${id}" no índice estão com formato errado.`
+  }
+  return null
+}
+
+/* backups da pasta "versoes", do mais novo para o mais velho */
+async function listarBackups(): Promise<string[]> {
+  const dir = join(config.backup.pasta, 'versoes')
+  const arqs = await fs.readdir(dir).catch(() => [] as string[])
+  return arqs
+    .filter((f) => /^caderno-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json\.gz$/.test(f))
+    .sort()
+    .reverse()
+    .map((f) => join(dir, f))
+}
+
+/* "caderno-2026-11-29_10-20-30.json.gz" -> data em milissegundos */
+function dataDoBackup(arquivo: string): number | undefined {
+  const m = /caderno-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})/.exec(basename(arquivo))
+  if (!m) return undefined
+  const [, a, me, d, h, mi, s] = m.map(Number)
+  return new Date(a, me - 1, d, h, mi, s).getTime()
+}
+
+/* arquivos paginas/<id>.json com nome de id válido */
+async function listarArquivosPaginas(): Promise<string[]> {
+  const arqs = await fs.readdir(dirPaginas()).catch(() => [] as string[])
+  return arqs.filter((f) => f.endsWith('.json') && idValido(f.slice(0, -5)))
+}
+
+/* título para uma página recuperada: o primeiro título (heading) com texto; se não tiver,
+   a primeira linha com texto; se não tiver nada, "Página recuperada" */
+function tituloDaPagina(blocos: unknown): string {
+  const todos: Record<string, unknown>[] = []
+  const achatar = (bs: unknown): void => {
+    if (!Array.isArray(bs)) return
+    for (const b of bs) {
+      if (!ehObjeto(b)) continue
+      todos.push(b)
+      achatar(b.children)
+    }
+  }
+  achatar(blocos)
+  const texto = (b: Record<string, unknown>): string => {
+    try {
+      const linhas = textoDosBlocos([{ ...b, children: [] }]).split('\n')
+      return (linhas.find((l) => l.trim()) ?? '').trim()
+    } catch {
+      return ''
+    }
+  }
+  const titulo =
+    todos.filter((b) => b.type === 'heading').map(texto).find(Boolean) ?? todos.map(texto).find(Boolean)
+  return titulo ? titulo.slice(0, 120) : 'Página recuperada'
+}
+
+/* cria um índice novo com uma entrada (no nível principal) para cada paginas/*.json.
+   Só roda se NÃO existir indice.json — nunca sobrescreve um índice. */
+async function reconstruirIndice(): Promise<void> {
+  if (existsSync(arqIndice()))
+    throw new Error('Já existe um indice.json no cofre, então nada foi alterado. Reabra o app.')
+  const itens: { id: string; titulo: string; criado: number; atualizado: number }[] = []
+  for (const f of await listarArquivosPaginas()) {
+    const id = f.slice(0, -5)
+    const arq = join(dirPaginas(), f)
+    let titulo = 'Página recuperada'
+    try {
+      titulo = tituloDaPagina(JSON.parse(await fs.readFile(arq, 'utf8'))?.blocos)
+    } catch {
+      /* página ilegível: entra com o título padrão */
+    }
+    const st = await fs.stat(arq).catch(() => null)
+    const atualizado = st?.mtimeMs ? Math.round(st.mtimeMs) : Date.now()
+    const criado = st?.birthtimeMs ? Math.round(Math.min(st.birthtimeMs, atualizado)) : atualizado
+    itens.push({ id, titulo, criado, atualizado })
+  }
+  itens.sort((a, b) => a.criado - b.criado)
+  const paginas: Record<string, unknown> = {}
+  for (const p of itens)
+    paginas[p.id] = { ...p, icone: '📄', pai: null, filhos: [], favorito: false }
+  const indice = { versao: 1, raiz: itens.map((p) => p.id), paginas, tema: 'sistema' }
+  const motivo = validarIndice(indice)
+  if (motivo) throw new Error('Não consegui reconstruir o índice: ' + motivo)
+  // grava sem trocar nada que tenha aparecido nesse meio-tempo ('wx' falha se o arquivo já existir)
+  await fs.writeFile(arqIndice(), JSON.stringify(indice), { flag: 'wx' })
+  alterado = true
+}
+
 interface BackupValidado {
   indice: Record<string, unknown>
   paginas: [string, string][] // [id, conteúdo já em JSON]
@@ -216,20 +336,8 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   // índice: { raiz: string[], paginas: { [id]: { id, pai, filhos, ... } } }
   const indice = pacote.indice
   if (!ehObjeto(indice)) throw invalido('o índice das páginas está ausente.')
-  if (!Array.isArray(indice.raiz) || !indice.raiz.every(idValido))
-    throw invalido('a lista de páginas principais do índice está com formato errado.')
-  if (!ehObjeto(indice.paginas)) throw invalido('a lista de páginas do índice está com formato errado.')
-  for (const [id, meta] of Object.entries(indice.paginas)) {
-    if (!idValido(id)) throw invalido(`o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`)
-    if (
-      !ehObjeto(meta) ||
-      meta.id !== id ||
-      !(meta.pai === null || meta.pai === undefined || idValido(meta.pai)) ||
-      !Array.isArray(meta.filhos) ||
-      !meta.filhos.every(idValido)
-    )
-      throw invalido(`os dados da página "${id}" no índice estão com formato errado.`)
-  }
+  const motivoIndice = validarIndice(indice)
+  if (motivoIndice) throw invalido(motivoIndice)
 
   // conteúdo das páginas: { [id]: { blocos: [...] } }
   if (!ehObjeto(pacote.paginas)) throw invalido('o conteúdo das páginas está ausente.')
@@ -248,8 +356,11 @@ async function restaurarBackup(arquivo: string): Promise<void> {
   // 1) valida TUDO antes de tocar no cofre
   const { indice, paginas } = await lerBackupValidado(arquivo)
 
-  // 2) segurança: guarda o estado atual como um backup novo
-  if (existsSync(arqIndice())) await fazerBackup()
+  // 2) segurança: guarda o estado atual como um backup novo.
+  //    Sem índice (ex.: estava corrompido) não dá para fazer esse backup: nesse caso as páginas
+  //    atuais são guardadas numa pasta "paginas.antes-da-restauracao-..." no fim, em vez de apagadas.
+  const fezBackupSeguranca = existsSync(arqIndice())
+  if (fezBackupSeguranca) await fazerBackup()
 
   // 3) grava as páginas restauradas numa pasta temporária dentro do cofre
   //    (mesmo disco, para a troca no fim ser um simples "renomear")
@@ -292,8 +403,13 @@ async function restaurarBackup(arquivo: string): Promise<void> {
       { cause: e }
     )
   }
-  // deu certo: descarta as páginas antigas (elas estão no backup feito no passo 2)
-  await fs.rm(dirAntigo, { recursive: true, force: true }).catch(() => undefined)
+  // deu certo: descarta as páginas antigas (elas estão no backup feito no passo 2);
+  // se não houve backup de segurança, guarda a pasta antiga com um nome legível
+  if (fezBackupSeguranca) await fs.rm(dirAntigo, { recursive: true, force: true }).catch(() => undefined)
+  else
+    await fs
+      .rename(dirAntigo, join(cofre(), 'paginas.antes-da-restauracao-' + carimbo()))
+      .catch(() => undefined) // se não der para renomear, ela fica como "paginas.antigo-..."
   alterado = true
 
   // 5) traz de volta anexos que estiverem faltando (pasta "anexos" ao lado da pasta "versoes").
@@ -328,14 +444,59 @@ function registrarIPC(): void {
     backup: config.backup
   }))
 
+  /* lê o índice. Se estiver inválido, NÃO sobrescreve: renomeia para indice.corrompido-<data>.json
+     e avisa a interface, que mostra a tela de recuperação. */
   tratar('indice:ler', async () => {
-    if (!existsSync(arqIndice())) return null
-    return JSON.parse(await fs.readFile(arqIndice(), 'utf8'))
+    const problema = async (motivo: string, copia?: string): Promise<EstadoIndiceMain> => {
+      const backups = await listarBackups()
+      return {
+        estado: 'problema',
+        motivo,
+        copia,
+        paginas: (await listarArquivosPaginas()).length,
+        ultimoBackup: backups[0] ? dataDoBackup(backups[0]) : undefined
+      }
+    }
+
+    let texto: string
+    try {
+      texto = await fs.readFile(arqIndice(), 'utf8')
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
+        throw new Error('Não consegui ler o indice.json (' + (e as Error).message + ')', { cause: e })
+      // sem índice: cofre novo... ou um índice que sumiu/foi renomeado e ainda há páginas na pasta
+      if ((await listarArquivosPaginas()).length === 0) return { estado: 'novo' } satisfies EstadoIndiceMain
+      return problema('o arquivo indice.json não existe, mas a pasta do cofre tem páginas.')
+    }
+
+    let motivo: string | null
+    let dados: unknown
+    try {
+      dados = JSON.parse(semBOM(texto))
+      motivo = validarIndice(dados)
+    } catch {
+      motivo = 'o arquivo indice.json não é um JSON válido (está quebrado ou incompleto).'
+    }
+    if (!motivo) return { estado: 'ok', indice: dados } satisfies EstadoIndiceMain
+
+    const copia = 'indice.corrompido-' + carimbo() + '.json'
+    try {
+      await fs.rename(arqIndice(), join(cofre(), copia))
+    } catch (e) {
+      throw new Error(
+        'O indice.json está inválido (' + motivo + ') e não consegui renomeá-lo (' + (e as Error).message + ').',
+        { cause: e }
+      )
+    }
+    return problema(motivo, copia)
   })
   tratar('indice:salvar', async (_e, indice: unknown) => {
+    const motivo = validarIndice(indice)
+    if (motivo) throw new Error('Índice inválido, não foi gravado: ' + motivo)
     await gravarAtomico(arqIndice(), JSON.stringify(indice))
     alterado = true
   })
+  tratar('indice:reconstruir', () => reconstruirIndice())
 
   tratar('pagina:ler', async (_e, id: unknown) => {
     if (!idValido(id)) return null
@@ -414,6 +575,22 @@ function registrarIPC(): void {
     if (r.canceled || !r.filePaths[0]) return false
     await restaurarBackup(r.filePaths[0])
     return true
+  })
+  /* restaura o backup mais recente que estiver válido (usado na tela de recuperação) */
+  tratar('backup:restaurarUltimo', async () => {
+    const backups = await listarBackups()
+    if (backups.length === 0)
+      throw new Error('Nenhum backup encontrado em "' + join(config.backup.pasta, 'versoes') + '".')
+    for (const arq of backups) {
+      try {
+        await lerBackupValidado(arq)
+      } catch {
+        continue // backup inválido: tenta o anterior
+      }
+      await restaurarBackup(arq)
+      return { arquivo: basename(arq), data: dataDoBackup(arq) }
+    }
+    throw new Error('Nenhum dos ' + backups.length + ' backups encontrados está válido. Nada foi alterado.')
   })
 
   tratar('tema:definir', (_e, tema: string) => {
