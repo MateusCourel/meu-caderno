@@ -164,7 +164,14 @@ function runs(conteudo: Inline, extra: { code?: boolean } = {}): (TextRun | Exte
   return saida
 }
 
-const NIVEIS_TITULO = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3]
+const NIVEIS_TITULO = [
+  HeadingLevel.HEADING_1,
+  HeadingLevel.HEADING_2,
+  HeadingLevel.HEADING_3,
+  HeadingLevel.HEADING_4,
+  HeadingLevel.HEADING_5,
+  HeadingLevel.HEADING_6
+]
 
 async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: number }): Promise<(Paragraph | Table)[]> {
   const saida: (Paragraph | Table)[] = []
@@ -178,7 +185,7 @@ async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: n
 
     switch (b.type) {
       case 'heading': {
-        const n = Math.min(3, Math.max(1, Number(props?.level) || 1))
+        const n = Math.min(6, Math.max(1, Number(props?.level) || 1))
         saida.push(new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content) }))
         break
       }

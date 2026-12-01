@@ -1,10 +1,12 @@
 import { createExtension } from '@blocknote/core'
 import type { Block, BlockNoteEditor } from '@blocknote/core'
-import { NodeSelection, Plugin, PluginKey, Selection } from 'prosemirror-state'
+import { SideMenuExtension } from '@blocknote/core/extensions'
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state'
 import type { EditorState, Transaction } from 'prosemirror-state'
+import { Fragment, Slice } from 'prosemirror-model'
 import type { Node as NoPM } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { duplicarBlocos } from './acoesBloco'
+import { duplicarBlocos, duplicarCadaUm } from './acoesBloco'
 import {
   concluirColarEntrePaginas,
   guardarRecorte,
@@ -37,6 +39,18 @@ import type { RecorteGlobal } from './moverBlocos'
      página de origem, a marca reaparece.
    - A marca é só uma decoração na tela: nunca vai para o arquivo da página.
    - Ctrl+Shift+P (com blocos selecionados ou o cursor num bloco): "Mover para…".
+
+   BLOCOS ESPALHADOS (Ctrl+clique / Shift+clique nos ⠿)
+   - Ctrl+clique no ⠿: põe ou tira o bloco da seleção, sem abrir o menu (não precisam ser
+     vizinhos). Shift+clique: soma a faixa do último bloco clicado até este.
+   - Filhos: o pai selecionado já leva os filhos. Ctrl+clique num filho de um pai selecionado
+     não faz nada; selecionar um pai tira da lista os filhos dele que estavam nela.
+   - A lista de ids fica no estado do plugin "blocosEspalhados" (só na memória, nunca no
+     arquivo). Enquanto ela existe, ela É a seleção de blocos: destaque, atalhos, menu dos ⠿,
+     barra de ações, copiar/recortar/mover/excluir valem para todos, na ordem do documento.
+     A seleção do ProseMirror fica num dos blocos da lista (para o foco e o teclado).
+   - Qualquer outra mudança de seleção (clicar no texto, Shift+setas, arrastar, Esc, clicar
+     fora) apaga a lista. Bloco apagado sai da lista.
    ========================================================= */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -45,6 +59,8 @@ type Bloco = Block<any, any, any>
 
 /** seletores dos menus do BlockNote (o dos ⠿, o submenu e o de cores) */
 const MENUS = '.bn-drag-handle-menu, .bn-menu-dropdown, [data-menu-dropdown]'
+/** lugares fora do texto que não tiram a seleção: os ⠿ e a barra dos blocos selecionados */
+const SOLTOS = '.bn-side-menu, .barra-selecao'
 
 /** seleção de bloco inteiro: a "multiple-node" do BlockNote ou um nó de bloco selecionado */
 export function ehSelecaoDeBlocos(sel: Selection): boolean {
@@ -52,8 +68,57 @@ export function ehSelecaoDeBlocos(sel: Selection): boolean {
   return sel instanceof NodeSelection && sel.node.type.isInGroup('bnBlock')
 }
 
-/** nós de bloco (blockContainer) inteiros dentro da seleção, sem descer nos filhos */
+/* ---------- blocos espalhados: lista de ids no estado do plugin ---------- */
+
+interface Lista {
+  /** blocos escolhidos (os de cima: um filho de bloco da lista nunca está nela) */
+  ids: string[]
+  /** último bloco clicado no ⠿ (início da faixa do Shift+clique) */
+  ancora: string | null
+}
+const LISTA_VAZIA: Lista = { ids: [], ancora: null }
+const chaveLista = new PluginKey<Lista>('blocosEspalhados')
+const listaDe = (state: EditorState): Lista => chaveLista.getState(state) ?? LISTA_VAZIA
+
+/** a seleção atual é de blocos espalhados (Ctrl/Shift+clique nos ⠿)? */
+export function selecaoEspalhada(editor: Editor): boolean {
+  const view = editor.prosemirrorView
+  return !!view && listaDe(view.state).ids.length > 0
+}
+
+/** há blocos selecionados como bloco (espalhados ou seguidos)? */
+export function temSelecaoDeBlocos(state: EditorState): boolean {
+  return listaDe(state).ids.length > 0 || ehSelecaoDeBlocos(state.selection)
+}
+
+/** nós de bloco com esses ids, na ordem do documento (o filho de um deles não entra) */
+function nosComIds(doc: NoPM, ids: Set<string>): { no: NoPM; pos: number }[] {
+  const saida: { no: NoPM; pos: number }[] = []
+  if (!ids.size) return saida
+  doc.descendants((no, pos) => {
+    if (!no.type.isInGroup('bnBlock')) return true
+    if (!ids.has(String(no.attrs.id))) return true
+    saida.push({ no, pos })
+    return false
+  })
+  return saida
+}
+
+/** ids de todos os blocos do documento */
+function idsDoDoc(doc: NoPM): Set<string> {
+  const ids = new Set<string>()
+  doc.descendants((no) => {
+    if (no.type.isInGroup('bnBlock')) ids.add(String(no.attrs.id))
+    return true
+  })
+  return ids
+}
+
+/** nós de bloco (blockContainer) inteiros selecionados, sem descer nos filhos, na ordem do
+ *  documento: os da lista de espalhados, se houver; senão os da seleção do ProseMirror */
 function nosSelecionados(state: EditorState): { no: NoPM; pos: number }[] {
+  const { ids } = listaDe(state)
+  if (ids.length) return nosComIds(state.doc, new Set(ids))
   const sel = state.selection
   if (!ehSelecaoDeBlocos(sel)) return []
   const saida: { no: NoPM; pos: number }[] = []
@@ -101,24 +166,200 @@ export function selecionarBlocos(editor: Editor, blocos: Bloco[]): void {
     .map((b) => posicaoDoBloco(doc, b.id))
     .filter((p): p is { pos: number; tamanho: number } => !!p)
   if (!posicoes.length) return
-  const inicio = Math.min(...posicoes.map((p) => p.pos))
-  const fim = Math.max(...posicoes.map((p) => p.pos + p.tamanho))
+  const { de, ate } = faixaDeIrmaos(
+    doc,
+    Math.min(...posicoes.map((p) => p.pos)),
+    Math.max(...posicoes.map((p) => p.pos + p.tamanho))
+  )
+  const sel = Selection.fromJSON(doc, { type: 'multiple-node', anchor: de, head: ate })
+  view.dispatch(view.state.tr.setSelection(sel).setMeta(chaveLista, { ids: [] }))
+}
+
+/** faixa de blocos irmãos que cobre de `inicio` a `fim` (sobe de nível se precisar) */
+function faixaDeIrmaos(doc: NoPM, inicio: number, fim: number): { de: number; ate: number } {
   const $ini = doc.resolve(inicio)
   const $fim = doc.resolve(fim)
   let d = $ini.sharedDepth(fim)
   while (d > 0 && $ini.node(d).type.name !== 'blockGroup') d--
-  const de = $ini.before(d + 1)
-  const ate = $fim.after(d + 1)
-  const sel = Selection.fromJSON(doc, { type: 'multiple-node', anchor: de, head: ate })
-  view.dispatch(view.state.tr.setSelection(sel))
+  return { de: $ini.before(d + 1), ate: $fim.after(d + 1) }
 }
 
-/** tira a seleção de bloco (o cursor fica no começo do primeiro bloco, sem focar) */
+/** tira a seleção de bloco, espalhada ou seguida (o cursor fica no começo do primeiro
+ *  bloco, sem focar) */
 export function limparSelecao(editor: Editor): void {
   const view = editor.prosemirrorView
-  if (!view || !ehSelecaoDeBlocos(view.state.selection)) return
+  if (!view || !temSelecaoDeBlocos(view.state)) return
   const { tr } = view.state
-  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(view.state.selection.from), 1)))
+  const sel = view.state.selection
+  if (ehSelecaoDeBlocos(sel)) tr.setSelection(Selection.near(tr.doc.resolve(sel.from), 1))
+  view.dispatch(tr.setMeta(chaveLista, LISTA_VAZIA))
+}
+
+/** seleciona exatamente esses blocos (espalhados), na ordem do documento. A seleção do
+ *  ProseMirror fica no bloco `foco` (ou no último). Lista vazia = tira a seleção. */
+export function selecionarLista(
+  editor: Editor,
+  ids: string[],
+  foco: string | null = null,
+  ancora: string | null = null
+): void {
+  const view = editor.prosemirrorView
+  if (!view) return
+  const { doc } = view.state
+  const nos = nosComIds(doc, new Set(ids)) // na ordem do documento, sem filhos de outro da lista
+  if (!nos.length) return limparSelecao(editor)
+  const alvo = nos.find(({ no }) => no.attrs.id === foco) ?? nos[nos.length - 1]
+  const sel = Selection.fromJSON(doc, {
+    type: 'multiple-node',
+    anchor: alvo.pos,
+    head: alvo.pos + alvo.no.nodeSize
+  })
+  const lista: Lista = { ids: nos.map(({ no }) => String(no.attrs.id)), ancora }
+  view.dispatch(view.state.tr.setSelection(sel).setMeta(chaveLista, lista))
+  if (!view.hasFocus()) view.focus() // atalhos (Ctrl+C, Del, Esc...) seguem no editor
+}
+
+/** algum bloco acima deste (pai, avô...) está no conjunto? */
+function temAncestralEm(doc: NoPM, id: string, ids: Set<string>): boolean {
+  const p = posicaoDoBloco(doc, id)
+  if (!p) return false
+  const $pos = doc.resolve(p.pos)
+  for (let d = $pos.depth; d > 0; d--) {
+    const no = $pos.node(d)
+    if (no.type.isInGroup('bnBlock') && ids.has(String(no.attrs.id))) return true
+  }
+  return false
+}
+
+/** Ctrl+clique no ⠿: põe o bloco na seleção ou tira dela (sem abrir o menu).
+ *  Um filho de bloco já selecionado não muda nada (o pai já o leva). */
+/** de onde o Ctrl/Shift+clique parte: os blocos já selecionados como bloco (espalhados ou
+ *  seguidos: clique simples no ⠿, menu com texto marcado...) ou, se houver texto marcado
+ *  que pega 2 ou mais blocos (Shift+setas, arrastar), esses blocos. Cursor ou texto dentro
+ *  de um bloco só não entram. */
+function idsDePartida(editor: Editor): string[] {
+  const view = editor.prosemirrorView
+  const nos = nosSelecionados(view.state).map(({ no }) => String(no.attrs.id))
+  if (nos.length) return nos
+  const sel = view.state.selection
+  if (sel.empty || ehSelecaoDeBlocos(sel)) return []
+  const blocos = editor.getSelection()?.blocks ?? []
+  return blocos.length >= 2 ? blocos.map((b) => b.id) : []
+}
+
+export function alternarBloco(editor: Editor, id: string): void {
+  const view = editor.prosemirrorView
+  if (!view) return
+  const atuais = idsDePartida(editor)
+  if (atuais.includes(id))
+    return selecionarLista(
+      editor,
+      atuais.filter((x) => x !== id),
+      null,
+      id
+    )
+  if (temAncestralEm(view.state.doc, id, new Set(atuais))) return
+  selecionarLista(editor, [...atuais, id], id, id)
+}
+
+/** Shift+clique no ⠿: soma à seleção a faixa do último bloco clicado até este */
+export function estenderAte(editor: Editor, id: string): void {
+  const view = editor.prosemirrorView
+  if (!view) return
+  const { doc } = view.state
+  const atuais = idsDePartida(editor)
+  const ancora = listaDe(view.state).ancora
+  const pa = ancora ? posicaoDoBloco(doc, ancora) : null
+  const pb = posicaoDoBloco(doc, id)
+  if (!pb) return
+  if (!pa) return selecionarLista(editor, [...atuais, id], id, id) // sem âncora: só soma este
+  const { de, ate } = faixaDeIrmaos(
+    doc,
+    Math.min(pa.pos, pb.pos),
+    Math.max(pa.pos + pa.tamanho, pb.pos + pb.tamanho)
+  )
+  const faixa: string[] = []
+  doc.nodesBetween(de, ate, (no, pos) => {
+    if (!no.type.isInGroup('bnBlock')) return true
+    if (pos >= de && pos + no.nodeSize <= ate) faixa.push(String(no.attrs.id))
+    return false
+  })
+  selecionarLista(editor, [...atuais, ...faixa], id, ancora)
+}
+
+/** guarda o bloco do clique simples no ⠿ como começo da faixa do próximo Shift+clique */
+function definirAncora(editor: Editor, id: string): void {
+  const view = editor.prosemirrorView
+  if (view && listaDe(view.state).ancora !== id)
+    view.dispatch(view.state.tr.setMeta(chaveLista, { ancora: id }))
+}
+
+/** muda os blocos (cor, tipo...) sem perder a seleção espalhada: se a mudança mexeu na
+ *  seleção do ProseMirror, os mesmos blocos voltam a ficar selecionados */
+export function manterSelecao(editor: Editor, mudar: () => void): void {
+  const view = editor.prosemirrorView
+  const antes = view ? listaDe(view.state) : LISTA_VAZIA
+  mudar()
+  if (!view || !antes.ids.length) return
+  const agora = listaDe(view.state)
+  if (agora.ids.length !== antes.ids.length) selecionarLista(editor, antes.ids, null, antes.ancora)
+}
+
+/* ---------- avisar a barra de ações quando a seleção muda ---------- */
+
+const ouvintes = new WeakMap<Editor, Set<() => void>>()
+
+/** a barra assina as mudanças de seleção deste editor; devolve a função que cancela */
+export function assinarSelecao(editor: Editor, ouvinte: () => void): () => void {
+  let lista = ouvintes.get(editor)
+  if (!lista) ouvintes.set(editor, (lista = new Set()))
+  lista.add(ouvinte)
+  return () => lista.delete(ouvinte)
+}
+
+/** há blocos selecionados como bloco neste editor (espalhados ou seguidos)? */
+export function haSelecaoDeBlocos(editor: Editor): boolean {
+  const view = editor.prosemirrorView
+  return !!view && temSelecaoDeBlocos(view.state)
+}
+
+/** quantos blocos estão selecionados como bloco (os de cima; os filhos vão junto) */
+export function quantosSelecionados(editor: Editor): number {
+  const view = editor.prosemirrorView
+  return view ? nosSelecionados(view.state).length : 0
+}
+
+/** plugin da lista de blocos espalhados (só estado na memória; o destaque é o mesmo) */
+function pluginLista(editor: Editor): Plugin<Lista> {
+  return new Plugin<Lista>({
+    key: chaveLista,
+    view: () => ({
+      update: (view, anterior) => {
+        if (view.state === anterior) return
+        for (const o of ouvintes.get(editor) ?? []) o()
+      }
+    }),
+    state: {
+      init: () => LISTA_VAZIA,
+      apply: (tr, atual, _velho, novo) => {
+        const meta = tr.getMeta(chaveLista) as Partial<Lista> | undefined
+        if (meta) return { ...atual, ...meta }
+        let { ids, ancora } = atual
+        // outra seleção (clicar no texto, Shift+setas, arrastar, menu dos ⠿...): a lista some
+        if (tr.selectionSet) {
+          if (ids.length) ids = []
+          if (ancora && !ehSelecaoDeBlocos(novo.selection)) ancora = null
+        }
+        // bloco apagado sai da lista
+        if (tr.docChanged && (ids.length || ancora)) {
+          const existem = idsDoDoc(novo.doc)
+          if (ids.some((id) => !existem.has(id))) ids = ids.filter((id) => existem.has(id))
+          if (ancora && !existem.has(ancora)) ancora = null
+        }
+        return ids === atual.ids && ancora === atual.ancora ? atual : { ids, ancora }
+      }
+    }
+  })
 }
 
 /** volta a editar: cursor no fim do último bloco selecionado */
@@ -138,6 +379,7 @@ function editarBloco(editor: Editor): void {
 function dadosDaCopia(editor: Editor): DataTransfer {
   const dados = new DataTransfer()
   const view = editor.prosemirrorView
+  if (listaDe(view.state).ids.length) return dadosDosEspalhados(editor)
   try {
     view.dom.dispatchEvent(new ClipboardEvent('copy', { clipboardData: dados, cancelable: true }))
   } catch {
@@ -150,6 +392,23 @@ function dadosDaCopia(editor: Editor): DataTransfer {
     dados.setData('text/html', editor.blocksToHTMLLossy(blocos))
     dados.setData('text/plain', editor.blocksToMarkdownLossy(blocos))
   }
+  return dados
+}
+
+/** o mesmo que o BlockNote põe na área de transferência, para blocos espalhados: os blocos
+ *  vão juntos, na ordem do documento, como se fossem vizinhos */
+function dadosDosEspalhados(editor: Editor): DataTransfer {
+  const dados = new DataTransfer()
+  const view = editor.prosemirrorView
+  const blocos = blocosSelecionados(editor)
+  try {
+    const fatia = new Slice(Fragment.fromArray(nosSelecionados(view.state).map((n) => n.no)), 0, 0)
+    dados.setData('blocknote/html', view.serializeForClipboard(fatia).dom.innerHTML)
+  } catch {
+    dados.setData('blocknote/html', editor.blocksToFullHTML(blocos))
+  }
+  dados.setData('text/html', editor.blocksToHTMLLossy(blocos))
+  dados.setData('text/plain', editor.blocksToMarkdownLossy(blocos))
   return dados
 }
 
@@ -296,8 +555,19 @@ function apagarOriginais(tr: Transaction, recorte: Recorte): boolean {
   return true
 }
 
-/** duplica os blocos selecionados logo abaixo e deixa a cópia selecionada (como no Notion) */
+/** duplica os blocos selecionados logo abaixo e deixa a cópia selecionada (como no Notion).
+ *  Blocos espalhados: cada um ganha a cópia logo abaixo de si, e as cópias ficam selecionadas. */
 export function duplicarSelecao(editor: Editor): void {
+  const view = editor.prosemirrorView
+  if (view && listaDe(view.state).ids.length) {
+    const novos = duplicarCadaUm(editor, blocosSelecionados(editor))
+    if (novos.length)
+      selecionarLista(
+        editor,
+        novos.map((b) => b.id)
+      )
+    return
+  }
   const novos = duplicarBlocos(editor, blocosSelecionados(editor))
   if (novos.length) selecionarBlocos(editor, novos)
 }
@@ -401,6 +671,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
 
   prosemirrorPlugins: [
     pluginRecorte(editor),
+    pluginLista(editor),
     new Plugin({
       key: new PluginKey('selecaoDeBlocos'),
       props: {
@@ -417,7 +688,21 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
         },
         // marca o editor para esconder a seleção de texto do navegador por baixo do destaque
         attributes: (state): Record<string, string> =>
-          ehSelecaoDeBlocos(state.selection) ? { 'data-selecao-blocos': 'true' } : {}
+          temSelecaoDeBlocos(state) ? { 'data-selecao-blocos': 'true' } : {},
+        // Ctrl+clique no TEXTO = clique normal (cursor onde clicou). O ProseMirror usaria o
+        // Ctrl para selecionar o nó inteiro do parágrafo (contorno azul + barra de formatação,
+        // misturado com a seleção de bloco). Links continuam com o tratamento do BlockNote.
+        handleClick: (view, pos, event) => {
+          if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false
+          const alvo = event.target instanceof Element ? event.target : null
+          if (alvo?.closest('a[href]')) return false
+          const $pos = view.state.doc.resolve(pos)
+          const sel = $pos.parent.inlineContent
+            ? TextSelection.create(view.state.doc, pos)
+            : Selection.near($pos)
+          view.dispatch(view.state.tr.setSelection(sel))
+          return true
+        }
       }
     })
   ],
@@ -430,7 +715,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       const view = editor.prosemirrorView
       const alvo = e.target instanceof Element ? e.target : null
       const noEditor = !!alvo && view.dom.contains(alvo)
-      const solto = !alvo || alvo === document.body || !!alvo.closest('.bn-side-menu')
+      const solto = !alvo || alvo === document.body || !!alvo.closest(SOLTOS)
       if (noEditor || solto) cancelarRecorte(editor)
     }
 
@@ -508,7 +793,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       const noEditor = !!alvo && view.dom.contains(alvo)
       const emBloco = blocosSelecionados(editor)
       const noMenuOuSolto =
-        !!alvo && (!!alvo.closest(MENUS + ', .bn-side-menu') || alvo === document.body)
+        !!alvo && (!!alvo.closest(MENUS + ', ' + SOLTOS) || alvo === document.body)
       if (!noEditor && !(emBloco.length && noMenuOuSolto)) return
       const blocos = emBloco.length
         ? emBloco
@@ -522,12 +807,12 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
     const teclar = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.isComposing) return
       const view = editor.prosemirrorView
-      if (!view || !ehSelecaoDeBlocos(view.state.selection)) return
+      if (!view || !temSelecaoDeBlocos(view.state)) return
 
       const alvo = e.target instanceof Element ? e.target : null
       const noEditor = !!alvo && view.dom.contains(alvo)
       const noMenu = !!alvo?.closest(MENUS)
-      const solto = !alvo || alvo === document.body || !!alvo.closest('.bn-side-menu')
+      const solto = !alvo || alvo === document.body || !!alvo.closest(SOLTOS)
       if (!noEditor && !noMenu && !solto) return // ex.: título da página, outra janela
 
       const menuAberto = !!document.querySelector('.bn-drag-handle-menu')
@@ -566,7 +851,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
     // se algo escapar do teclado (ex.: teclado virtual), também não deixa substituir o bloco
     const antesDeDigitar = (e: InputEvent): void => {
       const view = editor.prosemirrorView
-      if (!view || !ehSelecaoDeBlocos(view.state.selection)) return
+      if (!view || !temSelecaoDeBlocos(view.state)) return
       if (e.inputType.startsWith('insert') && !/Paste|Drop|Replacement/.test(e.inputType))
         e.preventDefault()
     }
@@ -576,11 +861,129 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       const view = editor.prosemirrorView
       const alvo = e.target instanceof Element ? e.target : null
       if (!view || !alvo || view.dom.contains(alvo)) return
-      if (alvo.closest(MENUS + ', .bn-side-menu')) return
+      if (alvo.closest(MENUS + ', ' + SOLTOS)) return
       ultimoCliqueFora = performance.now()
       limparSelecao(editor)
     }
 
+    /* ---------- ⠿ com Ctrl/Shift: Ctrl+clique põe/tira o bloco, Shift+clique soma a faixa ----------
+       A sequência real do mouse é pointerdown → mousedown → (dragstart, se a mão tremer) →
+       mouseup → click. Por isso:
+       - no MOUSEDOWN com Ctrl/Shift: guarda o bloco do ⠿ e cancela o efeito padrão. Assim o
+         foco não sai do editor (o botão não ganha foco) e o navegador não começa a arrastar,
+         mesmo com um tremido de alguns px (no dragstart o BlockNote trocaria a seleção).
+       - no MOUSEUP (perto de onde apertou): faz a ação. Não depende do "click" chegar ao ⠿:
+         se o ⠿ sumir ou mudar entre apertar e soltar, o click nem acontece.
+       - o CLICK que vier depois é engolido (o Mantine não abre o menu).
+       Clique simples: abre o menu como sempre e o bloco vira o começo da faixa do Shift+clique. */
+    const NO_PEGADOR = '.bn-side-menu [draggable="true"]'
+    const blocoDoPegador = (): Bloco | undefined =>
+      (editor.getExtension(SideMenuExtension)?.store?.state as { block?: Bloco } | undefined)?.block
+    const comModificador = (e: MouseEvent): { ctrl: boolean; shift: boolean } => ({
+      ctrl: (e.ctrlKey || e.metaKey) && !e.altKey,
+      shift: e.shiftKey && !e.altKey
+    })
+    let pendente: { id: string; shift: boolean; x: number; y: number } | null = null
+    let engolirClique = 0
+
+    const apertarPegador = (e: MouseEvent): void => {
+      engolirClique = 0
+      pendente = null
+      const alvo = e.target instanceof Element ? e.target : null
+      if (e.button !== 0 || !alvo?.closest(NO_PEGADOR)) return
+      const { ctrl, shift } = comModificador(e)
+      const bloco = blocoDoPegador()
+      if ((!ctrl && !shift) || !bloco || !editor.prosemirrorView) return
+      e.preventDefault() // sem foco no botão e sem começar a arrastar
+      pendente = { id: bloco.id, shift, x: e.clientX, y: e.clientY }
+    }
+
+    const soltarPegador = (e: MouseEvent): void => {
+      if (!pendente || e.button !== 0) return
+      const p = pendente
+      pendente = null
+      // soltou longe de onde apertou: não era um clique
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return
+      engolirClique = performance.now()
+      if (document.querySelector('.bn-drag-handle-menu')) fecharMenu()
+      if (p.shift) estenderAte(editor, p.id)
+      else alternarBloco(editor, p.id)
+    }
+
+    const clicarNoPegador = (e: MouseEvent): void => {
+      if (engolirClique && performance.now() - engolirClique < 1000) {
+        // o click do Ctrl/Shift+clique que já foi tratado no mouseup
+        engolirClique = 0
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
+      const alvo = e.target instanceof Element ? e.target : null
+      if (e.button !== 0 || !alvo?.closest(NO_PEGADOR)) return
+      const bloco = blocoDoPegador()
+      if (!bloco || !editor.prosemirrorView) return
+      const { ctrl, shift } = comModificador(e)
+      if (!ctrl && !shift) return definirAncora(editor, bloco.id)
+      // Ctrl/Shift+click sem mousedown antes (ex.: teclado/leitor de tela): age aqui mesmo
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (document.querySelector('.bn-drag-handle-menu')) fecharMenu()
+      if (shift) estenderAte(editor, bloco.id)
+      else alternarBloco(editor, bloco.id)
+    }
+
+    // com Ctrl/Shift no ⠿ nunca começa a arrastar (o BlockNote trocaria a seleção no dragstart)
+    // Menu dos ⠿ aberto: o BlockNote CONGELA o menu lateral (o ⠿ fica no bloco do menu e não
+    // aparece em outros blocos). Com Ctrl/Shift seguro e o mouse saindo do menu, fecha o menu
+    // (a seleção fica como está) para o ⠿ dos outros blocos aparecer e o Ctrl/Shift+clique somar.
+    const moverComModificador = (e: MouseEvent): void => {
+      if (!(e.ctrlKey || e.metaKey || e.shiftKey) || e.altKey || e.buttons) return
+      if (!document.querySelector('.bn-drag-handle-menu')) return
+      const alvo = e.target instanceof Element ? e.target : null
+      if (alvo?.closest(MENUS + ', .bn-side-menu')) return
+      fecharMenu()
+    }
+
+    const arrastarPegador = (e: DragEvent): void => {
+      const alvo = e.target instanceof Element ? e.target : null
+      const { ctrl, shift } = comModificador(e)
+      if (!pendente && !(alvo?.closest(NO_PEGADOR) && (ctrl || shift))) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+
+    /* ---------- teclas modificadoras sozinhas não escondem o ⠿ e o + ----------
+       O SideMenu do BlockNote (SideMenu.ts, no mount) esconde o menu em QUALQUER keydown com
+       o editor focado: root.addEventListener("keydown", () => { if (show && editor.isFocused())
+       esconder() }, { capture: true }). Segurar o Ctrl gera keydowns repetidos (autoRepeat) e o
+       ⠿ pisca e some. Sem mexer no node_modules e sem bloquear o evento para ninguém: durante o
+       keydown de uma tecla modificadora, se a "store" do SideMenu passar de visível para
+       escondido no mesmo bloco, ela volta na hora. A store avisa os assinantes de forma
+       síncrona, então o React nunca chega a desenhar o ⠿ escondido. Digitar texto continua
+       escondendo. */
+    const MODIFICADORAS = new Set(['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'OS'])
+    let teclaModificadora = false
+    const marcarModificadora = (e: KeyboardEvent): void => {
+      if (!MODIFICADORAS.has(e.key)) return
+      teclaModificadora = true
+      window.setTimeout(() => (teclaModificadora = false), 0)
+    }
+    const fimDaTecla = (): void => {
+      teclaModificadora = false
+    }
+    type EstadoMenu = { show?: boolean; block?: { id: string } } | undefined
+    const lojaMenu = editor.getExtension(SideMenuExtension)?.store
+    const pararDeOuvir = lojaMenu?.subscribe(({ prevVal, currentVal }) => {
+      if (!teclaModificadora) return
+      const antes = prevVal as EstadoMenu
+      const agora = currentVal as EstadoMenu
+      if (antes?.show && agora && !agora.show && agora.block?.id === antes.block?.id)
+        lojaMenu.setState({ ...agora, show: true } as typeof currentVal)
+    })
+    if (pararDeOuvir) signal.addEventListener('abort', pararDeOuvir)
+
+    window.addEventListener('keydown', marcarModificadora, { capture: true, signal })
+    window.addEventListener('keydown', fimDaTecla, { signal })
     window.addEventListener('keydown', atalhoMover, { capture: true, signal })
     window.addEventListener('keydown', escRecorte, { capture: true, signal })
     window.addEventListener('keydown', teclar, { capture: true, signal })
@@ -589,5 +992,10 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
     window.addEventListener('paste', colar, { capture: true, signal })
     dom.addEventListener('beforeinput', antesDeDigitar, { capture: true, signal })
     document.addEventListener('mousedown', clicar, { capture: true, signal })
+    window.addEventListener('mousedown', apertarPegador, { capture: true, signal })
+    window.addEventListener('mouseup', soltarPegador, { capture: true, signal })
+    window.addEventListener('click', clicarNoPegador, { capture: true, signal })
+    window.addEventListener('dragstart', arrastarPegador, { capture: true, signal })
+    window.addEventListener('mousemove', moverComModificador, { capture: true, signal })
   }
 }))

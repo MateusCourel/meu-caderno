@@ -41,9 +41,31 @@ export function blocosEmOrdem(selecionados: Bloco[]): Bloco[] {
   return saida
 }
 
-/** o que fazer ao clicar em "Código"; null = opção indisponível para esta seleção */
-export function acaoConverterEmCodigo(editor: Editor, selecionados: Bloco[]): (() => void) | null {
+/** o que fazer ao clicar em "Código"; null = opção indisponível para esta seleção.
+ *  `cadaUm` (blocos espalhados): cada bloco com texto vira o seu próprio bloco de código,
+ *  no lugar dele (não junta blocos distantes num só); os sem texto ficam como estão. */
+export function acaoConverterEmCodigo(
+  editor: Editor,
+  selecionados: Bloco[],
+  cadaUm = false
+): (() => void) | null {
   if (!selecionados.length) return null
+
+  if (cadaUm && selecionados.length > 1) {
+    const comTexto = selecionados.filter((b) => b.type !== 'codeBlock' && textoDoBloco(b) !== null)
+    if (!comTexto.length) return null
+    return () => {
+      editor.focus()
+      editor.transact(() => {
+        for (const b of comTexto)
+          editor.updateBlock(b.id, {
+            type: 'codeBlock',
+            props: { language: 'text' },
+            content: textoDoBloco(b) ?? ''
+          })
+      })
+    }
+  }
 
   // um bloco só: troca o tipo e mantém o texto (os filhos continuam filhos)
   if (selecionados.length === 1) {

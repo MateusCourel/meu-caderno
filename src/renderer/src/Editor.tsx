@@ -1,24 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { filterSuggestionItems } from '@blocknote/core'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PartialBlock } from '@blocknote/core'
 import { pt } from '@blocknote/core/locales'
 import {
   BasicTextStyleButton,
   FormattingToolbar,
   FormattingToolbarController,
-  getDefaultReactSlashMenuItems,
   getFormattingToolbarItems,
   SideMenu,
   SideMenuController,
   SuggestionMenuController,
+  useBlockNoteEditor,
   useCreateBlockNote
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
-import { extensoesCodigo, ITENS_SEM_DICA, schema } from './codigo'
+import { extensoesCodigo, schema } from './codigo'
+import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
 import MenuBloco from './MenuBloco'
+import BarraSelecao from './BarraSelecao'
 import { duplicarBlocos } from './acoesBloco'
-import { restaurarRecorte, selecaoDeBlocos } from './selecaoBlocos'
+import { assinarSelecao, haSelecaoDeBlocos, restaurarRecorte, selecaoDeBlocos } from './selecaoBlocos'
 import { registrarEditor } from './moverBlocos'
 import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
@@ -69,7 +70,8 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   const id = meta.id
   const editor = useCreateBlockNote({
     schema, // bloco de código com seletor de linguagem
-    // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc)
+    // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
+    // nos ⠿ para blocos espalhados)
     extensions: [...extensoesCodigo, selecaoDeBlocos()],
     initialContent: inicial,
     dictionary: pt,
@@ -235,17 +237,12 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
           {/* ⠿ e + do BlockNote, com o nosso menu (Transformar em, Duplicar, Copiar, Cores, Excluir) */}
           <SideMenuController sideMenu={MenuLateral} />
           <FormattingToolbarController formattingToolbar={BarraFormatacao} />
-          {/* menu "/" padrão, sem as dicas dos atalhos Ctrl+Alt que foram desativados */}
+          {/* 2 ou mais blocos selecionados: barra flutuante com as ações para todos */}
+          <BarraSelecao />
+          {/* menu "/": títulos 1–4 e expansíveis 1–4 (menuBarra.ts), busca sem acento, sem dicas Ctrl+Alt */}
           <SuggestionMenuController
             triggerCharacter="/"
-            getItems={async (busca) =>
-              filterSuggestionItems(
-                getDefaultReactSlashMenuItems(editor).map((i) =>
-                  ITENS_SEM_DICA.has((i as { key?: string }).key ?? '') ? { ...i, badge: undefined } : i
-                ),
-                busca
-              )
-            }
+            getItems={async (busca) => filtrarItensMenu(itensDoMenuBarra(editor), busca)}
           />
         </BlockNoteView>
       </div>
@@ -259,13 +256,18 @@ function MenuLateral(): React.JSX.Element {
 }
 
 /* barra que aparece ao selecionar texto: a padrão + botão de código (inline) depois do tachado */
-function BarraFormatacao(): React.JSX.Element {
+function BarraFormatacao(): React.JSX.Element | null {
+  // com blocos selecionados como bloco (⠿, Ctrl/Shift+clique) a barra de texto não aparece
+  const editor = useBlockNoteEditor()
+  const assinar = useCallback((o: () => void) => assinarSelecao(editor, o), [editor])
+  const comBlocos = useSyncExternalStore(assinar, () => haSelecaoDeBlocos(editor))
   // o seletor "Parágrafo ▾" padrão vira o nosso, com a opção "Código"
   const itens = getFormattingToolbarItems().map((i) =>
     i.key === 'blockTypeSelect' ? <SeletorTipoBloco key="blockTypeSelect" /> : i
   )
   const k = itens.findIndex((i) => i.key === 'strikeStyleButton')
   itens.splice(k + 1, 0, <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />)
+  if (comBlocos) return null
   return <FormattingToolbar>{itens}</FormattingToolbar>
 }
 

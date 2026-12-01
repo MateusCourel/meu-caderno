@@ -23,21 +23,23 @@
 - [ ] 14. Abertura mais rápida
 
 ## ✏️ Editor estilo Notion
-- [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Copiar, Mover para, Excluir, Cores
-- [ ] Seleção múltipla: segurar Ctrl e clicar nos ⠿ marca blocos espalhados pelo texto (Shift+clique marca um intervalo, Esc limpa); barra de ações para todos os marcados: transformar em (código, título, lista…), juntar em um bloco (na posição do primeiro), duplicar, mover para outra página, cor, excluir
-- [x] Títulos 4–6 e títulos expansíveis (toggle)
-- [x] Opção "Código" no menu de tipo de bloco, juntando várias linhas
+- [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Mover para, Copiar, Recortar, Copiar texto, Cores, Excluir
+- [x] Seleção de bloco: Ctrl+C, Ctrl+X (recortar estilo Windows: marca e move ao colar), Ctrl+D, Del, Esc
+- [x] Seleção múltipla: Ctrl+clique nos ⠿ marca blocos espalhados (Shift+clique marca um intervalo, Esc limpa); barra de ações para todos: mover para outra página, duplicar, copiar, recortar, cor, transformar em, excluir
+- [x] Títulos 1–4 e títulos expansíveis 1–4 (menu "/", Transformar em e barra)
+- [x] Opção "Código" no menu de tipo de bloco, juntando várias linhas seguidas
+- [x] Mover blocos para outra página (Mover para…, recortar/colar entre páginas, aviso com Desfazer)
+- [ ] Juntar blocos espalhados em um só (na posição do primeiro)
 - [ ] Divisor (linha horizontal) no menu "/"
 - [ ] Frase de destaque (callout) com ícone e cor
 - [ ] Página dentro da página
-- [ ] Mover bloco para outra página
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 
 ## 🗂️ Organização
 - [ ] Links [[ ]] entre páginas e backlinks
 - [ ] Templates e nota do dia
-- [ ] Favoritos na barra lateral
+- [x] Favoritos na barra lateral
 - [ ] Histórico de versões da página
 - [ ] Captura rápida
 - [ ] Páginas protegidas por senha

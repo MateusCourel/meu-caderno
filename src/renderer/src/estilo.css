@@ -661,6 +661,30 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 .aviso-mover .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
 .aviso-mover-sep { color: var(--sutil); margin: 0 -6px; }
 
+/* barra dos blocos selecionados (BarraSelecao.tsx): mesmo visual do aviso, embaixo e no meio
+   da área da página; fica abaixo do aviso (z-index) e o componente a sobe quando ele aparece */
+.barra-selecao {
+  position: fixed; z-index: 120; transform: translateX(-50%);
+  max-width: calc(100vw - 32px); overflow-x: auto;
+  display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 12px;
+  border-radius: 8px; border: 1px solid var(--borda); background: var(--modal);
+  box-shadow: var(--sombra); font-size: 13px; color: var(--texto); white-space: nowrap;
+}
+.barra-selecao-qtd { color: var(--sutil); padding-right: 4px; }
+.barra-selecao-sep { width: 1px; align-self: stretch; margin: 3px 4px; background: var(--borda); flex-shrink: 0; }
+.barra-selecao-botao {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  border: 0; background: transparent; color: var(--texto); font: inherit;
+  padding: 4px 8px; border-radius: 5px; cursor: pointer;
+}
+.barra-selecao-botao svg { color: var(--sutil); flex-shrink: 0; }
+.barra-selecao-botao:hover:not(:disabled) { background: var(--hover); }
+.barra-selecao-botao:disabled { opacity: 0.45; cursor: default; }
+.barra-selecao-seta { color: var(--sutil); font-size: 10px; margin-left: -2px; }
+.barra-selecao-excluir:hover:not(:disabled),
+.barra-selecao-excluir:hover svg { color: var(--perigo); }
+.barra-selecao-fechar { padding: 5px 6px; }
+
 /* ===== arrastar páginas ===== */
 .item[draggable='true'] { cursor: pointer; }
 .item.arrastando { opacity: 0.4; }
@@ -957,6 +981,15 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 /* ...menos com blocos selecionados pelos ⠿: aí só aparece o destaque do bloco */
 .bn-editor[data-selecao-blocos] .bn-block:has(> .bn-block-content[data-background-color]) ::selection {
   background-color: transparent;
+}
+
+/* Título 4 (como no Notion): um pouco maior que o texto, em negrito. O BlockNote o deixa do
+   mesmo tamanho do texto (--level: 1em). */
+.bn-editor .bn-block-content[data-content-type='heading'][data-level='4'] {
+  --level: 1.15em;
+}
+.bn-editor .bn-block-content[data-content-type='heading'][data-level='4'] h4 {
+  font-weight: 700;
 }
 
 /* Marca-texto (cor de fundo no meio do texto): cantos de 3px, mesma paleta */
