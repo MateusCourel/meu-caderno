@@ -10,6 +10,11 @@ import { unzipSync } from 'fflate'
    - .csv → bancos de dados (viram uma página com tabela; cada linha vira subpágina)
    ========================================================= */
 export const PREFIXO_IMG = 'https://importacao-notion.local/img/'
+/* tem que ser igual à MARCA_DESTAQUE de src/renderer/src/importarNotion.ts */
+const MARCA_DESTAQUE = ['⟦destaque:', '⟧'] as const
+/* emoji no começo do callout (com variações: ❤️, 👍🏽, 👨‍💻...) e os espaços depois dele */
+const RE_EMOJI_INICIAL =
+  /^(\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic})*)\s*/u
 
 interface PaginaImport {
   chave: string
@@ -76,13 +81,15 @@ function ajustarMarkdown(md: string, pastaDoArquivo: string): { titulo: string |
   }
   let texto = linhas.join('\n')
 
-  // callouts do Notion (<aside>) viram citação
-  texto = texto.replace(/<aside>\s*([\s\S]*?)\s*<\/aside>/g, (_m, dentro: string) =>
-    dentro
-      .split('\n')
-      .map((l) => '> ' + l)
-      .join('\n')
-  )
+  // callouts do Notion (<aside>💡 texto</aside>) viram citação com uma marca do emoji na
+  // 1ª linha; a interface (importarNotion.ts) troca essa citação pelo bloco Destaque
+  texto = texto.replace(/<aside>\s*([\s\S]*?)\s*<\/aside>/g, (_m, dentro: string) => {
+    const emoji = RE_EMOJI_INICIAL.exec(dentro)
+    const corpo = emoji ? dentro.slice(emoji[0].length) : dentro
+    const linhas = corpo.split('\n')
+    linhas[0] = `${MARCA_DESTAQUE[0]}${emoji?.[1] ?? ''}${MARCA_DESTAQUE[1]}` + linhas[0]
+    return linhas.map((l) => '> ' + l).join('\n')
+  })
 
   // imagens: ![alt](pasta/imagem.png)
   texto = texto.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (m, alt: string, url: string) => {

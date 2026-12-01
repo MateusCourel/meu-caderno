@@ -54,14 +54,19 @@ export function registrarSucesso(chave: string): void {
 
 /* ---------- páginas ---------- */
 
+/** documento de uma página como é gravado no arquivo. Aceita blocos de qualquer schema
+ *  (o editor tem tipos a mais que o padrão do BlockNote, como o Destaque). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Documento = PartialBlock<any, any, any>[]
+
 /** Páginas com alteração ainda não gravada (usado ao fechar o app / trocar de cofre). */
 export const pendentes = new Map<string, () => Promise<void>>()
 /** Conteúdo de páginas já fechadas cuja gravação ainda não deu certo — fica na memória
  *  até gravar, e é ele (não o arquivo antigo do disco) que aparece se a página for reaberta. */
-export const rascunhos = new Map<string, PartialBlock[]>()
+export const rascunhos = new Map<string, Documento>()
 
 /** Grava a página; se falhar, mostra o aviso, agenda nova tentativa e repassa o erro. */
-export async function gravarPagina(id: string, doc: PartialBlock[]): Promise<void> {
+export async function gravarPagina(id: string, doc: Documento): Promise<void> {
   try {
     await window.api.salvarPagina(id, doc)
     registrarSucesso('pagina:' + id)
@@ -84,15 +89,15 @@ export async function salvarPendentes(): Promise<void> {
 /** Versão mais recente de uma página fechada: o rascunho ainda não gravado, se houver;
  *  senão o disco (o main espera gravações já pedidas terminarem antes de ler).
  *  null = a página não tem arquivo. */
-export async function lerMaisRecente(id: string): Promise<PartialBlock[] | null> {
+export async function lerMaisRecente(id: string): Promise<Documento | null> {
   const rascunho = rascunhos.get(id)
   if (rascunho) return rascunho
-  return ((await window.api.lerPagina(id)) as PartialBlock[] | null) ?? null
+  return ((await window.api.lerPagina(id)) as Documento | null) ?? null
 }
 
 /** Grava uma página fechada com conteúdo novo. Lança o erro se falhar (e aí nada muda na
  *  memória: o rascunho anterior, se havia, continua valendo e sendo tentado de novo). */
-export async function gravarPaginaFechada(id: string, doc: PartialBlock[]): Promise<void> {
+export async function gravarPaginaFechada(id: string, doc: Documento): Promise<void> {
   const anterior = rascunhos.get(id)
   // durante a gravação, o conteúdo novo é o rascunho: se a página for aberta nesse meio-tempo,
   // abre já com ele (e não com uma versão que logo seria gravada por cima)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { PartialBlock } from '@blocknote/core'
+import type { BlockNoteEditor } from '@blocknote/core'
 import { pt } from '@blocknote/core/locales'
 import {
   BasicTextStyleButton,
@@ -14,6 +14,8 @@ import {
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, schema } from './codigo'
+import { linhaDepoisDoDivisor } from './divisor'
+import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
 import MenuBloco from './MenuBloco'
@@ -27,6 +29,7 @@ import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
 import { atualizarBusca } from './busca'
 import { gravarPagina, pendentes, rascunhos } from './salvamento'
+import type { Documento } from './salvamento'
 
 export interface AcoesEditor {
   renomear: (id: string, titulo: string) => void
@@ -45,7 +48,7 @@ interface Props {
 
 export default function Editor(props: Props) {
   // se a última versão desta página ainda não foi gravada, abre ela (não a antiga do disco)
-  const [blocos, setBlocos] = useState<PartialBlock[] | null | undefined>(() => rascunhos.get(props.meta.id))
+  const [blocos, setBlocos] = useState<Documento | null | undefined>(() => rascunhos.get(props.meta.id))
   const [erro, setErro] = useState('')
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export default function Editor(props: Props) {
     if (rascunhos.has(props.meta.id)) return
     window.api
       .lerPagina(props.meta.id)
-      .then((b) => vivo && setBlocos(b && b.length ? (b as PartialBlock[]) : null))
+      .then((b) => vivo && setBlocos(b && b.length ? (b as Documento) : null))
       .catch((e: Error) => vivo && setErro(e.message))
     return () => {
       vivo = false
@@ -66,13 +69,14 @@ export default function Editor(props: Props) {
   return <EditorPagina {...props} inicial={blocos ?? undefined} />
 }
 
-function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: PartialBlock[] }) {
+function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: Documento }) {
   const id = meta.id
   const editor = useCreateBlockNote({
     schema, // bloco de código com seletor de linguagem
     // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
     // nos ⠿ para blocos espalhados)
-    extensions: [...extensoesCodigo, selecaoDeBlocos()],
+    // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
+    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor()],
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,
@@ -202,7 +206,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
           ✨ Assistente
         </button>
       </div>
-      {assistente && <Assistente editor={editor} titulo={meta.titulo} onFechar={() => setAssistente(false)} />}
+      {assistente && <Assistente editor={editor as unknown as BlockNoteEditor} titulo={meta.titulo} onFechar={() => setAssistente(false)} />}
       {meta.capa && <CapaPagina capa={meta.capa} titulo={meta.titulo} onMudar={(c) => acoes.definirCapa(id, c)} />}
       <div className={'pagina' + (meta.capa ? ' com-capa' : '')}>
         <div className="cabecalho">
@@ -271,15 +275,8 @@ function BarraFormatacao(): React.JSX.Element | null {
   return <FormattingToolbar>{itens}</FormattingToolbar>
 }
 
-const EMOJIS = [
-  '📄', '📝', '📚', '📖', '✏️', '💡', '⭐', '🔥', '✅', '📌', '📎', '🗂️', '📁', '🧠', '💻', '🖥️',
-  '⚙️', '🔧', '🔌', '📡', '🤖', '🎯', '🎓', '🏫', '💼', '📊', '📈', '🗓️', '⏰', '🏠', '🚗', '🎵',
-  '🎮', '🍔', '☕', '🌱', '🌎', '❤️', '😀', '🚀', '🔒', '🧪', '🛠️', '📷', '✈️', '💰', '🏃', '🎨'
-]
-
 function SeletorIcone({ icone, onEscolher }: { icone: string; onEscolher: (i: string) => void }) {
   const [aberto, setAberto] = useState(false)
-  const [proprio, setProprio] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -294,7 +291,6 @@ function SeletorIcone({ icone, onEscolher }: { icone: string; onEscolher: (i: st
   const escolher = (i: string): void => {
     onEscolher(i)
     setAberto(false)
-    setProprio('')
   }
 
   return (
@@ -304,21 +300,7 @@ function SeletorIcone({ icone, onEscolher }: { icone: string; onEscolher: (i: st
       </button>
       {aberto && (
         <div className="popover">
-          <div className="grade-emojis">
-            {EMOJIS.map((e) => (
-              <button key={e} onClick={() => escolher(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
-          <input
-            placeholder="Ou cole qualquer emoji (Win + .)"
-            value={proprio}
-            onChange={(e) => setProprio(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && proprio.trim()) escolher(proprio.trim())
-            }}
-          />
+          <GradeEmojis onEscolher={escolher} />
         </div>
       )}
     </div>

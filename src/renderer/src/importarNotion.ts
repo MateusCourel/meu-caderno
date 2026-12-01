@@ -8,6 +8,33 @@ export type AlterarIndice = (fn: (i: Indice) => void) => void
 /* tem que ser igual ao PREFIXO_IMG de src/main/notion.ts */
 const PREFIXO_IMG = 'https://importacao-notion.local/img/'
 
+/* tem que ser igual à MARCA_DESTAQUE de src/main/notion.ts: "⟦destaque:💡⟧" no começo de
+   uma citação = callout do Notion */
+const MARCA_DESTAQUE = /^⟦destaque:([^⟧]*)⟧\s*/
+
+/** citações marcadas (callouts do Notion) viram o bloco Destaque, com o emoji do Notion */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function converterDestaques(blocos: any[]): void {
+  for (const b of blocos ?? []) {
+    const primeiro = Array.isArray(b?.content) ? b.content[0] : undefined
+    const m = typeof primeiro?.text === 'string' ? MARCA_DESTAQUE.exec(primeiro.text) : null
+    if (m) {
+      // a marca sai do texto em qualquer bloco; só a citação vira Destaque
+      primeiro.text = primeiro.text.slice(m[0].length)
+      if (!primeiro.text) b.content.shift()
+      if (b.type === 'quote') {
+        b.type = 'callout'
+        b.props = {
+          textColor: b.props?.textColor ?? 'default',
+          backgroundColor: b.props?.backgroundColor ?? 'default',
+          emoji: m[1] || '💡'
+        }
+      }
+    }
+    if (Array.isArray(b?.children)) converterDestaques(b.children)
+  }
+}
+
 /* troca as imagens provisórias pelas imagens comprimidas no cofre */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function trocarImagens(blocos: any[]): Promise<void> {
@@ -48,8 +75,9 @@ export async function importarNotion(
       const pai = p.pai ? ids.get(p.pai) ?? null : null
 
       let blocos = p.md.trim() ? await editor.tryParseMarkdownToBlocks(p.md) : []
-      await trocarImagens(blocos)
       if (!Array.isArray(blocos)) blocos = []
+      await trocarImagens(blocos)
+      converterDestaques(blocos)
       await window.api.salvarPagina(id, blocos) // primeiro o arquivo, depois a entrada no índice
 
       alterar((i) => {

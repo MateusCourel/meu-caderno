@@ -1,10 +1,11 @@
-import type { Block, BlockNoteEditor } from '@blocknote/core'
+import type { Block as BlockPadrao, BlockNoteEditor as EditorPadrao } from '@blocknote/core'
 import {
   AlignmentType,
   BorderStyle,
   Document,
   ExternalHyperlink,
   HeadingLevel,
+  type IBaseParagraphStyleOptions,
   ImageRun,
   LevelFormat,
   Packer,
@@ -17,10 +18,15 @@ import {
   WidthType
 } from 'docx'
 
+import { corDoTextoExterna, EMOJI_PADRAO, FUNDOS_DESTAQUE } from './destaqueBase'
+
 export type Formato = 'pdf' | 'docx' | 'md' | 'html' | 'txt'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Inline = any
+/* blocos de qualquer schema (o editor tem o Destaque, que não é do BlockNote) */
+type Block = BlockPadrao<any, any, any>
+type BlockNoteEditor = EditorPadrao<any, any, any>
 
 const escHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
@@ -47,14 +53,18 @@ const CSS = `
   body { margin: 0; font-family: 'Segoe UI', Inter, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #2b2b2b; }
   article { max-width: 780px; margin: 0 auto; padding: 32px 24px; }
   h1.titulo { font-size: 34px; margin: 0 0 18px; line-height: 1.2; }
-  h1, h2, h3 { line-height: 1.3; break-after: avoid; }
+  h1, h2, h3, h4 { line-height: 1.3; break-after: avoid; }
   h1 { font-size: 28px; } h2 { font-size: 22px; margin-top: 28px; } h3 { font-size: 18px; margin-top: 22px; }
+  h4 { font-size: 16px; margin-top: 20px; }
   img { max-width: 100%; border-radius: 4px; }
   img, table, pre, blockquote { break-inside: avoid; }
   pre { background: #f5f5f4; padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
   code { font-family: Consolas, 'Courier New', monospace; background: #f1f1ef; padding: 1px 4px; border-radius: 4px; font-size: 90%; }
   pre code { background: none; padding: 0; }
   blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid #c9c9c6; color: #555; }
+  blockquote[data-destaque] { border-left: none; border-radius: 6px; padding: 12px 14px; color: inherit; }
+  blockquote[data-destaque] p { margin: 0; }
+  hr { border: none; border-top: 1px solid #e3e2e0; margin: 18px 0; }
   table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
   th, td { border: 1px solid #d9d9d6; padding: 6px 10px; text-align: left; vertical-align: top; }
   a { color: #1f6fd1; }
@@ -91,6 +101,8 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
     const props = b.props as Inline
     if (b.type === 'table') {
       for (const linha of celulas(b)) saida.push(recuo + linha.map(textoInline).join(' | '))
+    } else if (b.type === 'divider') {
+      saida.push(recuo + '-'.repeat(40))
     } else if (b.type === 'image' || b.type === 'file' || b.type === 'video' || b.type === 'audio') {
       saida.push(recuo + `[${b.type === 'image' ? 'imagem' : 'arquivo'}${props?.caption ? ': ' + props.caption : ''}]`)
     } else {
@@ -104,7 +116,9 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
               ? (props?.checked ? '[x] ' : '[ ] ')
               : b.type === 'quote'
                 ? '> '
-                : ''
+                : b.type === 'callout'
+                  ? (props?.emoji || EMOJI_PADRAO) + ' '
+                  : ''
       if (b.type === 'heading' && saida.length) saida.push('')
       saida.push(recuo + prefixo + t)
       if (b.type === 'heading') saida.push(recuo + '-'.repeat(Math.min(60, Math.max(3, t.length))))
@@ -133,9 +147,9 @@ async function imagemParaPng(url: string): Promise<{ dados: Uint8Array; w: numbe
   }
 }
 
-function runs(conteudo: Inline, extra: { code?: boolean } = {}): (TextRun | ExternalHyperlink)[] {
+function runs(conteudo: Inline, extra: { code?: boolean; cor?: string } = {}): (TextRun | ExternalHyperlink)[] {
   if (!conteudo) return []
-  if (typeof conteudo === 'string') return [new TextRun({ text: conteudo })]
+  if (typeof conteudo === 'string') return [new TextRun({ text: conteudo, color: extra.cor })]
   const saida: (TextRun | ExternalHyperlink)[] = []
   for (const c of conteudo as Inline[]) {
     if (c.type === 'link') {
@@ -152,10 +166,13 @@ function runs(conteudo: Inline, extra: { code?: boolean } = {}): (TextRun | Exte
     saida.push(
       new TextRun({
         text: String(c.text ?? ''),
-        bold: !!s.bold,
-        italics: !!s.italic,
-        strike: !!s.strike,
+        // só quando ligado: um "false" explícito (<w:b w:val="false"/>) desligaria o negrito
+        // que vem do estilo do parágrafo (os títulos são negritos pelo estilo Heading1–6)
+        bold: s.bold ? true : undefined,
+        italics: s.italic ? true : undefined,
+        strike: s.strike ? true : undefined,
         underline: s.underline ? {} : undefined,
+        color: extra.cor,
         font: codigo ? 'Consolas' : undefined,
         shading: s.code ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F1EF' } : undefined
       })
@@ -173,7 +190,39 @@ const NIVEIS_TITULO = [
   HeadingLevel.HEADING_6
 ]
 
-async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: number }): Promise<(Paragraph | Table)[]> {
+/** estilos de título do .docx (tamanho em meios-pontos; espaço em twips: 20 = 1pt) */
+const titulo = (pt: number, antes: number, depois: number, nivel: number): IBaseParagraphStyleOptions => ({
+  run: { size: pt * 2, bold: true, italics: false, color: 'auto' },
+  paragraph: { spacing: { before: antes * 20, after: depois * 20 }, keepNext: true, outlineLevel: nivel }
+})
+export const ESTILOS_TITULO = {
+  heading1: titulo(24, 24, 8, 0),
+  heading2: titulo(18, 18, 6, 1),
+  heading3: titulo(14, 14, 4, 2),
+  heading4: titulo(12, 12, 4, 3),
+  // 5 e 6 (só em páginas antigas): do tamanho do texto, em negrito
+  heading5: titulo(11.5, 10, 4, 4),
+  heading6: titulo(11.5, 10, 4, 5)
+}
+
+/** tabela sem nenhuma borda visível (caixa do destaque) */
+const SEM_BORDA = { style: BorderStyle.NONE, size: 0, color: 'auto' }
+const TABELA_SEM_BORDAS = {
+  top: SEM_BORDA,
+  bottom: SEM_BORDA,
+  left: SEM_BORDA,
+  right: SEM_BORDA,
+  insideHorizontal: SEM_BORDA,
+  insideVertical: SEM_BORDA
+}
+
+/** `cor`: cor do texto herdada de um destaque (os filhos dele usam a mesma cor, como no app) */
+async function paragrafosDocx(
+  blocos: Block[],
+  nivel: number,
+  estado: { lista: number },
+  cor?: string
+): Promise<(Paragraph | Table)[]> {
   const saida: (Paragraph | Table)[] = []
   let anterior = ''
   for (const b of blocos) {
@@ -186,17 +235,17 @@ async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: n
     switch (b.type) {
       case 'heading': {
         const n = Math.min(6, Math.max(1, Number(props?.level) || 1))
-        saida.push(new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content) }))
+        saida.push(new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content, { cor }) }))
         break
       }
       case 'bulletListItem':
-        saida.push(new Paragraph({ bullet: { level: Math.min(nivel, 8) }, children: runs(b.content) }))
+        saida.push(new Paragraph({ bullet: { level: Math.min(nivel, 8) }, children: runs(b.content, { cor }) }))
         break
       case 'numberedListItem':
         saida.push(
           new Paragraph({
             numbering: { reference: 'numeros', level: Math.min(nivel, 8), instance: estado.lista },
-            children: runs(b.content)
+            children: runs(b.content, { cor })
           })
         )
         break
@@ -204,7 +253,7 @@ async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: n
         saida.push(
           new Paragraph({
             indent: recuo,
-            children: [new TextRun({ text: props?.checked ? '☑ ' : '☐ ' }), ...runs(b.content)]
+            children: [new TextRun({ text: props?.checked ? '☑ ' : '☐ ', color: cor }), ...runs(b.content, { cor })]
           })
         )
         break
@@ -213,10 +262,62 @@ async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: n
           new Paragraph({
             indent: { left: 360 + 720 * nivel },
             border: { left: { style: BorderStyle.SINGLE, size: 12, color: 'BBBBBB', space: 8 } },
-            children: runs(b.content)
+            children: runs(b.content, { cor })
           })
         )
         break
+      case 'divider':
+        // linha fina cinza: borda de baixo de um parágrafo vazio
+        saida.push(
+          new Paragraph({
+            indent: recuo,
+            spacing: { before: 120, after: 240 },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'D9D9D6', space: 1 } },
+            children: []
+          })
+        )
+        break
+      case 'callout': {
+        // Caixa = tabela de 1 célula com o fundo (cinza claro ou a cor escolhida) e sem bordas
+        // visíveis, com o destaque e os FILHOS dentro. Parágrafos separados com fundo/borda só
+        // formam uma caixa contínua no Word se tiverem o mesmo recuo — e os filhos são
+        // recuados; a célula mantém o fundo contínuo com qualquer recuo, lista ou tabela dentro.
+        const fundo = (FUNDOS_DESTAQUE[props?.backgroundColor] ?? FUNDOS_DESTAQUE.default).slice(1).toUpperCase()
+        // a cor do texto do destaque vale para os filhos (como no app)
+        const corDestaque = corDoTextoExterna(props?.textColor)?.slice(1) ?? cor
+        const dentro: (Paragraph | Table)[] = [
+          new Paragraph({
+            children: [
+              // UM espaço depois do emoji (com dois o Word marca "espaço duplo")
+              new TextRun({ text: (props?.emoji || EMOJI_PADRAO) + ' ' }),
+              ...runs(b.content, { cor: corDestaque })
+            ]
+          }),
+          ...(await paragrafosDocx(b.children ?? [], 1, estado, corDestaque))
+        ]
+        saida.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            indent: nivel ? { size: 720 * nivel, type: WidthType.DXA } : undefined,
+            borders: TABELA_SEM_BORDAS,
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    shading: { type: ShadingType.CLEAR, color: 'auto', fill: fundo },
+                    margins: { top: 140, bottom: 140, left: 180, right: 180 },
+                    children: dentro
+                  })
+                ]
+              })
+            ]
+          })
+        )
+        // parágrafo depois da tabela: o Word junta duas tabelas vizinhas (dois destaques
+        // seguidos virariam uma caixa só)
+        saida.push(new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }))
+        continue // os filhos já estão dentro da caixa
+      }
       case 'codeBlock':
         for (const linha of textoInline(b.content).split('\n')) {
           saida.push(
@@ -280,10 +381,10 @@ async function paragrafosDocx(blocos: Block[], nivel: number, estado: { lista: n
         saida.push(new Paragraph({ indent: recuo, children: [new TextRun({ text: `[arquivo: ${props?.name || props?.url || ''}]`, italics: true })] }))
         break
       default:
-        saida.push(new Paragraph({ indent: recuo, children: runs(b.content) }))
+        saida.push(new Paragraph({ indent: recuo, children: runs(b.content, { cor }) }))
     }
 
-    if (b.children?.length) saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado)))
+    if (b.children?.length) saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado, cor)))
   }
   return saida
 }
@@ -293,7 +394,15 @@ async function documentoDocx(editor: BlockNoteEditor, titulo: string, icone: str
   const doc = new Document({
     creator: 'Meu Caderno',
     title: titulo || 'Sem título',
-    styles: { default: { document: { run: { font: 'Calibri', size: 23 } } } },
+    styles: {
+      default: {
+        document: { run: { font: 'Calibri', size: 23 } },
+        // títulos parecidos com os do app (negrito, cor do texto, tamanhos proporcionais),
+        // em vez do azul padrão do Word. Continuam sendo os estilos de título de verdade
+        // (Heading1–4): Painel de Navegação e Sumário funcionam.
+        ...ESTILOS_TITULO
+      }
+    },
     numbering: {
       config: [
         {
@@ -321,6 +430,25 @@ async function documentoDocx(editor: BlockNoteEditor, titulo: string, icone: str
   return new Uint8Array(await blob.arrayBuffer())
 }
 
+/* ================= MARKDOWN ================= */
+/** o BlockNote escreve o divisor como "***"; no arquivo ele sai como "---" (como no Notion).
+ *  Só troca a linha que é só "***" fora de bloco de código (um texto "***" sai escapado: \*\*\*). */
+function divisoresComTracos(md: string): string {
+  let cerca: string | null = null // ``` ou ~~~ do bloco de código aberto
+  return md
+    .split('\n')
+    .map((linha) => {
+      const f = /^\s*(`{3,}|~{3,})/.exec(linha)
+      if (f) {
+        if (!cerca) cerca = f[1]
+        else if (f[1].startsWith(cerca)) cerca = null
+        return linha
+      }
+      return !cerca && /^\s*\*\*\*\s*$/.test(linha) ? linha.replace('***', '---') : linha
+    })
+    .join('\n')
+}
+
 /* ================= ponto de entrada ================= */
 export async function exportarPagina(
   editor: BlockNoteEditor,
@@ -331,7 +459,8 @@ export async function exportarPagina(
   let conteudo: string | Uint8Array
 
   if (formato === 'pdf' || formato === 'html') conteudo = await documentoHtml(editor, titulo, meta.icone)
-  else if (formato === 'md') conteudo = `# ${titulo}\n\n` + (await editor.blocksToMarkdownLossy(editor.document))
+  else if (formato === 'md')
+    conteudo = `# ${titulo}\n\n` + divisoresComTracos(await editor.blocksToMarkdownLossy(editor.document))
   else if (formato === 'txt') conteudo = [titulo, '='.repeat(Math.min(60, titulo.length)), '', ...textoSimples(editor.document)].join('\r\n')
   else conteudo = await documentoDocx(editor, titulo, meta.icone)
 

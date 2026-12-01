@@ -2,6 +2,7 @@ import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import { editorHasBlockWithType } from '@blocknote/core'
 import { blockTypeSelectItems } from '@blocknote/react'
 import { blocosEmOrdem, textoDoBloco } from './converterEmCodigo'
+import { IconeDestaque } from './BlocoDestaque'
 
 /* =========================================================
    Ações sobre blocos (menu dos ⠿, barra dos blocos selecionados e atalhos).
@@ -44,7 +45,11 @@ export function duplicarCadaUm(editor: Editor, blocos: Bloco[]): Bloco[] {
 /** texto puro dos blocos e dos filhos, um por linha (pula imagem/tabela); null se não houver texto */
 export function textoParaCopiar(blocos: Bloco[]): string | null {
   const linhas = blocosEmOrdem(blocos)
-    .map(textoDoBloco)
+    .map((b) => {
+      const t = textoDoBloco(b)
+      // destaque: o emoji vai junto ("💡 texto"), como no colar em outro programa
+      return t !== null && b.type === 'callout' ? `${b.props.emoji || '💡'} ${t}` : t
+    })
     .filter((l): l is string => l !== null)
   return linhas.length ? linhas.join('\n') : null
 }
@@ -87,7 +92,9 @@ export const OPCOES_TIPO: OpcaoTipo[] = [
   { nome: 'Lista numerada', type: 'numberedListItem', busca: 'lista numerada numeros' },
   { nome: 'Lista de tarefas', type: 'checkListItem', busca: 'lista tarefas caixas checklist' },
   { nome: 'Lista expansível', type: 'toggleListItem', busca: 'lista expansivel toggle' },
-  { nome: 'Citação', type: 'quote', busca: 'citacao' }
+  { nome: 'Citação', type: 'quote', busca: 'citacao' },
+  // "Código" vem logo depois, à parte (converterEmCodigo.ts): ele junta vários blocos num só
+  { nome: 'Destaque', type: 'callout', busca: 'destaque callout aviso nota dica' }
 ]
 
 /** o bloco já é desse tipo (e nível)? Título sem "isToggleable" (páginas antigas) = não expansível */
@@ -168,6 +175,7 @@ export function opcoesComIcone(
       ) ??
       // título expansível 4 não tem ícone próprio no BlockNote: usa o do título do mesmo nível
       padrao.find((p) => p.type === o.type && p.props?.level === o.props?.level)
-    return { ...o, Icone: igual?.icon }
+    // o Destaque é nosso: o BlockNote não tem ícone para ele
+    return { ...o, Icone: igual?.icon ?? (o.type === 'callout' ? IconeDestaque : undefined) }
   })
 }

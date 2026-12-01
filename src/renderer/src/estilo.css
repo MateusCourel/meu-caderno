@@ -1004,3 +1004,106 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
   background-color: #262626;
   border: 1px solid #2f2f2f;
 }
+/* ===== Divisor (bloco "divider" do BlockNote): linha fina cinza, como no Notion ===== */
+.bn-root {
+  --linha-divisor: rgba(55, 53, 47, 0.16);
+}
+.bn-root[data-color-scheme='dark'] {
+  --linha-divisor: rgba(255, 255, 255, 0.13);
+}
+.bn-editor .bn-block-content[data-content-type='divider'] {
+  padding: 6px 0;
+}
+.bn-editor [data-content-type='divider'] hr {
+  border: none;
+  border-top: 1px solid var(--linha-divisor);
+  margin: 0.4em 0;
+}
+
+/* ===== Destaque (callout do Notion): emoji + texto numa caixa de cantos arredondados =====
+   O fundo pinta o .bn-block inteiro (o destaque e os filhos dele), como os blocos coloridos.
+   Sem cor escolhida ("Padrão") = cinza claro; com cor, vale a paleta acima. */
+.bn-root {
+  --fundo-destaque: #f1f1ef;
+}
+.bn-root[data-color-scheme='dark'] {
+  --fundo-destaque: #2a2a2a;
+}
+/* O bloco é de React: o conteúdo fica dentro de um <div class="react-renderer node-callout">,
+   por isso as regras dos blocos coloridos (que procuram o conteúdo como filho direto do
+   .bn-block) não valem aqui e as cores são repetidas abaixo. */
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content) {
+  border-radius: 6px;
+  padding: 10px 14px 10px 10px;
+  margin: 4px 0;
+  background-color: var(--fundo-destaque);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='gray']) {
+  background-color: var(--bn-colors-highlights-gray-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='brown']) {
+  background-color: var(--bn-colors-highlights-brown-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='red']) {
+  background-color: var(--bn-colors-highlights-red-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='orange']) {
+  background-color: var(--bn-colors-highlights-orange-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='yellow']) {
+  background-color: var(--bn-colors-highlights-yellow-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='green']) {
+  background-color: var(--bn-colors-highlights-green-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='blue']) {
+  background-color: var(--bn-colors-highlights-blue-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='purple']) {
+  background-color: var(--bn-colors-highlights-purple-background);
+}
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content[data-background-color='pink']) {
+  background-color: var(--bn-colors-highlights-pink-background);
+}
+/* o conteúdo não pinta de novo por cima da caixa */
+.bn-editor .node-callout > .bn-block-content[data-background-color] {
+  background-color: transparent;
+}
+/* filhos (Tab) alinhados com o texto, depois do emoji */
+.bn-editor .bn-block:has(> .node-callout > .bn-block-content) > .bn-block-group {
+  margin-left: 32px;
+}
+.destaque {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.destaque-emoji {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -1px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+.destaque-emoji:hover {
+  background: var(--hover);
+}
+.destaque-texto {
+  flex: 1;
+  min-width: 0;
+}
+/* janelinha de emojis do destaque: fica no <body>, presa embaixo do emoji */
+.popover.popover-emoji {
+  position: fixed;
+  z-index: 1000;
+}

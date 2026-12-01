@@ -12,7 +12,7 @@ const FORMATOS: { id: Formato; icone: string; nome: string; desc: string }[] = [
 ]
 
 interface Props {
-  editor: BlockNoteEditor
+  editor: BlockNoteEditor<any, any, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   titulo: string
   icone: string
 }

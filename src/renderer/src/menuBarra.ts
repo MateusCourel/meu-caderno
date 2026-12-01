@@ -1,14 +1,18 @@
-import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core'
+import { createElement } from 'react'
+import { editorHasBlockWithType, insertOrUpdateBlockForSlashMenu } from '@blocknote/core'
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import { getDefaultReactSlashMenuItems } from '@blocknote/react'
 import type { DefaultReactSuggestionItem } from '@blocknote/react'
 import { NIVEIS_TITULO } from './acoesBloco'
 import { ITENS_SEM_DICA } from './codigo'
+import { IconeDestaque } from './BlocoDestaque'
+import { irParaLinhaAbaixo } from './divisor'
 
 /* =========================================================
    MENU "/" (barra): itens padrão do BlockNote, com os títulos como no Notion
    - Título 1, 2, 3, 4 e Título expansível 1, 2, 3, 4, juntos, no lugar do "Título 1"
      (sem o 5 e o 6; páginas antigas com eles continuam abrindo iguais).
+   - "Separador" do BlockNote aparece como "Divisor"; "Destaque" logo depois da Citação.
    - Pesquisa sem acento: "titulo 4", "h4", "expansivel 2"...
    - Sem as dicas dos atalhos Ctrl+Alt (desativados).
    ========================================================= */
@@ -67,11 +71,42 @@ export function itensDoMenuBarra(editor: Editor): DefaultReactSuggestionItem[] {
     ...NIVEIS_TITULO.map((n) => titulo(n, true))
   ]
 
+  // Destaque (callout do Notion), logo depois da Citação e no mesmo grupo dela
+  const citacao = porChave.get('quote')
+  const destaque = {
+    key: 'callout',
+    title: 'Destaque',
+    subtext: 'Caixa com emoji para chamar atenção',
+    aliases: ['destaque', 'callout', 'aviso', 'nota', 'dica'],
+    group: citacao?.group ?? primeiro.group,
+    icon: createElement(IconeDestaque, { size: 18 }),
+    onItemClick: () =>
+      insertOrUpdateBlockForSlashMenu(editor, { type: 'callout' } as PartialBlock<any, any, any>)
+  } as DefaultReactSuggestionItem
+
   // os nossos entram onde estava o "Título 1"; os outros títulos padrão saem
   const saida: DefaultReactSuggestionItem[] = []
   for (const i of padrao) {
     if (i === primeiro) saida.push(...titulos)
+    else if (chave(i) === 'divider')
+      // o "Separador" do BlockNote aparece como "Divisor" (o bloco é o mesmo). Depois de
+      // inserir, o cursor vai para uma linha vazia logo abaixo (o BlockNote o mandava para o
+      // fim do bloco seguinte, que podia ser um código, uma imagem...). Um passo no Ctrl+Z.
+      saida.push({
+        ...i,
+        title: 'Divisor',
+        subtext: 'Linha para separar blocos',
+        aliases: ['divisor', 'separador', 'linha', 'linha horizontal', 'hr', '---'],
+        onItemClick: () =>
+          editor.transact(() => {
+            const div = insertOrUpdateBlockForSlashMenu(editor, {
+              type: 'divider'
+            } as PartialBlock<any, any, any>)
+            irParaLinhaAbaixo(editor, div.id)
+          })
+      })
     else if (!TITULOS_PADRAO.has(chave(i))) saida.push(i)
+    if (i === citacao && editorHasBlockWithType(editor, 'callout')) saida.push(destaque)
   }
   return saida
 }

@@ -2,6 +2,8 @@ import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from '@blockn
 import type { BlockNoteEditor } from '@blocknote/core'
 import { codeBlockOptions, syntaxHighlighter } from '@blocknote/code-block'
 import { abrirMenuLinguagem, fecharMenuLinguagem } from './menuLinguagem'
+import { blocoDivisor } from './divisor'
+import { criarBlocoDestaque } from './destaque'
 import type { OpcaoLinguagem } from './menuLinguagem'
 
 /* =========================================================
@@ -237,10 +239,16 @@ const blocoCodigo: typeof base = {
   }
 }
 
-const blocos = { ...defaultBlockSpecs, codeBlock: blocoCodigo }
+const blocos = {
+  ...defaultBlockSpecs,
+  codeBlock: blocoCodigo,
+  divider: blocoDivisor, // "---" só vira divisor numa linha vazia (divisor.ts)
+  callout: criarBlocoDestaque() // Destaque (callout do Notion), destaque.tsx
+}
 removerAtalhosCtrlAlt(blocos)
 
-/* schema do editor: blocos padrão + bloco de código com cores, sem atalhos Ctrl+Alt */
+/* schema do editor: blocos padrão + bloco de código com cores + Destaque, sem atalhos Ctrl+Alt.
+   Só ACRESCENTA um tipo: páginas antigas (sem "callout") abrem iguais. */
 export const schema = BlockNoteSchema.create({ blockSpecs: blocos })
 
 /* itens do menu "/" que mostravam a dica de um atalho Ctrl+Alt (agora desativado) */

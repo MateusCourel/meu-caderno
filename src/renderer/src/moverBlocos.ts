@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
+import type { Block, BlockNoteEditor } from '@blocknote/core'
 import { atualizarBusca } from './busca'
 import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from './salvamento'
+import type { Documento } from './salvamento'
 
 /* =========================================================
    MOVER BLOCOS ENTRE PÁGINAS ("Mover para…" e recortar/colar entre páginas)
@@ -24,7 +25,7 @@ import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from 
 type Editor = BlockNoteEditor<any, any, any>
 type Bloco = Block<any, any, any>
 /** documento como é gravado no arquivo da página (o mesmo tipo do salvamento.ts) */
-type Doc = PartialBlock[]
+type Doc = Documento
 type BlocoDoc = Doc[number]
 /** documento de um editor, no formato do arquivo */
 const documento = (e: Editor): Doc => e.document as unknown as Doc
