@@ -121,30 +121,42 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   }, [editor])
 
   useLayoutEffect(() => {
+    let gravando = 0 // gravações desta página em andamento
     const salvar = async (): Promise<void> => {
       window.clearTimeout(timer.current)
       if (!sujo.current) return
       sujo.current = false
       const doc = editor.document // lido na hora, antes de qualquer espera
+      const rascunhoAntes = rascunhos.get(id) // aberta de um rascunho: ele já está no doc
       atualizarBusca(id, doc)
+      gravando++
       try {
         await gravarPagina(id, doc)
-        rascunhos.delete(id)
+        // só apaga o rascunho que já estava no doc; um mais novo (criado ao fechar a página
+        // durante esta gravação, ou por mover blocos) continua valendo
+        if (rascunhos.get(id) === rascunhoAntes) rascunhos.delete(id)
         acoesRef.current.tocar(id)
       } catch (e) {
         sujo.current = true // continua pendente; gravarPagina já agendou nova tentativa
         throw e
+      } finally {
+        gravando--
       }
     }
     pendentes.set(id, salvar)
     return () => {
       window.clearTimeout(timer.current)
       if (pendentes.get(id) === salvar) pendentes.delete(id)
-      if (!sujo.current) return
+      // fechou com gravação em andamento: guarda o conteúdo também, porque se ela falhar
+      // não haveria mais editor de onde tirá-lo (gravar de novo o mesmo conteúdo não faz mal)
+      if (!sujo.current && !gravando) return
       // trocou de página: grava o que faltava. O conteúdo fica guardado na memória
       // até a gravação dar certo, para não se perder se o disco falhar.
       const doc = editor.document
       rascunhos.set(id, doc)
+      // lê o rascunho NA HORA em que roda (e não faz nada sem ele): se a página for regravada
+      // por fora (mover blocos: gravarPaginaFechada), uma nova tentativa ou o salvarPendentes
+      // nunca grava por cima uma versão antiga
       const gravarRascunho = async (): Promise<void> => {
         const d = rascunhos.get(id)
         if (!d) return

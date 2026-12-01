@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { esquecerMover } from './moverBlocos'
 
 /* =========================================================
    TELA DE RECUPERAÇÃO
@@ -71,6 +72,7 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
         )
       )
         return
+      esquecerMover()
       const r = await window.api.restaurarUltimoBackup()
       alert(`Backup restaurado: ${r.data ? dataLegivel(r.data) : r.arquivo}.`)
       location.reload()
@@ -86,6 +88,7 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
         )
       )
         return
+      esquecerMover()
       await window.api.reconstruirIndice()
       location.reload()
     })

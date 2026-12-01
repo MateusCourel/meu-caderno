@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { caminhoAte, naLixeira } from './util'
-import { fecharAviso, fecharMoverPara, moverPara, useAvisoMover, useMoverPara } from './moverBlocos'
+import {
+  desfazerMover,
+  fecharAviso,
+  fecharMoverPara,
+  moverPara,
+  pausarAviso,
+  retomarAviso,
+  useAvisoMover,
+  useMoverPara
+} from './moverBlocos'
 
 /* =========================================================
    JANELINHA "MOVER PARA…" (menu dos ⠿ ou Ctrl+Shift+P) e o AVISO "Movido para … — Abrir"
@@ -139,7 +148,8 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
   )
 }
 
-/** aviso discreto no canto: "Movido para <página> — Abrir" (ou o erro) */
+/** aviso discreto no canto: "Movido para <página> — Desfazer · Abrir ×" (ou o erro).
+ *  O tempo para com o mouse em cima; trocar de página não o fecha nem reinicia. */
 export function AvisoMovido({
   indice,
   atual,
@@ -151,25 +161,41 @@ export function AvisoMovido({
 }): React.JSX.Element | null {
   const aviso = useAvisoMover()
   if (!aviso) return null
-  const pagina = aviso.destino ? indice.paginas[aviso.destino] : undefined
-  const podeAbrir = !!pagina && aviso.destino !== atual
+  const pagina = aviso.pagina ? indice.paginas[aviso.pagina] : undefined
+  const abrir =
+    aviso.abrir && indice.paginas[aviso.abrir] && aviso.abrir !== atual ? aviso.abrir : null
+  const movimento = aviso.movimento
+  const temAcoes = !!movimento || !!abrir
   return (
-    <div className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')} role="status">
+    <div
+      className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')}
+      role="status"
+      onMouseEnter={pausarAviso}
+      onMouseLeave={retomarAviso}
+    >
       <span>
         {aviso.texto}
-        {aviso.tipo === 'ok' && pagina && (
+        {pagina && (
           <strong>
             {' '}
             {pagina.icone} {pagina.titulo || 'Sem título'}
           </strong>
         )}
-        {podeAbrir && ' —'}
+        {aviso.depois && ' ' + aviso.depois}
+        {temAcoes && ' —'}
       </span>
-      {podeAbrir && (
+      {movimento && (
+        <button className="aviso-mover-desfazer" onClick={() => void desfazerMover(movimento)}>
+          Desfazer
+        </button>
+      )}
+      {movimento && abrir && <span className="aviso-mover-sep">·</span>}
+      {abrir && (
         <button
+          className="aviso-mover-abrir"
           onClick={() => {
-            fecharAviso()
-            onAbrir(aviso.destino!)
+            if (!movimento) fecharAviso() // com "Desfazer", o aviso continua (vale de qualquer página)
+            onAbrir(abrir)
           }}
         >
           Abrir

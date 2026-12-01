@@ -659,6 +659,7 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 }
 .aviso-mover button:hover { background: var(--hover); }
 .aviso-mover .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
+.aviso-mover-sep { color: var(--sutil); margin: 0 -6px; }
 
 /* ===== arrastar páginas ===== */
 .item[draggable='true'] { cursor: pointer; }

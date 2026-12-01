@@ -11,7 +11,7 @@ import {
 import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
-import { configurarMover } from './moverBlocos'
+import { configurarMover, esquecerRecorteDasPaginas, instalarAtalhoDesfazer } from './moverBlocos'
 import Recuperacao from './Recuperacao'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
@@ -213,6 +213,7 @@ export default function App() {
       for (const id of ids) desligarDoPai(i, id)
       for (const id of todos) delete i.paginas[id]
     })
+    esquecerRecorteDasPaginas(todos) // blocos recortados de uma página excluída não podem mais ser colados como "mover"
     for (const id of todos) {
       esquecerPagina(id) // não tenta mais gravar o que foi excluído
       void window.api.apagarPagina(id)
@@ -241,6 +242,9 @@ export default function App() {
         if (i.paginas[id]) i.paginas[id].atualizado = Date.now()
       })
   }
+
+  // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
+  useEffect(() => instalarAtalhoDesfazer(), [])
 
   // mover blocos entre páginas marca as duas como editadas agora
   useEffect(() => {

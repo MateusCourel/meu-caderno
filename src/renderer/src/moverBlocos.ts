@@ -1,13 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import { atualizarBusca } from './busca'
-import {
-  gravarPagina,
-  gravarPaginaFechada,
-  lerMaisRecente,
-  motivoDoErro,
-  pendentes
-} from './salvamento'
+import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from './salvamento'
 
 /* =========================================================
    MOVER BLOCOS ENTRE PÁGINAS ("Mover para…" e recortar/colar entre páginas)
@@ -18,6 +12,12 @@ import {
    Se o passo 1 falhar, nada é removido. Se o 2 falhar, os blocos ficam nas duas páginas
    (cópia a mais, nunca perda). Imagens e anexos ficam no cofre (compartilhados): os blocos
    levam só o endereço deles, então continuam funcionando na página nova.
+
+   DESFAZER (botão no aviso, ou Ctrl+Z na origem/destino enquanto o aviso está na tela):
+   o contrário, na mesma ordem segura — grava a ORIGEM com os blocos de volta no lugar
+   guardado e só então os tira do DESTINO. Só o último mover pode ser desfeito.
+   Mudanças de um mover/desfazer feitas num editor aberto NÃO entram no Ctrl+Z dele
+   (desfazer ali criaria uma cópia ou apagaria blocos que já estão na outra página).
    ========================================================= */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,6 +25,7 @@ type Editor = BlockNoteEditor<any, any, any>
 type Bloco = Block<any, any, any>
 /** documento como é gravado no arquivo da página (o mesmo tipo do salvamento.ts) */
 type Doc = PartialBlock[]
+type BlocoDoc = Doc[number]
 /** documento de um editor, no formato do arquivo */
 const documento = (e: Editor): Doc => e.document as unknown as Doc
 
@@ -68,6 +69,14 @@ export function paginaDoEditor(editor: Editor): string | null {
   return null
 }
 
+/** muda o documento de um editor aberto numa única transação que NÃO entra no Ctrl+Z */
+function semHistorico(editor: Editor, mudar: () => void): void {
+  editor.transact((tr) => {
+    tr.setMeta('addToHistory', false)
+    mudar()
+  })
+}
+
 /* ---------- ações do App (marcar a página como editada agora) ---------- */
 
 let aoTocar: (id: string) => void = () => {}
@@ -75,33 +84,87 @@ export function configurarMover(op: { tocar: (id: string) => void }): void {
   aoTocar = op.tocar
 }
 
-/* ---------- aviso no canto ("Movido para … — Abrir") ---------- */
+/* ---------- o que é preciso para desfazer o último mover ---------- */
+
+/** lugar de um bloco na página: bloco pai (null = nível principal) e irmão anterior
+ *  (null = primeiro filho / primeiro da página) */
+interface Lugar {
+  id: string
+  pai: string | null
+  anterior: string | null
+}
+
+export interface Movimento {
+  origem: string
+  destino: string
+  /** blocos de cima (os filhos vão junto), na ordem: id deles no destino + lugar na origem.
+   *  No "Mover para…" o id é o mesmo nas duas páginas; no colar, o destino ganha ids novos. */
+  itens: { idDestino: string; lugar?: Lugar }[]
+}
+
+/* ---------- aviso no canto ("Movido para … — Desfazer · Abrir ×") ---------- */
 
 export interface AvisoMover {
-  /** muda a cada aviso (para reiniciar o tempo de sumir) */
+  /** muda a cada aviso */
   n: number
   tipo: 'ok' | 'erro'
   texto: string
-  /** página de destino (para o "Abrir" e o nome no aviso de sucesso) */
-  destino?: string
+  /** página cujo nome aparece logo depois do texto */
+  pagina?: string
+  /** texto depois do nome da página */
+  depois?: string
+  /** página do botão "Abrir" (só aparece se não for a aberta) */
+  abrir?: string
+  /** com isso, o aviso tem o botão "Desfazer" */
+  movimento?: Movimento
 }
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)
 let nAviso = 0
+// tempo do aviso: some sozinho; pausa com o mouse em cima; trocar de página não reinicia
 let timerAviso: number | undefined
+let restanteAviso = 0
+let inicioAviso = 0
+let pausado = false
 
-function avisar(a: Omit<AvisoMover, 'n'>): void {
+function agendarFimDoAviso(ms: number): void {
   window.clearTimeout(timerAviso)
-  lojaAviso.mudar({ ...a, n: ++nAviso })
-  timerAviso = window.setTimeout(() => lojaAviso.mudar(null), a.tipo === 'ok' ? 5000 : 10000)
+  restanteAviso = ms
+  inicioAviso = performance.now()
+  timerAviso = window.setTimeout(() => lojaAviso.mudar(null), ms)
 }
-export const fecharAviso = (): void => {
+
+function avisar(a: Omit<AvisoMover, 'n'>, ms: number): void {
+  pausado = false
+  lojaAviso.mudar({ ...a, n: ++nAviso })
+  agendarFimDoAviso(ms)
+}
+
+export function fecharAviso(): void {
   window.clearTimeout(timerAviso)
+  pausado = false
   lojaAviso.mudar(null)
+}
+/** mouse em cima do aviso: o tempo para */
+export function pausarAviso(): void {
+  if (pausado || !lojaAviso.ler()) return
+  pausado = true
+  window.clearTimeout(timerAviso)
+  restanteAviso = Math.max(0, restanteAviso - (performance.now() - inicioAviso))
+}
+/** mouse saiu: o tempo volta a correr de onde parou */
+export function retomarAviso(): void {
+  if (!pausado || !lojaAviso.ler()) return
+  pausado = false
+  agendarFimDoAviso(restanteAviso)
 }
 export function useAvisoMover(): AvisoMover | null {
   return useSyncExternalStore(lojaAviso.assinar, lojaAviso.ler)
 }
+
+const TEMPO_MOVIDO = 10000
+const TEMPO_DESFEITO = 3000
+const TEMPO_ERRO = 10000
 
 /* ---------- janelinha "Mover para…" ---------- */
 
@@ -130,7 +193,7 @@ export function pedirMoverPara(editor: Editor, blocos: Bloco[]): void {
   lojaPedido.mudar({ origem, ids })
 }
 
-/* ---------- blocos ---------- */
+/* ---------- blocos (no formato do arquivo) ---------- */
 
 /** tira da lista os blocos que já vão dentro de outro da lista (o pai leva os filhos) */
 function semDescendentes(blocos: Bloco[]): Bloco[] {
@@ -146,7 +209,7 @@ function semDescendentes(blocos: Bloco[]): Bloco[] {
 }
 
 /** cópia simples (JSON) dos blocos, com filhos, tipo, propriedades e ids */
-const copiar = (blocos: Bloco[]): Doc => JSON.parse(JSON.stringify(blocos))
+const copiar = <T>(blocos: T): T => JSON.parse(JSON.stringify(blocos))
 
 /** documento sem os blocos com esses ids (em qualquer nível) */
 function semOsBlocos(doc: Doc, ids: Set<string>): Doc {
@@ -155,18 +218,85 @@ function semOsBlocos(doc: Doc, ids: Set<string>): Doc {
     .map((b) => (b.children?.length ? { ...b, children: semOsBlocos(b.children, ids) } : b))
 }
 
-/** algum bloco com esses ids no documento? */
-function temAlgum(doc: Doc, ids: Set<string>): boolean {
-  return doc.some((b) => (b.id && ids.has(b.id)) || temAlgum(b.children ?? [], ids))
+/** bloco com esse id (em qualquer nível), com a lista onde ele está e a posição */
+function acharNoDoc(doc: Doc, id: string): { bloco: BlocoDoc; lista: Doc; i: number } | null {
+  for (let i = 0; i < doc.length; i++) {
+    if (doc[i].id === id) return { bloco: doc[i], lista: doc, i }
+    const r = acharNoDoc(doc[i].children ?? [], id)
+    if (r) return r
+  }
+  return null
 }
 
-/** passo 1: põe os blocos no FIM da página e grava. Lança o erro se não gravar. */
+/** todos os ids do documento (com os filhos) */
+function idsDoDoc(doc: Doc, saida = new Set<string>()): Set<string> {
+  for (const b of doc) {
+    if (b.id) saida.add(b.id)
+    idsDoDoc(b.children ?? [], saida)
+  }
+  return saida
+}
+
+/** lugar de cada bloco no documento (pai e irmão anterior) */
+function lugaresNoDoc(doc: Doc, ids: string[]): Lugar[] {
+  const achados = new Map<string, Lugar>()
+  const visitar = (lista: Doc, pai: string | null): void =>
+    lista.forEach((b, i) => {
+      if (b.id && ids.includes(b.id))
+        achados.set(b.id, { id: b.id, pai, anterior: i ? (lista[i - 1].id ?? null) : null })
+      visitar(b.children ?? [], b.id ?? null)
+    })
+  visitar(doc, null)
+  return ids.map((id) => achados.get(id)).filter((l): l is Lugar => !!l)
+}
+
+/** onde pôr um bloco de volta */
+type Alvo =
+  | { tipo: 'depois'; id: string }
+  | { tipo: 'primeiroFilho'; pai: string }
+  | { tipo: 'inicio' }
+  | { tipo: 'fim' }
+
+/** lugar guardado → lugar possível agora. Se o irmão anterior sumiu: logo depois do pai,
+ *  ou no fim da página; se o pai sumiu: no fim. Sem lugar: logo depois do bloco anterior
+ *  que voltou. `mapa` traduz ids da origem para os ids com que os blocos voltam. */
+function resolverLugar(
+  existe: (id: string) => boolean,
+  lugar: Lugar | undefined,
+  ultimoVoltou: string | null,
+  mapa: Map<string, string>
+): Alvo {
+  if (!lugar) return ultimoVoltou ? { tipo: 'depois', id: ultimoVoltou } : { tipo: 'fim' }
+  const anterior = lugar.anterior && (mapa.get(lugar.anterior) ?? lugar.anterior)
+  if (anterior && existe(anterior)) return { tipo: 'depois', id: anterior }
+  if (!lugar.anterior) {
+    if (!lugar.pai) return { tipo: 'inicio' }
+    return existe(lugar.pai) ? { tipo: 'primeiroFilho', pai: lugar.pai } : { tipo: 'fim' }
+  }
+  if (lugar.pai && existe(lugar.pai)) return { tipo: 'depois', id: lugar.pai }
+  return { tipo: 'fim' }
+}
+
+/** tira o id dos filhos que já existem na página (o BlockNote cria ids novos): nunca dois
+ *  blocos com o mesmo id */
+function semIdsRepetidos(b: BlocoDoc, existe: (id: string) => boolean): BlocoDoc {
+  const filhos = (b.children ?? []).map((f) => {
+    const g = semIdsRepetidos(f, existe)
+    if (g.id && existe(g.id)) delete g.id
+    return g
+  })
+  return { ...b, children: filhos }
+}
+
+/* ---------- gravar / tirar blocos de uma página (aberta ou fechada) ---------- */
+
+/** põe os blocos no FIM da página e grava. Lança o erro se não gravar. */
 async function gravarNoFim(destino: string, blocos: Doc): Promise<void> {
   const aberto = editores.get(destino)
   if (aberto) {
     // (raro) a página de destino está aberta: insere no editor e grava o documento dele
     const ultimo = aberto.document.at(-1)
-    aberto.transact(() => {
+    semHistorico(aberto, () => {
       if (ultimo) aberto.insertBlocks(blocos, ultimo, 'after')
       else aberto.replaceBlocks(aberto.document, blocos)
     })
@@ -181,61 +311,84 @@ async function gravarNoFim(destino: string, blocos: Doc): Promise<void> {
   aoTocar(destino)
 }
 
-/** passo 2: tira os blocos da página de origem (com os filhos). Lança o erro se não gravar. */
-async function tirarDaOrigem(origem: string, ids: string[]): Promise<void> {
+/** tira os blocos (com os filhos) da página e grava. Devolve o lugar de cada um antes de
+ *  sair (para o desfazer). Lança o erro se não gravar. */
+async function tirarDaPagina(pagina: string, ids: string[]): Promise<Lugar[]> {
   const conjunto = new Set(ids)
-  const aberto = editores.get(origem)
+  const aberto = editores.get(pagina)
+  let lugares: Lugar[]
   if (aberto) {
     const existentes = ids.filter((id) => aberto.getBlock(id))
-    if (!existentes.length) return
+    if (!existentes.length) return []
+    const antes = documento(aberto)
+    lugares = lugaresNoDoc(antes, existentes)
     // página inteira saindo: deixa um parágrafo vazio (a página não pode ficar sem blocos)
-    const sobra = semOsBlocos(documento(aberto), conjunto)
-    aberto.transact(() => {
+    const sobra = semOsBlocos(antes, conjunto)
+    semHistorico(aberto, () => {
       if (!sobra.length) aberto.insertBlocks([{ type: 'paragraph' }], existentes[0], 'before')
       aberto.removeBlocks(existentes)
     })
-    atualizarBusca(origem, aberto.document)
-    // grava logo (se falhar, a faixa vermelha avisa e o editor tenta de novo sozinho)
-    pendentes
-      .get(origem)?.()
-      .catch(() => {})
+    const doc = documento(aberto)
+    atualizarBusca(pagina, doc)
+    await gravarPagina(pagina, doc) // se falhar, o editor também tenta de novo sozinho
   } else {
-    const doc = await lerMaisRecente(origem)
-    if (!doc || !temAlgum(doc, conjunto)) return // página apagada ou blocos já não estão lá
+    const doc = await lerMaisRecente(pagina)
+    if (!doc || !ids.some((id) => acharNoDoc(doc, id))) return [] // apagada / já não estão lá
+    lugares = lugaresNoDoc(doc, ids)
     const novo = semOsBlocos(doc, conjunto)
-    await gravarPaginaFechada(origem, novo)
-    atualizarBusca(origem, novo)
+    await gravarPaginaFechada(pagina, novo)
+    atualizarBusca(pagina, novo)
   }
-  aoTocar(origem)
+  aoTocar(pagina)
+  return lugares
 }
 
-/** move os blocos (já copiados) e mostra o aviso. Devolve true se moveu. */
+/** move os blocos e mostra o aviso com "Desfazer". Devolve true se moveu.
+ *  `gravarDestino` grava o destino e devolve os ids que os blocos têm lá (na ordem). */
 async function moverComSeguranca(
   origem: string,
   ids: string[],
   destino: string,
-  gravarDestino: () => Promise<void>
+  gravarDestino: () => Promise<string[]>
 ): Promise<boolean> {
+  let idsDestino: string[]
   try {
-    await gravarDestino()
+    idsDestino = await gravarDestino()
   } catch (e) {
-    avisar({
-      tipo: 'erro',
-      texto: `Não foi possível mover: a página de destino não foi salva (${motivoDoErro(e)}). Nada foi removido da página de origem.`
-    })
+    avisar(
+      {
+        tipo: 'erro',
+        texto: `Não foi possível mover: a página de destino não foi salva (${motivoDoErro(e)}). Nada foi removido da página de origem.`
+      },
+      TEMPO_ERRO
+    )
     return false
   }
+  let lugares: Lugar[]
   try {
-    await tirarDaOrigem(origem, ids)
+    lugares = await tirarDaPagina(origem, ids)
   } catch (e) {
-    avisar({
-      tipo: 'erro',
-      destino,
-      texto: `Os blocos foram copiados, mas não consegui tirá-los da página de origem (${motivoDoErro(e)}). Eles ficaram nas duas páginas.`
-    })
+    avisar(
+      {
+        tipo: 'erro',
+        abrir: destino,
+        texto: `Os blocos foram copiados, mas não consegui tirá-los da página de origem (${motivoDoErro(e)}). Eles ficaram nas duas páginas.`
+      },
+      TEMPO_ERRO
+    )
     return false
   }
-  avisar({ tipo: 'ok', destino, texto: 'Movido para' })
+  // lugar de cada bloco na origem, na ordem em que estão no destino
+  const porId = new Map(lugares.map((l) => [l.id, l]))
+  const movimento: Movimento = {
+    origem,
+    destino,
+    itens: idsDestino.map((idDestino, i) => ({ idDestino, lugar: porId.get(ids[i]) }))
+  }
+  avisar(
+    { tipo: 'ok', texto: 'Movido para', pagina: destino, abrir: destino, movimento },
+    TEMPO_MOVIDO
+  )
   return true
 }
 
@@ -249,13 +402,181 @@ export async function moverPara(pedido: PedidoMover, destino: string): Promise<b
     pedido.ids.map((id) => editor.getBlock(id)).filter((b): b is Bloco => !!b)
   )
   if (!blocos.length) return false
-  const copia = copiar(blocos)
-  return moverComSeguranca(
-    pedido.origem,
-    blocos.map((b) => b.id),
-    destino,
-    () => gravarNoFim(destino, copia)
-  )
+  const copia = copiar(blocos) as unknown as Doc
+  const ids = blocos.map((b) => b.id)
+  return moverComSeguranca(pedido.origem, ids, destino, async () => {
+    await gravarNoFim(destino, copia)
+    return ids // os blocos mantêm o id no destino
+  })
+}
+
+/* ---------- desfazer o último mover ---------- */
+
+let desfazendo = false
+
+/** desfaz o movimento do aviso (botão "Desfazer" ou Ctrl+Z na origem/destino) */
+export async function desfazerMover(m: Movimento): Promise<boolean> {
+  if (desfazendo) return false
+  desfazendo = true
+  fecharAviso() // o aviso some na hora (não dá para desfazer duas vezes)
+  try {
+    return await desfazer(m)
+  } finally {
+    desfazendo = false
+  }
+}
+
+async function desfazer(m: Movimento): Promise<boolean> {
+  // a) a versão ATUAL dos blocos no destino (editados lá depois, vai a versão editada)
+  const edDestino = editores.get(m.destino)
+  const docDestino = edDestino ? documento(edDestino) : await lerMaisRecente(m.destino)
+  const voltando = m.itens
+    .map((it) => ({ ...it, bloco: docDestino && acharNoDoc(docDestino, it.idDestino)?.bloco }))
+    .filter((it): it is typeof it & { bloco: BlocoDoc } => !!it.bloco)
+  if (!voltando.length) {
+    avisar(
+      {
+        tipo: 'erro',
+        texto: 'Não dá para desfazer: os blocos não estão mais em',
+        pagina: m.destino
+      },
+      TEMPO_ERRO
+    )
+    return false
+  }
+  const blocos = voltando.map((it) => ({ ...it, bloco: copiar(it.bloco) }))
+
+  // b) grava a ORIGEM com os blocos de volta no lugar guardado
+  let voltaram: string[]
+  try {
+    voltaram = await devolverNaOrigem(m.origem, blocos)
+  } catch (e) {
+    avisar(
+      {
+        tipo: 'erro',
+        texto: `Não foi possível desfazer: a página de origem não foi salva (${motivoDoErro(e)}). Os blocos continuam em`,
+        pagina: m.destino
+      },
+      TEMPO_ERRO
+    )
+    return false
+  }
+
+  // c) só agora tira do destino (os que voltaram; um que já estava na origem fica onde está)
+  try {
+    if (voltaram.length) await tirarDaPagina(m.destino, voltaram)
+  } catch (e) {
+    avisar(
+      {
+        tipo: 'erro',
+        texto: 'Os blocos voltaram, mas não consegui tirá-los de',
+        pagina: m.destino,
+        depois: `(${motivoDoErro(e)}). Eles ficaram nas duas páginas.`,
+        abrir: m.origem
+      },
+      TEMPO_ERRO
+    )
+    return false
+  }
+
+  // d) aviso curto
+  avisar({ tipo: 'ok', texto: 'Movimento desfeito', abrir: m.origem }, TEMPO_DESFEITO)
+  return true
+}
+
+/** põe os blocos de volta na origem, cada um no lugar guardado, e grava.
+ *  Devolve os ids que voltaram (um bloco que já está na página não é duplicado). */
+async function devolverNaOrigem(
+  origem: string,
+  blocos: { idDestino: string; lugar?: Lugar; bloco: BlocoDoc }[]
+): Promise<string[]> {
+  const mapa = new Map<string, string>() // id na origem -> id com que voltou
+  const voltaram: string[] = []
+  const aberto = editores.get(origem)
+
+  if (aberto) {
+    const existe = (id: string): boolean => !!aberto.getBlock(id)
+    let ultimo: string | null = null
+    semHistorico(aberto, () => {
+      for (const { idDestino, lugar, bloco } of blocos) {
+        if (existe(idDestino)) continue // já está na página: não duplica
+        const b = semIdsRepetidos(bloco, existe)
+        const alvo = resolverLugar(existe, lugar, ultimo, mapa)
+        const doc = aberto.document
+        if (alvo.tipo === 'depois') aberto.insertBlocks([b], alvo.id, 'after')
+        else if (alvo.tipo === 'primeiroFilho') {
+          const pai = aberto.getBlock(alvo.pai)!
+          if (pai.children.length) aberto.insertBlocks([b], pai.children[0], 'before')
+          else aberto.updateBlock(pai, { children: [b] })
+        } else if (alvo.tipo === 'inicio' && doc.length) aberto.insertBlocks([b], doc[0], 'before')
+        else if (doc.length) aberto.insertBlocks([b], doc[doc.length - 1], 'after')
+        else aberto.replaceBlocks(doc, [b])
+        if (lugar) mapa.set(lugar.id, idDestino)
+        ultimo = idDestino
+        voltaram.push(idDestino)
+      }
+    })
+    const doc = documento(aberto)
+    try {
+      await gravarPagina(origem, doc)
+    } catch (e) {
+      // não gravou: tira de novo do editor (os blocos seguem só no destino, como estavam)
+      semHistorico(aberto, () => aberto.removeBlocks(voltaram.filter((id) => existe(id))))
+      throw e
+    }
+    atualizarBusca(origem, doc)
+  } else {
+    const doc = copiar((await lerMaisRecente(origem)) ?? [])
+    const ids = idsDoDoc(doc)
+    const existe = (id: string): boolean => ids.has(id)
+    let ultimo: string | null = null
+    for (const { idDestino, lugar, bloco } of blocos) {
+      if (existe(idDestino)) continue
+      const b = semIdsRepetidos(bloco, existe)
+      const alvo = resolverLugar(existe, lugar, ultimo, mapa)
+      if (alvo.tipo === 'depois') {
+        const r = acharNoDoc(doc, alvo.id)!
+        r.lista.splice(r.i + 1, 0, b)
+      } else if (alvo.tipo === 'primeiroFilho') {
+        const pai = acharNoDoc(doc, alvo.pai)!.bloco
+        pai.children = [b, ...(pai.children ?? [])]
+      } else if (alvo.tipo === 'inicio') doc.unshift(b)
+      else doc.push(b)
+      idsDoDoc([b], ids)
+      if (lugar) mapa.set(lugar.id, idDestino)
+      ultimo = idDestino
+      voltaram.push(idDestino)
+    }
+    if (voltaram.length) {
+      await gravarPaginaFechada(origem, doc)
+      atualizarBusca(origem, doc)
+    }
+  }
+  aoTocar(origem)
+  return voltaram
+}
+
+/* ---------- Ctrl+Z com o aviso na tela = "Desfazer" ---------- */
+
+/** enquanto o aviso com "Desfazer" está na tela, Ctrl+Z no editor da página de origem ou de
+ *  destino desfaz o mover. Em campos de texto (busca, título) e fora disso, Ctrl+Z normal. */
+export function instalarAtalhoDesfazer(): () => void {
+  const teclar = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+    const m = lojaAviso.ler()?.movimento
+    if (!m || !(e.target instanceof Node)) return
+    const alvo = e.target
+    const naPagina = [m.origem, m.destino].some((p) =>
+      editores.get(p)?.prosemirrorView?.dom.contains(alvo)
+    )
+    if (!naPagina) return
+    e.preventDefault()
+    e.stopPropagation()
+    void desfazerMover(m)
+  }
+  window.addEventListener('keydown', teclar, true)
+  return () => window.removeEventListener('keydown', teclar, true)
 }
 
 /* ---------- recortar numa página e colar em OUTRA (mover de verdade) ---------- */
@@ -274,11 +595,30 @@ export function guardarRecorte(r: RecorteGlobal | null): void {
   recorte = r
 }
 
+/** troca de cofre, restaurar backup, reconstruir índice: esquece o recorte guardado, a
+ *  janelinha "Mover para…" e o aviso com o "Desfazer" (nada de colar num cofre blocos
+ *  recortados de outro; os anexos cofre://anexo/... nem existiriam lá) */
+export function esquecerMover(): void {
+  recorte = null
+  lojaPedido.mudar(null)
+  fecharAviso()
+}
+
+/** páginas excluídas de vez: o recorte guardado de uma delas e o "Desfazer" de um mover
+ *  que envolve uma delas deixam de valer */
+export function esquecerRecorteDasPaginas(ids: string[]): void {
+  if (recorte && ids.includes(recorte.origem)) recorte = null
+  const m = lojaAviso.ler()?.movimento
+  if (m && (ids.includes(m.origem) || ids.includes(m.destino))) fecharAviso()
+}
+
 /** depois de colar numa página o que foi recortado em outra: grava esta página (destino) e,
- *  só se der certo, tira os originais da página de origem */
+ *  só se der certo, tira os originais da página de origem.
+ *  `idsColados`: ids que os blocos colados ganharam aqui (de cima, na ordem). */
 export async function concluirColarEntrePaginas(
   editor: Editor,
-  r: RecorteGlobal
+  r: RecorteGlobal,
+  idsColados: string[]
 ): Promise<boolean> {
   const destino = paginaDoEditor(editor)
   if (recorte === r) recorte = null // já usado: um segundo Ctrl+V cola só uma cópia
@@ -288,5 +628,6 @@ export async function concluirColarEntrePaginas(
     await gravarPagina(destino, doc)
     atualizarBusca(destino, doc)
     aoTocar(destino)
+    return idsColados
   })
 }

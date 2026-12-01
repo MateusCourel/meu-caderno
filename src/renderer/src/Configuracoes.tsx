@@ -3,6 +3,7 @@ import { tamanhoLegivel } from './util'
 import { importarNotion } from './importarNotion'
 import type { AlterarIndice } from './importarNotion'
 import { SecaoIA } from './Assistente'
+import { esquecerMover } from './moverBlocos'
 
 interface Props {
   tema: Tema
@@ -52,6 +53,7 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
   const restaurar = (): Promise<void> =>
     tarefa(async () => {
       if (!confirm('Restaurar um backup substitui as páginas atuais.\nAntes disso, o estado atual é guardado num backup novo.\n\nContinuar?')) return
+      esquecerMover() // nada de colar no caderno restaurado blocos recortados antes
       await salvarTudo()
       if (await window.api.restaurarBackup()) location.reload()
     })
@@ -59,6 +61,7 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
   const trocarCofre = (): Promise<void> =>
     tarefa(async () => {
       if (!confirm('Escolha a pasta do cofre.\n\n• Pasta vazia = começa um caderno novo.\n• Para levar suas páginas junto, copie antes o conteúdo da pasta atual para lá.\n\nContinuar?')) return
+      esquecerMover() // nada de colar no cofre novo blocos recortados neste
       await salvarTudo()
       if (await window.api.escolherCofre()) location.reload()
     })

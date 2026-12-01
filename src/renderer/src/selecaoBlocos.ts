@@ -475,10 +475,26 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       // dentro de bloco de código o BlockNote cola só o texto: aí é cópia, o original fica
       if (antes.selection.$from.parent.type.spec.code) return
       colandoDeOutraPagina = true
+      const idsAntes = new Set<string>()
+      antes.doc.descendants((no) => {
+        if (no.type.isInGroup('bnBlock')) idsAntes.add(String(no.attrs.id))
+        return true
+      })
       window.setTimeout(() => {
         colandoDeOutraPagina = false
-        if (editor.prosemirrorView?.state.doc === antes.doc) return // nada foi colado
-        void concluirColarEntrePaginas(editor, r)
+        const depois = editor.prosemirrorView?.state.doc
+        if (!depois || depois === antes.doc) return // nada foi colado
+        // o BlockNote dá ids novos ao que é colado: os blocos novos de cima são os colados
+        // (pega só tantos quantos foram recortados; um pedaço de parágrafo dividido vem depois)
+        const novos: string[] = []
+        depois.descendants((no) => {
+          if (!no.type.isInGroup('bnBlock')) return true
+          const id = String(no.attrs.id)
+          if (idsAntes.has(id)) return true
+          novos.push(id)
+          return false // os filhos vão junto com ele
+        })
+        void concluirColarEntrePaginas(editor, r, novos.slice(0, r.ids.length))
       }, 0)
     }
 
