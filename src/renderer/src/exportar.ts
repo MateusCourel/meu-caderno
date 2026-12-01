@@ -19,6 +19,7 @@ import {
 } from 'docx'
 
 import { corDoTextoExterna, EMOJI_PADRAO, FUNDOS_DESTAQUE } from './destaqueBase'
+import { lerIndice, linkDoArquivo, situacaoDaPagina } from './subpaginas'
 
 export type Formato = 'pdf' | 'docx' | 'md' | 'html' | 'txt'
 
@@ -43,6 +44,12 @@ function textoInline(conteudo: Inline): string {
 function celulas(bloco: Block): Inline[][] {
   const rows = (bloco.content as Inline)?.rows ?? []
   return rows.map((r: Inline) => (r.cells ?? []).map((c: Inline) => (c?.type === 'tableCell' ? c.content : c)))
+}
+
+/** bloco "Página" fora do app: "📄 Título" (página excluída de vez: "📄 Página excluída") */
+function textoDaSubpagina(b: Block): string {
+  const s = situacaoDaPagina(lerIndice(), String((b.props as Inline)?.pagina ?? ''))
+  return '📄 ' + (s.estado === 'excluida' ? 'Página excluída' : s.meta.titulo || 'Sem título')
 }
 
 /* ================= HTML (base do HTML e do PDF) ================= */
@@ -73,7 +80,13 @@ const CSS = `
 `
 
 async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: string): Promise<string> {
-  const corpo = await editor.blocksToHTMLLossy(editor.document)
+  // blocos "Página" (blocoPagina.tsx) saem com link para "Título.md": no HTML, "Título.html"
+  const dom = new DOMParser().parseFromString(await editor.blocksToHTMLLossy(editor.document), 'text/html')
+  dom.querySelectorAll('a[data-subpagina]').forEach((a) => {
+    a.setAttribute('href', linkDoArquivo((a.textContent ?? '').replace(/^📄 /, ''), 'html'))
+    a.removeAttribute('data-subpagina')
+  })
+  const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')
   return `<!doctype html>
 <html lang="pt-BR">
@@ -103,6 +116,8 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
       for (const linha of celulas(b)) saida.push(recuo + linha.map(textoInline).join(' | '))
     } else if (b.type === 'divider') {
       saida.push(recuo + '-'.repeat(40))
+    } else if (b.type === 'pagina') {
+      saida.push(recuo + textoDaSubpagina(b))
     } else if (b.type === 'image' || b.type === 'file' || b.type === 'video' || b.type === 'audio') {
       saida.push(recuo + `[${b.type === 'image' ? 'imagem' : 'arquivo'}${props?.caption ? ': ' + props.caption : ''}]`)
     } else {
@@ -375,6 +390,15 @@ async function paragrafosDocx(
         }
         break
       }
+      case 'pagina':
+        // "📄 Título" sublinhado, como o link no app
+        saida.push(
+          new Paragraph({
+            indent: recuo,
+            children: [new TextRun({ text: textoDaSubpagina(b), underline: {}, color: cor })]
+          })
+        )
+        break
       case 'file':
       case 'video':
       case 'audio':

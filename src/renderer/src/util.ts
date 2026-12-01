@@ -46,6 +46,19 @@ export function desligarDoPai(i: Indice, id: string): void {
   if (pos >= 0) lista.splice(pos, 1)
 }
 
+/** tira a página da Lixeira: volta ao mesmo lugar; se o pai sumiu ou está na Lixeira, vai
+ *  para o nível principal */
+export function tirarDaLixeira(i: Indice, id: string): void {
+  const p = i.paginas[id]
+  if (!p) return
+  delete p.lixeira
+  if (p.pai && (!i.paginas[p.pai] || naLixeira(i, p.pai))) {
+    desligarDoPai(i, id)
+    p.pai = null
+    i.raiz.push(id)
+  }
+}
+
 export const tamanhoLegivel = (b: number): string =>
   b < 1024
     ? b + ' B'

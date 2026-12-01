@@ -19,6 +19,8 @@ import {
 } from './acoesBloco'
 import { Icone, ItensCor } from './itensBloco'
 import { pedirMoverPara } from './moverBlocos'
+import { excluirBlocosEPaginas, podeVirarPagina, transformarEmPagina } from './acoesPagina'
+import { IconePagina } from './blocoPagina'
 import {
   blocosSelecionados,
   copiarBlocos,
@@ -150,6 +152,16 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
           checked: bloco.type === 'codeBlock',
           disabled: !acaoConverterEmCodigo(editor, alvos(), selecaoEspalhada(editor)),
           executar: () => acaoConverterEmCodigo(editor, alvos(), selecaoEspalhada(editor))?.()
+        },
+        {
+          // cada bloco de texto vira uma subpágina; no lugar fica o bloco "Página"
+          chave: 'tipo-pagina',
+          nome: 'Página',
+          busca: 'transformar em virar tipo pagina subpagina',
+          dica: 'Transformar em',
+          icone: <IconePagina size={16} />,
+          disabled: !podeVirarPagina(alvos()),
+          executar: () => void transformarEmPagina(editor, alvos())
         }
       ]
     : []
@@ -209,7 +221,8 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
     dica: 'Del',
     icone: <Icone nome="excluir" />,
     classe: 'menu-bloco-excluir',
-    executar: () => editor.transact(() => editor.removeBlocks(alvos()))
+    // bloco "Página": a subpágina vai para a Lixeira (com "Desfazer"), acoesPagina.ts
+    executar: () => excluirBlocosEPaginas(editor, alvos())
   }
 
   const item = (a: Acao): React.JSX.Element => (

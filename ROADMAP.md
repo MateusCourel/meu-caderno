@@ -32,7 +32,7 @@
 - [ ] Juntar blocos espalhados em um só (na posição do primeiro)
 - [x] Divisor (linha horizontal) no menu "/"
 - [x] Frase de destaque (callout) com ícone e cor
-- [ ] Página dentro da página
+- [x] Página dentro da página (bloco "Página": menu "/", Transformar em, excluir manda para a Lixeira com Desfazer, Mover para… leva a subpágina)
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 

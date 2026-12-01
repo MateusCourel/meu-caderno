@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { caminhoAte, naLixeira } from './util'
 import {
-  desfazerMover,
+  desfazerDoAviso,
   fecharAviso,
   fecharMoverPara,
   moverPara,
@@ -164,8 +164,9 @@ export function AvisoMovido({
   const pagina = aviso.pagina ? indice.paginas[aviso.pagina] : undefined
   const abrir =
     aviso.abrir && indice.paginas[aviso.abrir] && aviso.abrir !== atual ? aviso.abrir : null
-  const movimento = aviso.movimento
-  const temAcoes = !!movimento || !!abrir
+  // "Desfazer" do mover ou de outra ação (ex.: bloco "Página" excluído → Lixeira)
+  const desfaz = !!aviso.movimento || !!aviso.desfazer
+  const temAcoes = desfaz || !!abrir
   return (
     <div
       className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')}
@@ -184,17 +185,17 @@ export function AvisoMovido({
         {aviso.depois && ' ' + aviso.depois}
         {temAcoes && ' —'}
       </span>
-      {movimento && (
-        <button className="aviso-mover-desfazer" onClick={() => void desfazerMover(movimento)}>
+      {desfaz && (
+        <button className="aviso-mover-desfazer" onClick={() => void desfazerDoAviso(aviso)}>
           Desfazer
         </button>
       )}
-      {movimento && abrir && <span className="aviso-mover-sep">·</span>}
+      {desfaz && abrir && <span className="aviso-mover-sep">·</span>}
       {abrir && (
         <button
           className="aviso-mover-abrir"
           onClick={() => {
-            if (!movimento) fecharAviso() // com "Desfazer", o aviso continua (vale de qualquer página)
+            if (!desfaz) fecharAviso() // com "Desfazer", o aviso continua (vale de qualquer página)
             onAbrir(abrir)
           }}
         >

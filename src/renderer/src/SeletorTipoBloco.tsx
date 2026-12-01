@@ -9,9 +9,11 @@ import {
 import { acaoConverterEmCodigo, textoDoBloco } from './converterEmCodigo'
 import { ehDoTipo, opcoesComIcone, transformar } from './acoesBloco'
 import { Icone } from './itensBloco'
+import { podeVirarPagina, transformarEmPagina } from './acoesPagina'
+import { IconePagina } from './blocoPagina'
 
 /** "Parágrafo ▾" da barra de formatação: a MESMA lista do "Transformar em" do menu dos ⠿
- *  (Texto, Título 1–4, Título expansível 1–4, listas, Citação, Destaque e Código), com o ✓ no
+ *  (Texto, Título 1–4, Título expansível 1–4, listas, Citação, Destaque, Código e Página), com o ✓ no
  *  tipo atual. Cada troca é um passo no Ctrl+Z. */
 export default function SeletorTipoBloco(): React.JSX.Element | null {
   const Componentes = useComponentsContext()!
@@ -43,6 +45,14 @@ export default function SeletorTipoBloco(): React.JSX.Element | null {
       isSelected: primeiro.type === 'codeBlock',
       // seleção com imagem/tabela etc.: não junta (opção desativada)
       ...(acao ? {} : { isDisabled: true })
+    })
+    // Página: cada bloco de texto vira uma subpágina (acoesPagina.ts)
+    lista.push({
+      text: 'Página',
+      icon: <IconePagina size={16} />,
+      onClick: () => void transformarEmPagina(editor, comTexto),
+      isSelected: false,
+      ...(podeVirarPagina(comTexto) ? {} : { isDisabled: true })
     })
     // tipo com texto que não está na lista (título 5 ou 6 de páginas antigas): aparece
     // marcado no fim, só para mostrar o que é; escolher outro tipo troca normalmente

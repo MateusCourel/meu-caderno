@@ -1107,3 +1107,88 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
   position: fixed;
   z-index: 1000;
 }
+
+/* ===== Bloco "Página" (subpágina): ícone + título sublinhado discreto, como no Notion ===== */
+.bloco-pagina {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  user-select: none;
+}
+.bloco-pagina-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.bloco-pagina-link:hover:not(:disabled) {
+  background: var(--hover);
+}
+.bloco-pagina-link:disabled {
+  cursor: default;
+}
+.bloco-pagina-icone {
+  flex: none;
+  font-size: 1.1em;
+  line-height: 1;
+}
+.bloco-pagina-titulo {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-decoration-color: var(--borda);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.bloco-pagina-link:hover:not(:disabled) .bloco-pagina-titulo {
+  text-decoration-color: var(--sutil);
+}
+/* página na Lixeira: apagada, com "Na Lixeira · Restaurar" */
+.bloco-pagina.na-lixeira .bloco-pagina-link {
+  opacity: 0.55;
+}
+.bloco-pagina.na-lixeira .bloco-pagina-titulo {
+  text-decoration: line-through;
+}
+.bloco-pagina-aviso {
+  flex: none;
+  color: var(--sutil);
+  font-size: 13px;
+}
+.bloco-pagina-restaurar {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bloco-pagina-restaurar:hover {
+  background: var(--hover);
+}
+/* página excluída de vez: só o aviso, apagado */
+.bloco-pagina.excluida .bloco-pagina-link {
+  color: var(--sutil);
+  cursor: default;
+  font-weight: 400;
+}
+.bloco-pagina.excluida .bloco-pagina-titulo {
+  text-decoration: none;
+}

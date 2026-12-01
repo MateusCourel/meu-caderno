@@ -3,6 +3,8 @@ import type { Block, BlockNoteEditor } from '@blocknote/core'
 import { atualizarBusca } from './busca'
 import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from './salvamento'
 import type { Documento } from './salvamento'
+import { devolverPaiDasSubpaginas, mudarPaiDasSubpaginas } from './subpaginas'
+import type { PaiAnterior } from './subpaginas'
 
 /* =========================================================
    MOVER BLOCOS ENTRE PÁGINAS ("Mover para…" e recortar/colar entre páginas)
@@ -19,6 +21,9 @@ import type { Documento } from './salvamento'
    guardado e só então os tira do DESTINO. Só o último mover pode ser desfeito.
    Mudanças de um mover/desfazer feitas num editor aberto NÃO entram no Ctrl+Z dele
    (desfazer ali criaria uma cópia ou apagaria blocos que já estão na outra página).
+
+   BLOCOS "PÁGINA" (subpáginas): depois de mover, a subpágina que era filha da origem passa a
+   ser filha do destino no índice (subpaginas.ts); o Desfazer devolve as duas coisas.
    ========================================================= */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -64,6 +69,9 @@ export function registrarEditor(pagina: string, editor: Editor): () => void {
   }
 }
 
+/** editor aberto dessa página (undefined se ela estiver fechada) */
+export const editorAberto = (pagina: string): Editor | undefined => editores.get(pagina)
+
 /** id da página deste editor (null se ele não estiver aberto) */
 export function paginaDoEditor(editor: Editor): string | null {
   for (const [pagina, e] of editores) if (e === editor) return pagina
@@ -101,6 +109,16 @@ export interface Movimento {
   /** blocos de cima (os filhos vão junto), na ordem: id deles no destino + lugar na origem.
    *  No "Mover para…" o id é o mesmo nas duas páginas; no colar, o destino ganha ids novos. */
   itens: { idDestino: string; lugar?: Lugar }[]
+  /** subpáginas (blocos "Página") que mudaram de pai junto com os blocos */
+  paginas?: PaiAnterior[]
+}
+
+/** "Desfazer" de outra ação (ex.: excluir um bloco "Página" = subpágina na Lixeira) */
+export interface DesfazerAviso {
+  /** páginas em que o Ctrl+Z (com o aviso na tela) desfaz */
+  paginas: string[]
+  /** desfaz; devolve true se deu certo (o próprio desfazer mostra o aviso de erro) */
+  executar: () => Promise<boolean>
 }
 
 /* ---------- aviso no canto ("Movido para … — Desfazer · Abrir ×") ---------- */
@@ -118,6 +136,8 @@ export interface AvisoMover {
   abrir?: string
   /** com isso, o aviso tem o botão "Desfazer" */
   movimento?: Movimento
+  /** ou isso (o "Desfazer" de outra ação) */
+  desfazer?: DesfazerAviso
 }
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)
@@ -135,7 +155,7 @@ function agendarFimDoAviso(ms: number): void {
   timerAviso = window.setTimeout(() => lojaAviso.mudar(null), ms)
 }
 
-function avisar(a: Omit<AvisoMover, 'n'>, ms: number): void {
+export function avisar(a: Omit<AvisoMover, 'n'>, ms: number): void {
   pausado = false
   lojaAviso.mudar({ ...a, n: ++nAviso })
   agendarFimDoAviso(ms)
@@ -163,9 +183,9 @@ export function useAvisoMover(): AvisoMover | null {
   return useSyncExternalStore(lojaAviso.assinar, lojaAviso.ler)
 }
 
-const TEMPO_MOVIDO = 10000
-const TEMPO_DESFEITO = 3000
-const TEMPO_ERRO = 10000
+export const TEMPO_MOVIDO = 10000
+export const TEMPO_DESFEITO = 3000
+export const TEMPO_ERRO = 10000
 
 /* ---------- janelinha "Mover para…" ---------- */
 
@@ -239,7 +259,7 @@ function idsDoDoc(doc: Doc, saida = new Set<string>()): Set<string> {
 }
 
 /** lugar de cada bloco no documento (pai e irmão anterior) */
-function lugaresNoDoc(doc: Doc, ids: string[]): Lugar[] {
+export function lugaresNoDoc(doc: Doc, ids: string[]): Lugar[] {
   const achados = new Map<string, Lugar>()
   const visitar = (lista: Doc, pai: string | null): void =>
     lista.forEach((b, i) => {
@@ -350,7 +370,9 @@ async function moverComSeguranca(
   origem: string,
   ids: string[],
   destino: string,
-  gravarDestino: () => Promise<string[]>
+  gravarDestino: () => Promise<string[]>,
+  /** os blocos movidos, como ficaram no destino (para achar os blocos "Página") */
+  blocosNoDestino: () => Doc
 ): Promise<boolean> {
   let idsDestino: string[]
   try {
@@ -379,12 +401,15 @@ async function moverComSeguranca(
     )
     return false
   }
+  // blocos "Página": a subpágina vai junto (passa a ser filha do destino no índice)
+  const paginas = mudarPaiDasSubpaginas(origem, destino, blocosNoDestino())
   // lugar de cada bloco na origem, na ordem em que estão no destino
   const porId = new Map(lugares.map((l) => [l.id, l]))
   const movimento: Movimento = {
     origem,
     destino,
-    itens: idsDestino.map((idDestino, i) => ({ idDestino, lugar: porId.get(ids[i]) }))
+    itens: idsDestino.map((idDestino, i) => ({ idDestino, lugar: porId.get(ids[i]) })),
+    paginas
   }
   avisar(
     { tipo: 'ok', texto: 'Movido para', pagina: destino, abrir: destino, movimento },
@@ -405,10 +430,16 @@ export async function moverPara(pedido: PedidoMover, destino: string): Promise<b
   if (!blocos.length) return false
   const copia = copiar(blocos) as unknown as Doc
   const ids = blocos.map((b) => b.id)
-  return moverComSeguranca(pedido.origem, ids, destino, async () => {
-    await gravarNoFim(destino, copia)
-    return ids // os blocos mantêm o id no destino
-  })
+  return moverComSeguranca(
+    pedido.origem,
+    ids,
+    destino,
+    async () => {
+      await gravarNoFim(destino, copia)
+      return ids // os blocos mantêm o id no destino
+    },
+    () => copia
+  )
 }
 
 /* ---------- desfazer o último mover ---------- */
@@ -417,11 +448,22 @@ let desfazendo = false
 
 /** desfaz o movimento do aviso (botão "Desfazer" ou Ctrl+Z na origem/destino) */
 export async function desfazerMover(m: Movimento): Promise<boolean> {
+  return desfazerUmaVez(() => desfazer(m))
+}
+
+/** o "Desfazer" do aviso que está na tela (mover ou outra ação) */
+export function desfazerDoAviso(a: AvisoMover): Promise<boolean> {
+  if (a.movimento) return desfazerMover(a.movimento)
+  const d = a.desfazer
+  return d ? desfazerUmaVez(d.executar) : Promise.resolve(false)
+}
+
+async function desfazerUmaVez(fazer: () => Promise<boolean>): Promise<boolean> {
   if (desfazendo) return false
   desfazendo = true
   fecharAviso() // o aviso some na hora (não dá para desfazer duas vezes)
   try {
-    return await desfazer(m)
+    return await fazer()
   } finally {
     desfazendo = false
   }
@@ -480,14 +522,17 @@ async function desfazer(m: Movimento): Promise<boolean> {
     return false
   }
 
-  // d) aviso curto
+  // d) as subpáginas dos blocos "Página" voltam a ser filhas da origem
+  devolverPaiDasSubpaginas(m.destino, m.paginas ?? [])
+
+  // e) aviso curto
   avisar({ tipo: 'ok', texto: 'Movimento desfeito', abrir: m.origem }, TEMPO_DESFEITO)
   return true
 }
 
 /** põe os blocos de volta na origem, cada um no lugar guardado, e grava.
  *  Devolve os ids que voltaram (um bloco que já está na página não é duplicado). */
-async function devolverNaOrigem(
+export async function devolverNaOrigem(
   origem: string,
   blocos: { idDestino: string; lugar?: Lugar; bloco: BlocoDoc }[]
 ): Promise<string[]> {
@@ -565,16 +610,17 @@ export function instalarAtalhoDesfazer(): () => void {
   const teclar = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
-    const m = lojaAviso.ler()?.movimento
-    if (!m || !(e.target instanceof Node)) return
+    const aviso = lojaAviso.ler()
+    const paginas = aviso?.movimento
+      ? [aviso.movimento.origem, aviso.movimento.destino]
+      : (aviso?.desfazer?.paginas ?? [])
+    if (!aviso || !paginas.length || !(e.target instanceof Node)) return
     const alvo = e.target
-    const naPagina = [m.origem, m.destino].some((p) =>
-      editores.get(p)?.prosemirrorView?.dom.contains(alvo)
-    )
+    const naPagina = paginas.some((p) => editores.get(p)?.prosemirrorView?.dom.contains(alvo))
     if (!naPagina) return
     e.preventDefault()
     e.stopPropagation()
-    void desfazerMover(m)
+    void desfazerDoAviso(aviso)
   }
   window.addEventListener('keydown', teclar, true)
   return () => window.removeEventListener('keydown', teclar, true)
@@ -609,8 +655,10 @@ export function esquecerMover(): void {
  *  que envolve uma delas deixam de valer */
 export function esquecerRecorteDasPaginas(ids: string[]): void {
   if (recorte && ids.includes(recorte.origem)) recorte = null
-  const m = lojaAviso.ler()?.movimento
+  const a = lojaAviso.ler()
+  const m = a?.movimento
   if (m && (ids.includes(m.origem) || ids.includes(m.destino))) fecharAviso()
+  else if (a?.desfazer?.paginas.some((p) => ids.includes(p))) fecharAviso()
 }
 
 /** depois de colar numa página o que foi recortado em outra: grava esta página (destino) e,
@@ -624,11 +672,20 @@ export async function concluirColarEntrePaginas(
   const destino = paginaDoEditor(editor)
   if (recorte === r) recorte = null // já usado: um segundo Ctrl+V cola só uma cópia
   if (!destino) return false
-  return moverComSeguranca(r.origem, r.ids, destino, async () => {
-    const doc = documento(editor)
-    await gravarPagina(destino, doc)
-    atualizarBusca(destino, doc)
-    aoTocar(destino)
-    return idsColados
-  })
+  return moverComSeguranca(
+    r.origem,
+    r.ids,
+    destino,
+    async () => {
+      const doc = documento(editor)
+      await gravarPagina(destino, doc)
+      atualizarBusca(destino, doc)
+      aoTocar(destino)
+      return idsColados
+    },
+    () =>
+      copiar(
+        idsColados.map((id) => editor.getBlock(id)).filter((b): b is Bloco => !!b)
+      ) as unknown as Doc
+  )
 }

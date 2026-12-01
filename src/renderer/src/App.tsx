@@ -13,6 +13,7 @@ import Paleta from './Paleta'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import { configurarMover, esquecerRecorteDasPaginas, instalarAtalhoDesfazer } from './moverBlocos'
 import Recuperacao from './Recuperacao'
+import { configurarSubpaginas, publicarIndice } from './subpaginas'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
   BOAS_VINDAS,
@@ -23,7 +24,8 @@ import {
   naLixeira,
   novoId,
   primeiraVisivel,
-  subarvore
+  subarvore,
+  tirarDaLixeira
 } from './util'
 
 export default function App() {
@@ -62,6 +64,7 @@ export default function App() {
       fn(novo)
       indiceRef.current = novo
       setIndice(novo)
+      publicarIndice(novo) // blocos "Página" mostram o título/ícone novo na hora
       window.clearTimeout(timerIndice.current)
       timerIndice.current = window.setTimeout(() => salvarIndiceAgora().catch(() => {}), 400)
     },
@@ -102,6 +105,7 @@ export default function App() {
         }
         indiceRef.current = i
         setIndice(i)
+        publicarIndice(i)
         const ultima = localStorage.getItem('ultimaPagina')
         setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
       } catch (e) {
@@ -193,16 +197,8 @@ export default function App() {
   }
 
   const restaurar = (id: string): void => {
-    alterar((i) => {
-      const p = i.paginas[id]
-      if (!p) return
-      delete p.lixeira
-      if (p.pai && (!i.paginas[p.pai] || naLixeira(i, p.pai))) {
-        desligarDoPai(i, id) // o pai sumiu ou está na lixeira: volta para a raiz
-        p.pai = null
-        i.raiz.push(id)
-      }
-    })
+    // o pai sumiu ou está na lixeira: volta para a raiz
+    alterar((i) => tirarDaLixeira(i, id))
     abrir(id)
   }
 
@@ -245,6 +241,16 @@ export default function App() {
 
   // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
   useEffect(() => instalarAtalhoDesfazer(), [])
+
+  // blocos "Página" (subpáginas): criar, Lixeira, mudar de pai — sempre pelo "alterar"
+  useEffect(() => {
+    configurarSubpaginas({
+      alterar,
+      salvarIndice: salvarIndiceAgora,
+      abrir,
+      expandir: (id) => setExpandidos((s) => (s.has(id) ? s : new Set(s).add(id)))
+    })
+  }, [alterar, salvarIndiceAgora, abrir])
 
   // mover blocos entre páginas marca as duas como editadas agora
   useEffect(() => {

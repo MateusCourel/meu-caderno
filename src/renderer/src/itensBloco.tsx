@@ -3,6 +3,8 @@ import { useBlockNoteEditor, useComponentsContext, useDictionary } from '@blockn
 import { aceitaCor, aplicarCor, CORES, ehDoTipo, opcoesComIcone, transformar } from './acoesBloco'
 import type { TipoCor } from './acoesBloco'
 import { acaoConverterEmCodigo, textoDoBloco } from './converterEmCodigo'
+import { podeVirarPagina, transformarEmPagina } from './acoesPagina'
+import { IconePagina } from './blocoPagina'
 import { manterSelecao, selecaoEspalhada } from './selecaoBlocos'
 
 /* =========================================================
@@ -145,6 +147,14 @@ export function ItensTransformar({ blocos }: { blocos: Bloco[] }): React.JSX.Ele
         onClick={() => codigo?.()}
       >
         Código
+      </M.Item>
+      <M.Item
+        className="bn-menu-item"
+        icon={<IconePagina size={16} />}
+        disabled={!podeVirarPagina(comTexto)}
+        onClick={() => void transformarEmPagina(editor, comTexto)}
+      >
+        Página
       </M.Item>
     </>
   )

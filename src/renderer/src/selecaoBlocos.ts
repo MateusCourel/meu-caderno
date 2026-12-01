@@ -7,6 +7,8 @@ import { Fragment, Slice } from 'prosemirror-model'
 import type { Node as NoPM } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { duplicarBlocos, duplicarCadaUm } from './acoesBloco'
+import { excluirBlocosEPaginas } from './acoesPagina'
+import { abrirPagina } from './subpaginas'
 import {
   concluirColarEntrePaginas,
   guardarRecorte,
@@ -362,10 +364,17 @@ function pluginLista(editor: Editor): Plugin<Lista> {
   })
 }
 
-/** volta a editar: cursor no fim do último bloco selecionado */
+/** volta a editar: cursor no fim do último bloco selecionado.
+ *  Um bloco "Página" sozinho: Enter abre a página (como no Notion). */
 function editarBloco(editor: Editor): void {
-  const ultimo = blocosSelecionados(editor).at(-1)
+  const selecionados = blocosSelecionados(editor)
+  const ultimo = selecionados.at(-1)
   if (!ultimo) return
+  if (selecionados.length === 1 && ultimo.type === 'pagina') {
+    const id = String(ultimo.props.pagina ?? '')
+    if (id) abrirPagina(id)
+    return
+  }
   try {
     editor.setTextCursorPosition(ultimo, 'end')
   } catch {
@@ -434,13 +443,12 @@ export function copiarBlocos(editor: Editor): DataTransfer | null {
   return dados
 }
 
-/** exclui os blocos selecionados (um passo no Ctrl+Z) */
+/** exclui os blocos selecionados (um passo no Ctrl+Z). Blocos "Página": a subpágina vai
+ *  para a Lixeira, com o aviso "Desfazer" (acoesPagina.ts) */
 export function excluirBlocos(editor: Editor): void {
   const blocos = blocosSelecionados(editor)
   if (!blocos.length) return
-  editor.transact(() => {
-    editor.removeBlocks(blocos)
-  })
+  excluirBlocosEPaginas(editor, blocos)
 }
 
 /* ---------- recortar (marcar) e colar (mover) ---------- */

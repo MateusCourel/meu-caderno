@@ -12,6 +12,10 @@ import { unzipSync } from 'fflate'
 export const PREFIXO_IMG = 'https://importacao-notion.local/img/'
 /* tem que ser igual à MARCA_DESTAQUE de src/renderer/src/importarNotion.ts */
 const MARCA_DESTAQUE = ['⟦destaque:', '⟧'] as const
+/* tem que ser igual à MARCA_PAGINA de src/renderer/src/importarNotion.ts: uma linha que é só
+   um link para outra página (.md) da mesma exportação vira "⟦pagina:<chave em hex>⟧📄 Título",
+   e a interface troca esse parágrafo pelo bloco "Página" apontando para a página importada */
+const MARCA_PAGINA = ['⟦pagina:', '⟧'] as const
 /* emoji no começo do callout (com variações: ❤️, 👍🏽, 👨‍💻...) e os espaços depois dele */
 const RE_EMOJI_INICIAL =
   /^(\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic})*)\s*/u
@@ -98,6 +102,19 @@ function ajustarMarkdown(md: string, pastaDoArquivo: string): { titulo: string |
     if (arquivos?.has(caminho) && ehImagem(caminho)) return `![${alt}](${registrarImagem(caminho)})`
     return alt ? `*${alt}*` : ''
   })
+
+  // linha que é SÓ um link para outra página (.md) desta exportação = subpágina do Notion:
+  // marca para a interface trocar pelo bloco "Página" (a página de destino ainda nem tem id)
+  texto = texto.replace(
+    /^[ \t]*\[([^\]\n]+)\]\(([^)\n]+)\)[ \t]*$/gm,
+    (m, rotulo: string, url: string) => {
+      if (/^(https?:|mailto:)/i.test(url)) return m
+      const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(url)))
+      if (!caminho.toLowerCase().endsWith('.md') || !arquivos?.has(caminho)) return m
+      const chave = Buffer.from(caminho.slice(0, -3), 'utf8').toString('hex')
+      return `${MARCA_PAGINA[0]}${chave}${MARCA_PAGINA[1]}📄 ${rotulo}`
+    }
+  )
 
   // links para outras páginas/arquivos do export viram só texto
   texto = texto.replace(/(?<!!)\[([^\]]+)\]\(([^)]+)\)/g, (m, rotulo: string, url: string) => {

@@ -7,12 +7,14 @@ import { NIVEIS_TITULO } from './acoesBloco'
 import { ITENS_SEM_DICA } from './codigo'
 import { IconeDestaque } from './BlocoDestaque'
 import { irParaLinhaAbaixo } from './divisor'
+import { itemMenuPagina } from './acoesPagina'
 
 /* =========================================================
    MENU "/" (barra): itens padrão do BlockNote, com os títulos como no Notion
    - Título 1, 2, 3, 4 e Título expansível 1, 2, 3, 4, juntos, no lugar do "Título 1"
      (sem o 5 e o 6; páginas antigas com eles continuam abrindo iguais).
    - "Separador" do BlockNote aparece como "Divisor"; "Destaque" logo depois da Citação.
+   - "Página" (subpágina, acoesPagina.ts) no começo do grupo dos títulos.
    - Pesquisa sem acento: "titulo 4", "h4", "expansivel 2"...
    - Sem as dicas dos atalhos Ctrl+Alt (desativados).
    ========================================================= */
@@ -84,10 +86,13 @@ export function itensDoMenuBarra(editor: Editor): DefaultReactSuggestionItem[] {
       insertOrUpdateBlockForSlashMenu(editor, { type: 'callout' } as PartialBlock<any, any, any>)
   } as DefaultReactSuggestionItem
 
+  // Página (subpágina): logo antes dos títulos, no mesmo grupo
+  const pagina = editorHasBlockWithType(editor, 'pagina') ? itemMenuPagina(editor, primeiro.group) : null
+
   // os nossos entram onde estava o "Título 1"; os outros títulos padrão saem
   const saida: DefaultReactSuggestionItem[] = []
   for (const i of padrao) {
-    if (i === primeiro) saida.push(...titulos)
+    if (i === primeiro) saida.push(...(pagina ? [pagina] : []), ...titulos)
     else if (chave(i) === 'divider')
       // o "Separador" do BlockNote aparece como "Divisor" (o bloco é o mesmo). Depois de
       // inserir, o cursor vai para uma linha vazia logo abaixo (o BlockNote o mandava para o

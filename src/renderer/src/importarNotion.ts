@@ -12,6 +12,39 @@ const PREFIXO_IMG = 'https://importacao-notion.local/img/'
    uma citação = callout do Notion */
 const MARCA_DESTAQUE = /^⟦destaque:([^⟧]*)⟧\s*/
 
+/* tem que ser igual à MARCA_PAGINA de src/main/notion.ts: "⟦pagina:<chave em hex>⟧📄 Título"
+   sozinho num parágrafo = link para uma subpágina da mesma exportação */
+const MARCA_PAGINA = /^⟦pagina:([0-9a-f]+)⟧/
+
+/** "6162" → "ab" (chave da página no zip, em UTF-8) */
+function deHex(hex: string): string {
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  return new TextDecoder().decode(bytes)
+}
+
+/** parágrafos marcados (links para subpáginas do Notion) viram o bloco "Página" apontando para
+ *  a página importada; se ela não estiver na importação, fica o texto "📄 Título" */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function converterLinksDePagina(blocos: any[], ids: Map<string, string>): void {
+  for (const b of blocos ?? []) {
+    const primeiro = Array.isArray(b?.content) ? b.content[0] : undefined
+    const m = typeof primeiro?.text === 'string' ? MARCA_PAGINA.exec(primeiro.text) : null
+    if (m) {
+      const id = b.type === 'paragraph' ? ids.get(deHex(m[1])) : undefined
+      if (id) {
+        b.type = 'pagina'
+        b.props = { pagina: id }
+        delete b.content
+      } else {
+        primeiro.text = primeiro.text.slice(m[0].length)
+        if (!primeiro.text) b.content.shift()
+      }
+    }
+    if (Array.isArray(b?.children)) converterLinksDePagina(b.children, ids)
+  }
+}
+
 /** citações marcadas (callouts do Notion) viram o bloco Destaque, com o emoji do Notion */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function converterDestaques(blocos: any[]): void {
@@ -63,21 +96,23 @@ export async function importarNotion(
 
   try {
     const editor = BlockNoteEditor.create()
-    const ids = new Map<string, string>() // caminho no zip → id da página nova
+    // caminho no zip → id da página nova (todos antes: uma página pode ter o link de uma
+    // subpágina que só é criada depois dela)
+    const ids = new Map<string, string>(pacote.paginas.map((p) => [p.chave, novoId()]))
     const total = pacote.paginas.length
 
     for (let n = 0; n < total; n++) {
       const p = pacote.paginas[n]
       progresso(`Importando ${n + 1} de ${total}: ${p.titulo}`)
 
-      const id = novoId()
-      ids.set(p.chave, id)
+      const id = ids.get(p.chave)!
       const pai = p.pai ? ids.get(p.pai) ?? null : null
 
       let blocos = p.md.trim() ? await editor.tryParseMarkdownToBlocks(p.md) : []
       if (!Array.isArray(blocos)) blocos = []
       await trocarImagens(blocos)
       converterDestaques(blocos)
+      converterLinksDePagina(blocos, ids)
       await window.api.salvarPagina(id, blocos) // primeiro o arquivo, depois a entrada no índice
 
       alterar((i) => {

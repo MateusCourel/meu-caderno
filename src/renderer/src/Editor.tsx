@@ -15,6 +15,7 @@ import {
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, schema } from './codigo'
 import { linhaDepoisDoDivisor } from './divisor'
+import { teclasBlocoPagina } from './acoesPagina'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -76,7 +77,8 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
     // nos ⠿ para blocos espalhados)
     // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
-    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor()],
+    // + Backspace/Del num bloco "Página" selecionado manda a subpágina para a Lixeira (acoesPagina.ts)
+    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor(), teclasBlocoPagina()],
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,
