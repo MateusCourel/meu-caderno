@@ -30,8 +30,8 @@
 - [x] Opção "Código" no menu de tipo de bloco, juntando várias linhas seguidas
 - [x] Mover blocos para outra página (Mover para…, recortar/colar entre páginas, aviso com Desfazer)
 - [ ] Juntar blocos espalhados em um só (na posição do primeiro)
-- [ ] Divisor (linha horizontal) no menu "/"
-- [ ] Frase de destaque (callout) com ícone e cor
+- [x] Divisor (linha horizontal) no menu "/"
+- [x] Frase de destaque (callout) com ícone e cor
 - [ ] Página dentro da página
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
