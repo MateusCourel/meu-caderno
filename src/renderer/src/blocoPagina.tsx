@@ -7,6 +7,7 @@ import {
   situacaoDaPagina,
   useIndice
 } from './subpaginas'
+import { esquecerAvisoDaLixeira } from './moverBlocos'
 
 /* =========================================================
    BLOCO "PÁGINA" (página dentro da página, como no Notion) — tipo "pagina"
@@ -81,7 +82,10 @@ export function BlocoPagina({ block }: PropsPagina): React.JSX.Element {
   const abrir = useClique(() => {
     if (s.estado === 'ok') abrirPagina(id)
   })
-  const restaurar = useClique(() => restaurarDaLixeira([id]))
+  const restaurar = useClique(() => {
+    restaurarDaLixeira([id])
+    esquecerAvisoDaLixeira([id]) // o "Desfazer" do aviso não tem mais o que desfazer
+  })
 
   if (s.estado === 'excluida')
     return (

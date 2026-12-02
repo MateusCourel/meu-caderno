@@ -117,6 +117,12 @@ export interface Movimento {
 export interface DesfazerAviso {
   /** páginas em que o Ctrl+Z (com o aviso na tela) desfaz */
   paginas: string[]
+  /** o Ctrl+Z desfaz também fora do editor (ex.: Lixeira pela barra lateral), mas nunca com
+   *  o foco num campo de texto (busca, título, o próprio editor) */
+  global?: boolean
+  /** páginas que esta ação mandou para a Lixeira: se forem excluídas de vez ou restauradas
+   *  por outro caminho, o aviso some (não há mais o que desfazer) */
+  lixeira?: string[]
   /** desfaz; devolve true se deu certo (o próprio desfazer mostra o aviso de erro) */
   executar: () => Promise<boolean>
 }
@@ -604,20 +610,46 @@ export async function devolverNaOrigem(
 
 /* ---------- Ctrl+Z com o aviso na tela = "Desfazer" ---------- */
 
+/** páginas em que o Ctrl+Z (com o aviso na tela) desfaz a ação do aviso */
+function paginasDoAviso(aviso: AvisoMover | null): string[] {
+  if (aviso?.movimento) return [aviso.movimento.origem, aviso.movimento.destino]
+  return aviso?.desfazer?.paginas ?? []
+}
+
+/** campo onde o Ctrl+Z desfaz o texto digitado (input, textarea, editor...) */
+const ehCampoDeTexto = (el: Element | null): boolean =>
+  !!el &&
+  (el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLElement && el.isContentEditable))
+const naCaixaDeTexto = (n: Node): boolean =>
+  ehCampoDeTexto(n instanceof Element ? n : n.parentElement)
+
+/** o aviso na tela cujo "Desfazer" vale para o Ctrl+Z / ↶ desta página (null = nenhum).
+ *  `foraDoTexto`: o foco não está num campo de texto (vale o aviso "global" da barra lateral). */
+export function avisoParaDesfazer(pagina: string | null, foraDoTexto: boolean): AvisoMover | null {
+  const aviso = lojaAviso.ler()
+  if (!aviso || (!aviso.movimento && !aviso.desfazer)) return null
+  if (pagina && paginasDoAviso(aviso).includes(pagina)) return aviso
+  return aviso.desfazer?.global && foraDoTexto ? aviso : null
+}
+
 /** enquanto o aviso com "Desfazer" está na tela, Ctrl+Z no editor da página de origem ou de
- *  destino desfaz o mover. Em campos de texto (busca, título) e fora disso, Ctrl+Z normal. */
+ *  destino desfaz o mover (ou a ação do aviso). Aviso "global" (Lixeira pela barra lateral):
+ *  Ctrl+Z fora de campos de texto também desfaz. Fora disso, Ctrl+Z normal. */
 export function instalarAtalhoDesfazer(): () => void {
   const teclar = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
     const aviso = lojaAviso.ler()
-    const paginas = aviso?.movimento
-      ? [aviso.movimento.origem, aviso.movimento.destino]
-      : (aviso?.desfazer?.paginas ?? [])
-    if (!aviso || !paginas.length || !(e.target instanceof Node)) return
+    if (!aviso || !(e.target instanceof Node)) return
     const alvo = e.target
-    const naPagina = paginas.some((p) => editores.get(p)?.prosemirrorView?.dom.contains(alvo))
-    if (!naPagina) return
+    const naPagina = paginasDoAviso(aviso).some((p) =>
+      editores.get(p)?.prosemirrorView?.dom.contains(alvo)
+    )
+    const global =
+      !!aviso.desfazer?.global && !ehCampoDeTexto(document.activeElement) && !naCaixaDeTexto(alvo)
+    if (!naPagina && !global) return
     e.preventDefault()
     e.stopPropagation()
     void desfazerDoAviso(aviso)
@@ -659,6 +691,14 @@ export function esquecerRecorteDasPaginas(ids: string[]): void {
   const m = a?.movimento
   if (m && (ids.includes(m.origem) || ids.includes(m.destino))) fecharAviso()
   else if (a?.desfazer?.paginas.some((p) => ids.includes(p))) fecharAviso()
+  else if (a?.desfazer?.lixeira?.some((p) => ids.includes(p))) fecharAviso()
+}
+
+/** essas páginas saíram da Lixeira por outro caminho (colar o link de volta, Restaurar): o
+ *  aviso "movida para a Lixeira — Desfazer" delas some, se todas já saíram */
+export function esquecerAvisoDaLixeira(ids: string[]): void {
+  const lixeira = lojaAviso.ler()?.desfazer?.lixeira
+  if (lixeira?.length && lixeira.every((p) => ids.includes(p))) fecharAviso()
 }
 
 /** depois de colar numa página o que foi recortado em outra: grava esta página (destino) e,

@@ -11,7 +11,15 @@ import {
 import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
-import { configurarMover, esquecerRecorteDasPaginas, instalarAtalhoDesfazer } from './moverBlocos'
+import {
+  avisar,
+  configurarMover,
+  esquecerAvisoDaLixeira,
+  esquecerRecorteDasPaginas,
+  instalarAtalhoDesfazer,
+  TEMPO_DESFEITO,
+  TEMPO_MOVIDO
+} from './moverBlocos'
 import Recuperacao from './Recuperacao'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
 import type { PosicaoSoltar } from './BarraLateral'
@@ -157,15 +165,55 @@ export default function App() {
     [alterar, abrir]
   )
 
+  /* Lixeira pela barra lateral: aviso "<ícone> <título> movida para a Lixeira — Desfazer".
+     O Desfazer (ou Ctrl+Z fora de campos de texto) devolve a página ao mesmo lugar na árvore
+     e reabre a página que estava aberta. */
   const paraLixeira = (id: string): void => {
-    if (!indice) return
-    if (atual && caminhoAte(indice, atual).some((p) => p.id === id)) {
-      const proxima = primeiraVisivel(indice, [id])
-      setAtual(proxima)
-    }
+    const p = indice?.paginas[id]
+    if (!indice || !p) return
+    const irmaos = p.pai && indice.paginas[p.pai] ? indice.paginas[p.pai].filhos : indice.raiz
+    const lugar = { pai: p.pai, pos: irmaos.indexOf(id) }
+    const aberta = atual && caminhoAte(indice, atual).some((c) => c.id === id) ? atual : null
+    if (aberta) setAtual(primeiraVisivel(indice, [id]))
     alterar((i) => {
       if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
     })
+    avisar(
+      {
+        tipo: 'ok',
+        texto: `${p.icone || '📄'} ${p.titulo || 'Sem título'} movida para a Lixeira`,
+        desfazer: {
+          paginas: [],
+          global: true,
+          lixeira: [id],
+          executar: async () => voltarDaLixeira(id, lugar, aberta)
+        }
+      },
+      TEMPO_MOVIDO
+    )
+  }
+
+  /** Desfazer da Lixeira pela barra lateral: mesmo pai e mesma posição entre os irmãos */
+  const voltarDaLixeira = (
+    id: string,
+    lugar: { pai: string | null; pos: number },
+    aberta: string | null
+  ): boolean => {
+    if (!indiceRef.current?.paginas[id]) return false
+    alterar((i) => {
+      const p = i.paginas[id]
+      if (!p) return
+      tirarDaLixeira(i, id) // se o pai sumiu ou está na Lixeira, vai para o nível principal
+      if (p.pai !== lugar.pai || lugar.pos < 0) return
+      const irmaos = p.pai ? i.paginas[p.pai].filhos : i.raiz
+      const k = irmaos.indexOf(id)
+      if (k < 0 || k === lugar.pos) return
+      irmaos.splice(k, 1)
+      irmaos.splice(Math.min(lugar.pos, irmaos.length), 0, id)
+    })
+    if (aberta && indiceRef.current?.paginas[aberta]) abrir(aberta)
+    avisar({ tipo: 'ok', texto: 'Página tirada da Lixeira' }, TEMPO_DESFEITO)
+    return true
   }
 
   /* arrastar na barra lateral: antes/depois de outra página, dentro dela, ou no nível principal */
@@ -199,6 +247,7 @@ export default function App() {
   const restaurar = (id: string): void => {
     // o pai sumiu ou está na lixeira: volta para a raiz
     alterar((i) => tirarDaLixeira(i, id))
+    esquecerAvisoDaLixeira([id]) // o "Desfazer" do aviso não tem mais o que desfazer
     abrir(id)
   }
 
@@ -240,6 +289,7 @@ export default function App() {
   }
 
   // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
+  // (aviso da Lixeira pela barra lateral: Ctrl+Z fora de campos de texto)
   useEffect(() => instalarAtalhoDesfazer(), [])
 
   // blocos "Página" (subpáginas): criar, Lixeira, mudar de pai — sempre pelo "alterar"

@@ -1,14 +1,18 @@
 import { createElement } from 'react'
-import { createExtension, insertOrUpdateBlockForSlashMenu } from '@blocknote/core'
+import { createExtension, insertOrUpdateBlockForSlashMenu, nodeToBlock } from '@blocknote/core'
 import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import type { DefaultReactSuggestionItem } from '@blocknote/react'
-import { NodeSelection } from 'prosemirror-state'
+import { Plugin, PluginKey } from 'prosemirror-state'
+import type { Transaction } from 'prosemirror-state'
+import type { Node as NoPM } from 'prosemirror-model'
+import { closeHistory } from '@tiptap/pm/history'
 import { IconePagina } from './blocoPagina'
 import { blocosEmOrdem, textoDoBloco } from './converterEmCodigo'
 import {
   avisar,
   devolverNaOrigem,
   editorAberto,
+  esquecerAvisoDaLixeira,
   lugaresNoDoc,
   paginaDoEditor,
   TEMPO_DESFEITO,
@@ -23,7 +27,6 @@ import {
   criarSubpaginas,
   lerIndice,
   mandarParaLixeira,
-  paginasDosBlocos,
   restaurarDaLixeira,
   salvarIndice
 } from './subpaginas'
@@ -36,9 +39,10 @@ import { novoId } from './util'
    - Transformar em → "Página": cada bloco de texto vira uma subpágina (o texto vira o título
      e os filhos do bloco viram o conteúdo). Segurança: primeiro grava as páginas novas e o
      índice; só depois troca os blocos, numa transação (um passo no Ctrl+Z).
-   - Excluir um bloco "Página" (Del, ⠿, barra): a subpágina vai para a Lixeira (nunca é
-     apagada de vez) e aparece o aviso "Página movida para a Lixeira — Desfazer". Só vai para
-     a Lixeira a página que é FILHA desta (um link copiado para outra página só some o link)
+   - Tirar um bloco "Página" da página (Del, ⠿, barra, marcar texto por cima e apagar,
+     recortar...): a subpágina vai para a Lixeira (nunca é apagada de vez) e aparece o aviso
+     "Página movida para a Lixeira — Desfazer" (o vigia, no fim do arquivo). Só vai para a
+     Lixeira a página que é FILHA desta (um link copiado para outra página só some o link)
      e que não tem outro bloco "Página" apontando para ela aqui.
    ========================================================= */
 
@@ -190,73 +194,35 @@ export async function transformarEmPagina(editor: Editor, blocos: Bloco[]): Prom
 
 /* ---------- Excluir: subpágina vai para a Lixeira, com "Desfazer" ---------- */
 
-/** exclui os blocos (um passo no Ctrl+Z). Blocos "Página" (ou com blocos "Página" dentro)
- *  mandam a subpágina para a Lixeira e mostram o aviso com "Desfazer". */
+/** exclui os blocos (um passo no Ctrl+Z). Os blocos "Página" que saem são vistos pelo vigia
+ *  (abaixo), que manda as subpáginas para a Lixeira e mostra o aviso com "Desfazer". */
 export function excluirBlocosEPaginas(editor: Editor, blocos: Bloco[]): void {
   if (!blocos.length) return
-  const pagina = paginaDoEditor(editor)
-  const view = editor.prosemirrorView
-  // blocos "Página" que saem (inclusive dentro de outros) e o lugar de cada um
-  const blocosPagina = blocosEmOrdem(blocos).filter((b) => b.type === 'pagina')
-  const docAntes = view?.state.doc
-  const lugares = blocosPagina.length
-    ? lugaresNoDoc(
-        editor.document as unknown as Documento,
-        blocosPagina.map((b) => b.id)
-      )
-    : []
-  const copias = new Map(blocosPagina.map((b) => [b.id, copiar(b) as unknown as Documento[number]]))
-
   editor.transact(() => editor.removeBlocks(blocos))
-  if (!pagina || !blocosPagina.length) return
+}
 
-  // vão para a Lixeira: filhas desta página, fora da Lixeira, sem outro link aqui
-  const indice = lerIndice()
-  const restam = new Set(paginasDosBlocos(editor.document))
-  const ids = paginasDosBlocos(blocosPagina).filter((id) => {
-    const p = indice?.paginas[id]
-    return !!p && p.pai === pagina && !p.lixeira && !restam.has(id)
-  })
-  if (!ids.length) return
-  mandarParaLixeira(ids)
-
-  const docDepois = view?.state.doc
-  const itens = lugares
-    .filter((l) => ids.includes(String((copias.get(l.id)?.props as any)?.pagina)))
-    .map((l) => ({ idDestino: l.id, lugar: l, bloco: copias.get(l.id)! }))
-
-  avisar(
-    {
-      tipo: 'ok',
-      texto:
-        ids.length === 1
-          ? 'Página movida para a Lixeira'
-          : `${ids.length} páginas movidas para a Lixeira`,
-      desfazer: {
-        paginas: [pagina],
-        executar: () => desfazerExclusao(pagina, ids, itens, docAntes, docDepois)
-      }
-    },
-    TEMPO_MOVIDO
-  )
+type Lugar = ReturnType<typeof lugaresNoDoc>[number]
+/** bloco "Página" que saiu: id, lugar (pai e irmão anterior) e cópia, para pôr de volta */
+interface ItemVolta {
+  idDestino: string
+  lugar: Lugar
+  bloco: Documento[number]
 }
 
 /** Desfazer da exclusão: tira as páginas da Lixeira e devolve os blocos ao mesmo lugar.
  *  Se nada mudou na página desde a exclusão, é o próprio Ctrl+Z do editor (volta tudo como
- *  estava); senão os blocos "Página" voltam cada um ao seu lugar. */
+ *  estava, inclusive o texto apagado junto); senão os blocos "Página" voltam cada um ao seu
+ *  lugar. */
 async function desfazerExclusao(
   pagina: string,
   ids: string[],
-  itens: {
-    idDestino: string
-    lugar: ReturnType<typeof lugaresNoDoc>[number]
-    bloco: Documento[number]
-  }[],
+  itens: ItemVolta[],
   docAntes: unknown,
   docDepois: unknown
 ): Promise<boolean> {
   const indice = lerIndice()
   restaurarDaLixeira(ids.filter((id) => indice?.paginas[id]?.lixeira))
+  for (const id of ids) mandadasPeloVigia.delete(id)
   const ed = editorAberto(pagina)
   const view = ed?.prosemirrorView
   try {
@@ -284,49 +250,176 @@ async function desfazerExclusao(
   return true
 }
 
-/* ---------- teclado: Backspace/Del que apagariam um bloco "Página" ---------- */
+/* ---------- vigia: blocos "Página" que somem numa ação do usuário ----------
+   Qualquer jeito de tirar um bloco "Página" da página (⠿, barra, Del/Backspace, marcar texto
+   por cima e apagar ou digitar, recortar com Ctrl+X...) passa por aqui: se a subpágina é filha
+   desta página e não sobrou outro link para ela aqui, vai para a Lixeira com o aviso
+   "Página movida para a Lixeira — Desfazer".
+   Não contam: mover/desfazer/colar de outra página (não entram no Ctrl+Z), o próprio Ctrl+Z /
+   Ctrl+Y e o carregar da página.
+   Colar de volta NESTA página o link de uma subpágina que foi assim para a Lixeira (recortar e
+   colar) a tira da Lixeira. */
 
-/** bloco "Página" que esta tecla apagaria (null = a tecla segue normal):
- *  - o bloco "Página" selecionado (NodeSelection);
- *  - Backspace no começo de uma linha com texto logo abaixo de um bloco "Página" (o BlockNote
- *    apagaria o bloco de cima numa tecla só);
- *  - Del no fim de uma linha com texto (sem filhos) logo acima de um bloco "Página". */
-function paginaApagadaPelaTecla(editor: Editor, e: KeyboardEvent): Bloco | null {
-  if (e.key !== 'Backspace' && e.key !== 'Delete') return null
-  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return null
-  const view = editor.prosemirrorView
-  if (!view) return null
-  const sel = view.state.selection
-  if (sel instanceof NodeSelection) {
-    if (sel.node.type.name !== 'pagina') return null
-    const $pos = view.state.doc.resolve(sel.from)
-    const id = $pos.node($pos.depth)?.attrs?.id
-    const b = id ? editor.getBlock(String(id)) : undefined
-    return b?.type === 'pagina' ? b : null
-  }
-  if (!sel.empty || !sel.$from.parent.isTextblock || sel.$from.parent.content.size === 0)
-    return null
-  const pos = editor.getTextCursorPosition()
-  if (e.key === 'Backspace' && sel.$from.parentOffset === 0)
-    return pos.prevBlock?.type === 'pagina' ? pos.prevBlock : null
-  if (e.key === 'Delete' && sel.$from.parentOffset === sel.$from.parent.content.size)
-    return !pos.block.children.length && pos.nextBlock?.type === 'pagina' ? pos.nextBlock : null
-  return null
+/** páginas que o vigia mandou para a Lixeira (só elas voltam ao colar o link de volta) */
+const mandadasPeloVigia = new Set<string>()
+
+/** ids das páginas dos blocos "Página" do documento */
+function paginasNoDoc(doc: NoPM): Set<string> {
+  const ids = new Set<string>()
+  doc.descendants((no) => {
+    if (no.type.name === 'pagina' && no.attrs.pagina) ids.add(String(no.attrs.pagina))
+    return !no.isTextblock && !no.isAtom
+  })
+  return ids
 }
 
-/** essas teclas excluem o bloco "Página" pelo mesmo caminho do menu (Lixeira + Desfazer).
- *  Escuta antes do ProseMirror (captura), como os atalhos de selecaoBlocos.ts. */
-export const teclasBlocoPagina = createExtension(({ editor }: { editor: Editor }) => ({
-  key: 'teclasBlocoPagina',
-  mount: ({ dom, signal }: { dom: HTMLElement; signal: AbortSignal }) => {
-    const teclar = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented) return
-      const bloco = paginaApagadaPelaTecla(editor, e)
-      if (!bloco) return
-      e.preventDefault()
-      e.stopPropagation()
-      excluirBlocosEPaginas(editor, [bloco])
-    }
-    dom.addEventListener('keydown', teclar, { capture: true, signal })
+/** páginas dos blocos "Página" nos trechos que a transação mudou: 'saiu' = o que estava nos
+ *  trechos substituídos (antes de cada passo), 'entrou' = o que está nos trechos novos */
+function paginasNosTrechos(tr: Transaction, lado: 'saiu' | 'entrou'): Set<string> {
+  const ids = new Set<string>()
+  tr.steps.forEach((passo, i) => {
+    const doc = lado === 'saiu' ? tr.docs[i] : (tr.docs[i + 1] ?? tr.doc)
+    passo.getMap().forEach((de, ate, deNovo, ateNovo) => {
+      const [a, b] = lado === 'saiu' ? [de, ate] : [deNovo, ateNovo]
+      if (b <= a) return
+      doc.nodesBetween(a, b, (no) => {
+        if (no.type.name === 'pagina' && no.attrs.pagina) ids.add(String(no.attrs.pagina))
+        return !no.isTextblock
+      })
+    })
+  })
+  return ids
+}
+
+/** os blocos "Página" dessas páginas no documento, com o lugar e uma cópia de cada */
+function blocosDasPaginas(doc: NoPM, ids: Set<string>): ItemVolta[] {
+  const itens: ItemVolta[] = []
+  const visitar = (lista: NoPM, pai: string | null): void => {
+    let anterior: string | null = null
+    lista.forEach((no) => {
+      if (!no.type.isInGroup('bnBlock')) {
+        visitar(no, pai)
+        return
+      }
+      const id = String(no.attrs.id)
+      const conteudo = no.firstChild
+      if (conteudo?.type.name === 'pagina' && ids.has(String(conteudo.attrs.pagina)))
+        itens.push({
+          idDestino: id,
+          lugar: { id, pai, anterior },
+          bloco: nodeToBlock(no, doc) as unknown as Documento[number]
+        })
+      no.forEach((g) => {
+        if (!g.type.isInGroup('bnBlock') && !g.isTextblock && !g.isAtom) visitar(g, id)
+      })
+      anterior = id
+    })
   }
+  visitar(doc, null)
+  return itens
+}
+
+/** transação que o vigia não olha: fora do Ctrl+Z (mover, desfazer do aviso, colar de outra
+ *  página) ou o próprio Ctrl+Z / Ctrl+Y */
+function ignorar(tr: Transaction, chaveHistorico: PluginKey | undefined): boolean {
+  const raiz = (tr.getMeta('appendedTransaction') as Transaction | undefined) ?? tr
+  return [tr, raiz].some(
+    (t) => t.getMeta('addToHistory') === false || (!!chaveHistorico && !!t.getMeta(chaveHistorico))
+  )
+}
+
+interface Removidas {
+  pagina: string
+  ids: string[]
+  itens: ItemVolta[]
+  docAntes: NoPM
+}
+
+function pluginVigia(editor: Editor): Plugin {
+  let removidas: Removidas | null = null
+  let coladas: string[] = []
+  // a chave do plugin de histórico (Ctrl+Z) do BlockNote: as transações dele têm essa marca
+  const chaveHistorico = (): PluginKey | undefined =>
+    (editor.getExtension('history') as unknown as { prosemirrorPlugins?: Plugin[] } | undefined)
+      ?.prosemirrorPlugins?.[0]?.spec.key
+
+  return new Plugin({
+    key: new PluginKey('vigiaBlocoPagina'),
+    // olha cada transação ANTES de aplicar (para separar o passo no Ctrl+Z); as ações (Lixeira,
+    // aviso) ficam para depois que o editor já mudou (view.update)
+    filterTransaction: (tr) => {
+      if (!tr.docChanged || ignorar(tr, chaveHistorico())) return true
+      const pagina = paginaDoEditor(editor)
+      const indice = lerIndice()
+      if (!pagina || !indice) return true
+
+      const saiu = paginasNosTrechos(tr, 'saiu')
+      if (saiu.size) {
+        const ficam = paginasNoDoc(tr.doc)
+        const ids = [...saiu].filter((id) => {
+          const p = indice.paginas[id]
+          return !ficam.has(id) && !!p && p.pai === pagina && !p.lixeira
+        })
+        if (ids.length) {
+          // um passo só no Ctrl+Z: o Desfazer volta exatamente o que esta ação mudou
+          if (!tr.getMeta('appendedTransaction')) closeHistory(tr)
+          const novos = blocosDasPaginas(tr.before, new Set(ids))
+          removidas =
+            removidas && removidas.pagina === pagina
+              ? {
+                  ...removidas,
+                  ids: [...removidas.ids, ...ids],
+                  itens: [...removidas.itens, ...novos]
+                }
+              : { pagina, ids, itens: novos, docAntes: tr.before }
+        }
+      }
+
+      if (tr.getMeta('paste') || tr.getMeta('uiEvent') === 'paste') {
+        for (const id of paginasNosTrechos(tr, 'entrou')) {
+          const p = indice.paginas[id]
+          if (mandadasPeloVigia.has(id) && p?.lixeira && p.pai === pagina) coladas.push(id)
+        }
+      }
+      return true
+    },
+    view: () => ({
+      update: (view) => {
+        if (coladas.length) {
+          const ids = coladas
+          coladas = []
+          for (const id of ids) mandadasPeloVigia.delete(id)
+          restaurarDaLixeira(ids)
+          esquecerAvisoDaLixeira(ids)
+        }
+        if (!removidas) return
+        const r = removidas
+        removidas = null
+        mandarParaLixeira(r.ids)
+        for (const id of r.ids) mandadasPeloVigia.add(id)
+        const docDepois = view.state.doc
+        avisar(
+          {
+            tipo: 'ok',
+            texto:
+              r.ids.length === 1
+                ? 'Página movida para a Lixeira'
+                : `${r.ids.length} páginas movidas para a Lixeira`,
+            desfazer: {
+              paginas: [r.pagina],
+              lixeira: r.ids,
+              executar: () => desfazerExclusao(r.pagina, r.ids, r.itens, r.docAntes, docDepois)
+            }
+          },
+          TEMPO_MOVIDO
+        )
+      }
+    })
+  })
+}
+
+/** extensão do editor: o vigia dos blocos "Página" */
+export const vigiaBlocoPagina = createExtension(({ editor }: { editor: Editor }) => ({
+  key: 'vigiaBlocoPagina',
+  prosemirrorPlugins: [pluginVigia(editor)]
 }))

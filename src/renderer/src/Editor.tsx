@@ -15,7 +15,7 @@ import {
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, schema } from './codigo'
 import { linhaDepoisDoDivisor } from './divisor'
-import { teclasBlocoPagina } from './acoesPagina'
+import { vigiaBlocoPagina } from './acoesPagina'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -28,6 +28,7 @@ import { enviarArquivo } from './anexos'
 import CapaPagina, { capaAleatoria } from './Capa'
 import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
+import BotoesDesfazer from './BotoesDesfazer'
 import { atualizarBusca } from './busca'
 import { gravarPagina, pendentes, rascunhos } from './salvamento'
 import type { Documento } from './salvamento'
@@ -77,8 +78,8 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
     // nos ⠿ para blocos espalhados)
     // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
-    // + Backspace/Del num bloco "Página" selecionado manda a subpágina para a Lixeira (acoesPagina.ts)
-    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor(), teclasBlocoPagina()],
+    // + bloco "Página" que sai da página (qualquer jeito) manda a subpágina para a Lixeira (acoesPagina.ts)
+    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor(), vigiaBlocoPagina()],
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,
@@ -203,6 +204,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
             </span>
           ))}
         </div>
+        <BotoesDesfazer editor={editor} pagina={id} />
         <MenuExportar editor={editor} titulo={meta.titulo} icone={meta.icone} />
         <button className="botao-ia" title="Assistente de IA (Ctrl+J)" onClick={() => setAssistente(true)}>
           ✨ Assistente

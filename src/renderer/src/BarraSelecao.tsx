@@ -1,7 +1,8 @@
-import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BlockNoteEditor } from '@blocknote/core'
 import { useBlockNoteEditor, useComponentsContext, usePortalElement } from '@blocknote/react'
 import { aceitaCor } from './acoesBloco'
+import { useSaidaAnimada } from './animacao'
 import { textoDoBloco } from './converterEmCodigo'
 import { Icone, ItensCor, ItensTransformar } from './itensBloco'
 import { pedirMoverPara, useAvisoMover } from './moverBlocos'
@@ -44,15 +45,18 @@ function Barra({ editor, qtd }: { editor: Editor; qtd: number }): React.JSX.Elem
   const portal = usePortalElement()
   const aviso = useAvisoMover()
   const [lugar, setLugar] = useState<{ left: number; bottom: number } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  useSaidaAnimada(ref, 'barra-selecao') // some com a mesma animação dos avisos
 
   // centralizada na área da página; acima do aviso do canto, se ele estiver aberto
   useLayoutEffect(() => {
     const medir = (): void => {
       const area = document.querySelector('.principal')?.getBoundingClientRect()
-      const av = document.querySelector('.aviso-mover')?.getBoundingClientRect()
+      // offsetTop: o lugar final do aviso, sem o deslize da animação de entrada
+      const av = document.querySelector<HTMLElement>('.aviso-mover')
       setLugar({
         left: area ? area.left + area.width / 2 : window.innerWidth / 2,
-        bottom: av ? window.innerHeight - av.top + 10 : 20
+        bottom: av ? window.innerHeight - av.offsetTop + 10 : 20
       })
     }
     medir()
@@ -116,6 +120,7 @@ function Barra({ editor, qtd }: { editor: Editor; qtd: number }): React.JSX.Elem
 
   return (
     <div
+      ref={ref}
       className="barra-selecao"
       role="toolbar"
       aria-label="Ações dos blocos selecionados"

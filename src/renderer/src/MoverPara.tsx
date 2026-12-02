@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { caminhoAte, naLixeira } from './util'
+import { useSaidaAnimada } from './animacao'
+import type { AvisoMover } from './moverBlocos'
 import {
   desfazerDoAviso,
   fecharAviso,
@@ -149,7 +151,8 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
 }
 
 /** aviso discreto no canto: "Movido para <página> — Desfazer · Abrir ×" (ou o erro).
- *  O tempo para com o mouse em cima; trocar de página não o fecha nem reinicia. */
+ *  O tempo para com o mouse em cima; trocar de página não o fecha nem reinicia.
+ *  Aparece e some com animação suave (animacao.ts e estilo.css). */
 export function AvisoMovido({
   indice,
   atual,
@@ -161,6 +164,23 @@ export function AvisoMovido({
 }): React.JSX.Element | null {
   const aviso = useAvisoMover()
   if (!aviso) return null
+  // um aviso novo = componente novo: o anterior sai com animação e este entra
+  return <Aviso key={aviso.n} aviso={aviso} indice={indice} atual={atual} onAbrir={onAbrir} />
+}
+
+function Aviso({
+  aviso,
+  indice,
+  atual,
+  onAbrir
+}: {
+  aviso: AvisoMover
+  indice: Indice
+  atual: string | null
+  onAbrir: (id: string) => void
+}): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  useSaidaAnimada(ref, 'aviso-mover')
   const pagina = aviso.pagina ? indice.paginas[aviso.pagina] : undefined
   const abrir =
     aviso.abrir && indice.paginas[aviso.abrir] && aviso.abrir !== atual ? aviso.abrir : null
@@ -169,6 +189,7 @@ export function AvisoMovido({
   const temAcoes = desfaz || !!abrir
   return (
     <div
+      ref={ref}
       className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')}
       role="status"
       onMouseEnter={pausarAviso}
