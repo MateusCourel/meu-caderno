@@ -16,6 +16,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, schema } from './codigo'
 import { linhaDepoisDoDivisor } from './divisor'
 import { vigiaBlocoPagina } from './acoesPagina'
+import { desfazerPorPalavra } from './desfazerPorPalavra'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -78,8 +79,15 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
     // nos ⠿ para blocos espalhados)
     // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
-    // + bloco "Página" que sai da página (qualquer jeito) manda a subpágina para a Lixeira (acoesPagina.ts)
-    extensions: [...extensoesCodigo, selecaoDeBlocos(), linhaDepoisDoDivisor(), vigiaBlocoPagina()],
+    // + bloco "Página" que sai da página manda a subpágina para a Lixeira; recortar só marca (acoesPagina.ts)
+    // + Ctrl+Z por palavra, não por tempo (desfazerPorPalavra.ts)
+    extensions: [
+      ...extensoesCodigo,
+      selecaoDeBlocos(),
+      linhaDepoisDoDivisor(),
+      vigiaBlocoPagina(),
+      desfazerPorPalavra()
+    ],
     initialContent: inicial,
     dictionary: pt,
     uploadFile: enviarArquivo,

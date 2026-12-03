@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode, MouseEvent, DragEvent } from 'react'
 import { caminhoAte, naLixeira } from './util'
+import { useRecortadas } from './subpaginas'
 
 export type PosicaoSoltar = 'antes' | 'depois' | 'dentro' | 'raiz'
 
@@ -27,6 +28,8 @@ interface Props {
 export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, acoes }: Props) {
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [alvo, setAlvo] = useState<{ id: string; pos: PosicaoSoltar } | null>(null)
+  // subpáginas recortadas (Ctrl+X) e ainda não coladas: tracejado sutil, como no editor
+  const recortadas = useRecortadas()
 
   const vivas = (ids: string[]): string[] => ids.filter((id) => indice.paginas[id] && !indice.paginas[id].lixeira)
   const paginas = Object.values(indice.paginas)
@@ -68,10 +71,12 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
     const filhos = arvore ? vivas(p.filhos) : []
     const aberto = expandidos.has(id)
     const marcado = arvore && alvo?.id === id ? ' soltar-' + alvo.pos : ''
+    const recortada = recortadas.has(id)
     return (
       <div key={prefixo + id}>
         <div
-          className={'item' + (id === atual && !vendoLixeira ? ' ativo' : '') + (arrastando === id ? ' arrastando' : '') + marcado}
+          className={'item' + (id === atual && !vendoLixeira ? ' ativo' : '') + (arrastando === id ? ' arrastando' : '') + (recortada ? ' recortada' : '') + marcado}
+          title={recortada ? 'Recortada — cole para mover' : undefined}
           style={{ paddingLeft: 6 + nivel * 14 }}
           onClick={() => acoes.abrir(id)}
           draggable={arvore}

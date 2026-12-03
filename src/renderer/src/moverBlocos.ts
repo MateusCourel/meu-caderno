@@ -1,9 +1,13 @@
 import { useSyncExternalStore } from 'react'
+import { blockToNode, docToBlocks } from '@blocknote/core'
 import type { Block, BlockNoteEditor } from '@blocknote/core'
+import { Slice } from 'prosemirror-model'
+import type { Node as NoPM, Schema } from 'prosemirror-model'
+import { ReplaceStep, Transform } from '@tiptap/pm/transform'
 import { atualizarBusca } from './busca'
 import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from './salvamento'
 import type { Documento } from './salvamento'
-import { devolverPaiDasSubpaginas, mudarPaiDasSubpaginas } from './subpaginas'
+import { devolverPaiDasSubpaginas, marcarRecortadas, mudarPaiDasSubpaginas } from './subpaginas'
 import type { PaiAnterior } from './subpaginas'
 
 /* =========================================================
@@ -108,9 +112,35 @@ export interface Movimento {
   destino: string
   /** blocos de cima (os filhos vão junto), na ordem: id deles no destino + lugar na origem.
    *  No "Mover para…" o id é o mesmo nas duas páginas; no colar, o destino ganha ids novos. */
-  itens: { idDestino: string; lugar?: Lugar }[]
+  itens: { idDestino: string; lugar?: Lugar; original?: BlocoDoc }[]
   /** subpáginas (blocos "Página") que mudaram de pai junto com os blocos */
   paginas?: PaiAnterior[]
+  /** colar em outra página um trecho recortado com o TEXTO: o necessário para o Desfazer pôr o
+   *  trecho de volta na origem exatamente como estava antes do Ctrl+X */
+  volta?: VoltaDoTrecho
+}
+
+/** onde o trecho recortado estava, na página de origem DEPOIS do recorte:
+ *  - 'texto': dentro do parágrafo (bloco `id`), depois de `dentro` posições do conteúdo dele
+ *    (`prefixo` = o texto até ali, para conferir que o parágrafo não mudou nesse ponto);
+ *  - 'entre': entre dois blocos (depois de `antes` ou, sem ele, antes de `depois`) */
+export type Ancora =
+  | { tipo: 'texto'; id: string; dentro: number; prefixo: string }
+  | { tipo: 'entre'; antes: string | null; depois: string | null }
+
+/** o trecho recortado com o texto (só um recorte que só APAGOU, num passo) */
+export interface TrechoDeTexto {
+  /** o que foi recortado (Slice do ProseMirror, em JSON: texto parcial e blocos inteiros) */
+  slice: unknown
+  ancora: Ancora
+  /** se não der para pôr de volta exatamente: os blocos entram logo depois deste lugar */
+  lugar: Lugar
+}
+
+interface VoltaDoTrecho {
+  trecho: TrechoDeTexto
+  /** os blocos como foram colados no destino (JSON sem ids): iguais = dá para voltar exato */
+  colados: string
 }
 
 /** "Desfazer" de outra ação (ex.: excluir um bloco "Página" = subpágina na Lixeira) */
@@ -144,6 +174,8 @@ export interface AvisoMover {
   movimento?: Movimento
   /** ou isso (o "Desfazer" de outra ação) */
   desfazer?: DesfazerAviso
+  /** aviso "Página recortada — cole para mover": some quando não há mais página recortada */
+  recorte?: boolean
 }
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)
@@ -340,8 +372,20 @@ async function gravarNoFim(destino: string, blocos: Doc): Promise<void> {
 
 /** tira os blocos (com os filhos) da página e grava. Devolve o lugar de cada um antes de
  *  sair (para o desfazer). Lança o erro se não gravar. */
-async function tirarDaPagina(pagina: string, ids: string[]): Promise<Lugar[]> {
+async function tirarDaPagina(
+  pagina: string,
+  ids: string[],
+  /** se dado, recebe uma cópia de cada bloco tirado (com os ids que tinha), por id */
+  tirados?: Map<string, BlocoDoc>
+): Promise<Lugar[]> {
   const conjunto = new Set(ids)
+  const guardar = (doc: Doc): void => {
+    if (tirados)
+      for (const id of ids) {
+        const b = acharNoDoc(doc, id)?.bloco
+        if (b) tirados.set(id, copiar(b))
+      }
+  }
   const aberto = editores.get(pagina)
   let lugares: Lugar[]
   if (aberto) {
@@ -349,6 +393,7 @@ async function tirarDaPagina(pagina: string, ids: string[]): Promise<Lugar[]> {
     if (!existentes.length) return []
     const antes = documento(aberto)
     lugares = lugaresNoDoc(antes, existentes)
+    guardar(antes)
     // página inteira saindo: deixa um parágrafo vazio (a página não pode ficar sem blocos)
     const sobra = semOsBlocos(antes, conjunto)
     semHistorico(aberto, () => {
@@ -362,6 +407,7 @@ async function tirarDaPagina(pagina: string, ids: string[]): Promise<Lugar[]> {
     const doc = await lerMaisRecente(pagina)
     if (!doc || !ids.some((id) => acharNoDoc(doc, id))) return [] // apagada / já não estão lá
     lugares = lugaresNoDoc(doc, ids)
+    guardar(doc)
     const novo = semOsBlocos(doc, conjunto)
     await gravarPaginaFechada(pagina, novo)
     atualizarBusca(pagina, novo)
@@ -378,7 +424,11 @@ async function moverComSeguranca(
   destino: string,
   gravarDestino: () => Promise<string[]>,
   /** os blocos movidos, como ficaram no destino (para achar os blocos "Página") */
-  blocosNoDestino: () => Doc
+  blocosNoDestino: () => Doc,
+  /** os blocos já tinham saído da origem (recorte de texto): o lugar de cada um antes de sair */
+  jaSairam?: Lugar[],
+  /** trecho recortado com o texto: para o Desfazer pôr de volta exatamente */
+  volta?: VoltaDoTrecho
 ): Promise<boolean> {
   let idsDestino: string[]
   try {
@@ -394,8 +444,9 @@ async function moverComSeguranca(
     return false
   }
   let lugares: Lugar[]
+  const originais = new Map<string, BlocoDoc>()
   try {
-    lugares = await tirarDaPagina(origem, ids)
+    lugares = jaSairam ?? (await tirarDaPagina(origem, ids, originais))
   } catch (e) {
     avisar(
       {
@@ -414,8 +465,13 @@ async function moverComSeguranca(
   const movimento: Movimento = {
     origem,
     destino,
-    itens: idsDestino.map((idDestino, i) => ({ idDestino, lugar: porId.get(ids[i]) })),
-    paginas
+    itens: idsDestino.map((idDestino, i) => ({
+      idDestino,
+      lugar: porId.get(ids[i]),
+      original: originais.get(ids[i])
+    })),
+    paginas,
+    volta
   }
   avisar(
     { tipo: 'ok', texto: 'Movido para', pagina: destino, abrir: destino, movimento },
@@ -479,8 +535,20 @@ async function desfazer(m: Movimento): Promise<boolean> {
   // a) a versão ATUAL dos blocos no destino (editados lá depois, vai a versão editada)
   const edDestino = editores.get(m.destino)
   const docDestino = edDestino ? documento(edDestino) : await lerMaisRecente(m.destino)
+  // um bloco que não foi mexido no destino volta exatamente como era na origem (mesmos ids;
+  // ao colar, o BlockNote dá ids novos)
+  const comoEra = (
+    b: BlocoDoc | undefined,
+    original: BlocoDoc | undefined
+  ): BlocoDoc | undefined => (b && original && semIdsJ([b]) === semIdsJ([original]) ? original : b)
   const voltando = m.itens
-    .map((it) => ({ ...it, bloco: docDestino && acharNoDoc(docDestino, it.idDestino)?.bloco }))
+    .map((it) => ({
+      ...it,
+      bloco: comoEra(
+        docDestino ? acharNoDoc(docDestino, it.idDestino)?.bloco : undefined,
+        it.original
+      )
+    }))
     .filter((it): it is typeof it & { bloco: BlocoDoc } => !!it.bloco)
   if (!voltando.length) {
     avisar(
@@ -495,10 +563,13 @@ async function desfazer(m: Movimento): Promise<boolean> {
   }
   const blocos = voltando.map((it) => ({ ...it, bloco: copiar(it.bloco) }))
 
-  // b) grava a ORIGEM com os blocos de volta no lugar guardado
+  // b) grava a ORIGEM com os blocos de volta no lugar guardado (trecho recortado com o texto:
+  // exatamente como estava antes do Ctrl+X, se der)
   let voltaram: string[]
   try {
-    voltaram = await devolverNaOrigem(m.origem, blocos)
+    voltaram = m.volta
+      ? await devolverTrecho(m.origem, m.volta, blocos)
+      : await devolverNaOrigem(m.origem, blocos)
   } catch (e) {
     avisar(
       {
@@ -544,6 +615,7 @@ export async function devolverNaOrigem(
 ): Promise<string[]> {
   const mapa = new Map<string, string>() // id na origem -> id com que voltou
   const voltaram: string[] = []
+  const postos: string[] = [] // ids com que os blocos entraram na origem
   const aberto = editores.get(origem)
 
   if (aberto) {
@@ -553,6 +625,8 @@ export async function devolverNaOrigem(
       for (const { idDestino, lugar, bloco } of blocos) {
         if (existe(idDestino)) continue // já está na página: não duplica
         const b = semIdsRepetidos(bloco, existe)
+        if (b.id && b.id !== idDestino && existe(b.id)) b.id = idDestino
+        const idNovo = b.id ?? idDestino
         const alvo = resolverLugar(existe, lugar, ultimo, mapa)
         const doc = aberto.document
         if (alvo.tipo === 'depois') aberto.insertBlocks([b], alvo.id, 'after')
@@ -563,9 +637,10 @@ export async function devolverNaOrigem(
         } else if (alvo.tipo === 'inicio' && doc.length) aberto.insertBlocks([b], doc[0], 'before')
         else if (doc.length) aberto.insertBlocks([b], doc[doc.length - 1], 'after')
         else aberto.replaceBlocks(doc, [b])
-        if (lugar) mapa.set(lugar.id, idDestino)
-        ultimo = idDestino
+        if (lugar) mapa.set(lugar.id, idNovo)
+        ultimo = idNovo
         voltaram.push(idDestino)
+        postos.push(idNovo)
       }
     })
     const doc = documento(aberto)
@@ -573,7 +648,7 @@ export async function devolverNaOrigem(
       await gravarPagina(origem, doc)
     } catch (e) {
       // não gravou: tira de novo do editor (os blocos seguem só no destino, como estavam)
-      semHistorico(aberto, () => aberto.removeBlocks(voltaram.filter((id) => existe(id))))
+      semHistorico(aberto, () => aberto.removeBlocks(postos.filter((id) => existe(id))))
       throw e
     }
     atualizarBusca(origem, doc)
@@ -585,6 +660,8 @@ export async function devolverNaOrigem(
     for (const { idDestino, lugar, bloco } of blocos) {
       if (existe(idDestino)) continue
       const b = semIdsRepetidos(bloco, existe)
+      if (b.id && b.id !== idDestino && existe(b.id)) b.id = idDestino
+      const idNovo = b.id ?? idDestino
       const alvo = resolverLugar(existe, lugar, ultimo, mapa)
       if (alvo.tipo === 'depois') {
         const r = acharNoDoc(doc, alvo.id)!
@@ -595,8 +672,8 @@ export async function devolverNaOrigem(
       } else if (alvo.tipo === 'inicio') doc.unshift(b)
       else doc.push(b)
       idsDoDoc([b], ids)
-      if (lugar) mapa.set(lugar.id, idDestino)
-      ultimo = idDestino
+      if (lugar) mapa.set(lugar.id, idNovo)
+      ultimo = idNovo
       voltaram.push(idDestino)
     }
     if (voltaram.length) {
@@ -666,19 +743,150 @@ export interface RecorteGlobal {
   ids: string[]
   html: string
   texto: string
+  /** subpáginas (filhas da origem) dos blocos "Página" recortados: marcadas na barra lateral */
+  paginas?: string[]
 }
 
 let recorte: RecorteGlobal | null = null
 export const recorteEntrePaginas = (): RecorteGlobal | null => recorte
 export function guardarRecorte(r: RecorteGlobal | null): void {
   recorte = r
+  atualizarMarcas()
+}
+
+/* ---------- subpágina recortada com o TEXTO (Ctrl+X de texto que pega um bloco "Página") ----------
+   Como no Explorador do Windows: recortar = marcar. O bloco já saiu do editor (é o recortar do
+   navegador), mas a subpágina NÃO vai para a Lixeira: fica marcada na barra lateral até
+   - colar na MESMA página (ou Ctrl+Z): o link volta e a marca some (nada muda no índice);
+   - colar em OUTRA página: vira filha da página de destino (moverColadoDeTexto, abaixo);
+   - Esc: cancela de verdade (como no Explorador): o que foi recortado volta ao mesmo lugar,
+     na página de origem (mesmo estando em outra página), e nada vai para a Lixeira;
+   - outro Ctrl+C/Ctrl+X, fechar o app, trocar de cofre: vai para a Lixeira, com o aviso
+     "Página movida para a Lixeira — Desfazer" (nunca é apagada de vez).
+   Quem detecta o recorte e o colar é o vigia dos blocos "Página" (acoesPagina.ts). */
+
+export interface RecorteDeTexto {
+  origem: string
+  /** subpáginas recortadas que ainda não foram coladas */
+  ids: string[]
+  /** lugar de cada bloco "Página" na origem (pai e irmão anterior), por id da subpágina */
+  lugares: Map<string, Lugar>
+  /** manda para a Lixeira, com o aviso "Desfazer" (quem cria o recorte sabe como) */
+  paraLixeira: (ids: string[]) => void
+  /** devolve o recortado ao lugar de onde saiu (Esc) */
+  devolver: (ids: string[]) => void
+  /** o trecho recortado e de onde saiu (para colar em outra página e desfazer exatamente) */
+  trecho?: TrechoDeTexto
+  /** o que o recortar pôs na área de transferência (para reconhecer o colar) */
+  dados?: { html: string; texto: string }
+}
+
+let recorteTexto: RecorteDeTexto | null = null
+export const recorteDeTextoAtual = (): RecorteDeTexto | null => recorteTexto
+
+/** novo recorte de texto (um anterior ainda não colado vai para a Lixeira) */
+export function guardarRecorteDeTexto(r: RecorteDeTexto): void {
+  cancelarRecorteDeTexto()
+  recorteTexto = r
+  atualizarMarcas()
+}
+
+/** essas subpáginas voltaram a ter o link (coladas ou Ctrl+Z): só tira a marca */
+export function tirarDoRecorteDeTexto(ids: string[]): void {
+  const r = recorteTexto
+  if (!r || !ids.some((id) => r.ids.includes(id))) return
+  const sobra = r.ids.filter((id) => !ids.includes(id))
+  recorteTexto = sobra.length ? { ...r, ids: sobra } : null
+  atualizarMarcas()
+}
+
+/** cancela o recorte de texto. 'lixeira' (outro copiar/recortar, fechar o app): as subpáginas
+ *  não coladas vão para a Lixeira (com "Desfazer"). 'devolver' (Esc): o recortado volta ao lugar. */
+export function cancelarRecorteDeTexto(como: 'lixeira' | 'devolver' = 'lixeira'): void {
+  const r = recorteTexto
+  if (!r) return
+  recorteTexto = null
+  atualizarMarcas()
+  if (!r.ids.length) return
+  if (como === 'devolver') r.devolver(r.ids)
+  else r.paraLixeira(r.ids)
+}
+
+/** a barra lateral mostra como recortadas as subpáginas dos dois recortes (⠿ e texto); sem
+ *  nenhuma, o aviso "… recortada — cole para mover" some */
+function atualizarMarcas(): void {
+  const ids = [...(recorte?.paginas ?? []), ...(recorteTexto?.ids ?? [])]
+  marcarRecortadas(ids)
+  if (!ids.length && lojaAviso.ler()?.recorte) fecharAviso()
+}
+
+/** aviso "Página recortada — cole para mover" (sem Desfazer; o Esc cancela) */
+export function avisarRecorte(quantas: number): void {
+  if (!quantas) return
+  avisar(
+    {
+      tipo: 'ok',
+      texto:
+        quantas === 1
+          ? 'Página recortada — cole para mover'
+          : `${quantas} páginas recortadas — cole para mover`,
+      recorte: true
+    },
+    TEMPO_MOVIDO
+  )
+}
+
+/** qualquer outro copiar/recortar (Ctrl+C no texto, no título, botão direito...) troca a área
+ *  de transferência: o recorte de texto anterior deixa de valer (vai para a Lixeira). Um novo
+ *  recorte de texto é marcado logo depois (o vigia vê o recortar depois deste evento). */
+export function instalarCancelarRecorte(): () => void {
+  const outraCopia = (): void => cancelarRecorteDeTexto()
+  window.addEventListener('copy', outraCopia, true)
+  window.addEventListener('cut', outraCopia, true)
+  return () => {
+    window.removeEventListener('copy', outraCopia, true)
+    window.removeEventListener('cut', outraCopia, true)
+  }
+}
+
+/** colou em OUTRA página subpáginas recortadas com o texto: grava esta página (destino) e as
+ *  subpáginas passam a ser filhas dela, com o aviso "Movido para … — Desfazer" (o mesmo fluxo
+ *  do "Mover para…"; os blocos já tinham saído da origem no recortar).
+ *  `itens`: bloco "Página" colado aqui (id dele) e a subpágina dele. */
+export async function moverColadoDeTexto(
+  editor: Editor,
+  r: RecorteDeTexto,
+  itens: { idDestino: string; pagina: string }[]
+): Promise<boolean> {
+  const destino = paginaDoEditor(editor)
+  if (!destino || !itens.length) return false
+  const lugares = itens.map((it) => r.lugares.get(it.pagina)).filter((l): l is Lugar => !!l)
+  return moverComSeguranca(
+    r.origem,
+    itens.map((it) => r.lugares.get(it.pagina)?.id ?? it.idDestino),
+    destino,
+    async () => {
+      const doc = documento(editor)
+      await gravarPagina(destino, doc)
+      atualizarBusca(destino, doc)
+      aoTocar(destino)
+      return itens.map((it) => it.idDestino)
+    },
+    () =>
+      copiar(
+        itens.map((it) => editor.getBlock(it.idDestino)).filter((b): b is Bloco => !!b)
+      ) as unknown as Doc,
+    lugares
+  )
 }
 
 /** troca de cofre, restaurar backup, reconstruir índice: esquece o recorte guardado, a
  *  janelinha "Mover para…" e o aviso com o "Desfazer" (nada de colar num cofre blocos
- *  recortados de outro; os anexos cofre://anexo/... nem existiriam lá) */
+ *  recortados de outro; os anexos cofre://anexo/... nem existiriam lá). Subpágina recortada
+ *  com o texto vai antes para a Lixeira (deste cofre), para não ficar sem link. */
 export function esquecerMover(): void {
-  recorte = null
+  cancelarRecorteDeTexto()
+  guardarRecorte(null)
   lojaPedido.mudar(null)
   fecharAviso()
 }
@@ -686,7 +894,12 @@ export function esquecerMover(): void {
 /** páginas excluídas de vez: o recorte guardado de uma delas e o "Desfazer" de um mover
  *  que envolve uma delas deixam de valer */
 export function esquecerRecorteDasPaginas(ids: string[]): void {
-  if (recorte && ids.includes(recorte.origem)) recorte = null
+  if (recorte && ids.includes(recorte.origem)) guardarRecorte(null)
+  // a origem foi apagada (e com ela as subpáginas recortadas, filhas dela): nada a fazer
+  if (recorteTexto && ids.includes(recorteTexto.origem)) {
+    recorteTexto = null
+    atualizarMarcas()
+  } else tirarDoRecorteDeTexto(ids)
   const a = lojaAviso.ler()
   const m = a?.movimento
   if (m && (ids.includes(m.origem) || ids.includes(m.destino))) fecharAviso()
@@ -710,7 +923,7 @@ export async function concluirColarEntrePaginas(
   idsColados: string[]
 ): Promise<boolean> {
   const destino = paginaDoEditor(editor)
-  if (recorte === r) recorte = null // já usado: um segundo Ctrl+V cola só uma cópia
+  if (recorte === r) guardarRecorte(null) // já usado: um segundo Ctrl+V cola só uma cópia
   if (!destino) return false
   return moverComSeguranca(
     r.origem,
@@ -728,4 +941,191 @@ export async function concluirColarEntrePaginas(
         idsColados.map((id) => editor.getBlock(id)).filter((b): b is Bloco => !!b)
       ) as unknown as Doc
   )
+}
+
+/* ---------- trecho recortado com o TEXTO e colado em OUTRA página ----------
+   Colar: os blocos do trecho entram INTEIROS no destino (um parágrafo cortado no meio vira um
+   parágrafo com aquele pedaço), numa transação fora do Ctrl+Z; ficam guardados os ids deles.
+   Desfazer ("Movido para… — Desfazer" ou Ctrl+Z com o aviso), na ordem segura de sempre:
+   1) grava a ORIGEM com o trecho de volta: se os blocos colados não foram mexidos no destino e o
+      parágrafo de onde o trecho saiu continua lá, exatamente como antes do Ctrl+X (o texto
+      parcial volta para dentro do parágrafo); senão, os blocos como estão no destino entram
+      logo depois daquele parágrafo (ou no lugar mais próximo);
+   2) só então tira do destino os blocos daquela colagem (os que ainda existirem);
+   3) as subpáginas voltam a ser filhas da origem.
+   O que foi digitado depois (na origem ou no destino, fora do trecho) fica. */
+
+/** blocos (do arquivo) → documento do ProseMirror do editor */
+function docDeBlocos(blocos: Doc, schema: Schema): NoPM {
+  const nos = blocos.map((b) =>
+    blockToNode(b as unknown as Parameters<typeof blockToNode>[0], schema)
+  )
+  return schema.nodes['doc'].create(null, schema.nodes['blockGroup'].create(null, nos))
+}
+
+/** posição da âncora no documento (null se o lugar não existe mais ou mudou) */
+function posicaoDaAncora(doc: NoPM, a: Ancora): number | null {
+  const achar = (id: string | null): { no: NoPM; pos: number } | null => {
+    if (!id) return null
+    let r: { no: NoPM; pos: number } | null = null
+    doc.descendants((no, pos) => {
+      if (r) return false
+      if (no.type.isInGroup('bnBlock') && no.attrs.id === id) r = { no, pos }
+      return !r
+    })
+    return r
+  }
+  if (a.tipo === 'entre') {
+    const antes = achar(a.antes)
+    if (antes) return antes.pos + antes.no.nodeSize
+    const depois = achar(a.depois)
+    return depois ? depois.pos : null
+  }
+  const bloco = achar(a.id)
+  const texto = bloco?.no.firstChild
+  if (!bloco || !texto?.isTextblock || a.dentro > texto.content.size) return null
+  if (texto.textBetween(0, a.dentro, '', '\ufffc') !== a.prefixo) return null
+  return bloco.pos + 2 + a.dentro // entra no bloco e no parágrafo
+}
+
+/** blocos do trecho recortado (os de cima, sem ids, sem parágrafo vazio nas pontas), para colar
+ *  inteiros em outra página */
+export function blocosDoTrecho(editor: Editor, t: TrechoDeTexto): Bloco[] {
+  const slice = Slice.fromJSON(editor.pmSchema, t.slice)
+  let nivel = slice.content
+  while (nivel.childCount === 1 && !nivel.firstChild!.type.isInGroup('bnBlock'))
+    nivel = nivel.firstChild!.content
+  const tirarIds = (b: Bloco): Bloco => {
+    const { id: _id, ...resto } = b // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...resto, children: (b.children ?? []).map(tirarIds) } as Bloco
+  }
+  const blocos: Bloco[] = []
+  nivel.forEach((no) => {
+    if (no.type.isInGroup('bnBlock')) blocos.push(tirarIds(nodeToBloco(no)))
+  })
+  const vazio = (b: Bloco | undefined): boolean =>
+    !!b &&
+    b.type === 'paragraph' &&
+    !(b.children ?? []).length &&
+    (!Array.isArray(b.content) || !b.content.length)
+  while (blocos.length > 1 && vazio(blocos[0])) blocos.shift()
+  while (blocos.length > 1 && vazio(blocos.at(-1))) blocos.pop()
+  return blocos
+}
+const nodeToBloco = (no: NoPM): Bloco =>
+  docToBlocks(
+    no.type.schema.nodes['doc'].create(null, no.type.schema.nodes['blockGroup'].create(null, [no]))
+  )[0] as Bloco
+
+/** JSON dos blocos sem ids (para saber se foram mexidos depois de colar) */
+const semIdsJ = (blocos: unknown[]): string =>
+  JSON.stringify(
+    (blocos as BlocoDoc[]).map(function tira(b): unknown {
+      const { id: _id, ...r } = b // eslint-disable-line @typescript-eslint/no-unused-vars
+      return { ...r, children: (b.children ?? []).map(tira) }
+    })
+  )
+
+/** colou aqui (destino) os blocos de um trecho recortado com o texto em outra página: grava esta
+ *  página e as subpáginas passam a ser filhas dela, com "Movido para … — Desfazer".
+ *  `idsColados`: os blocos que esta colagem pôs aqui (de cima, na ordem). */
+export async function moverTrechoColado(
+  editor: Editor,
+  r: RecorteDeTexto,
+  idsColados: string[]
+): Promise<boolean> {
+  const destino = paginaDoEditor(editor)
+  if (!destino || !idsColados.length || !r.trecho) return false
+  tirarDoRecorteDeTexto(r.ids)
+  const colados = (): Doc =>
+    copiar(
+      idsColados.map((id) => editor.getBlock(id)).filter((b): b is Bloco => !!b)
+    ) as unknown as Doc
+  const volta: VoltaDoTrecho = { trecho: r.trecho, colados: semIdsJ(colados()) }
+  return moverComSeguranca(
+    r.origem,
+    [],
+    destino,
+    async () => {
+      const doc = documento(editor)
+      await gravarPagina(destino, doc)
+      atualizarBusca(destino, doc)
+      aoTocar(destino)
+      return idsColados
+    },
+    colados,
+    [],
+    volta
+  )
+}
+
+/** Desfazer do trecho: põe de volta na origem (exato, se der; senão os blocos como estão no
+ *  destino, perto de onde estavam). Devolve os ids (no destino) que podem sair de lá. */
+async function devolverTrecho(
+  origem: string,
+  v: VoltaDoTrecho,
+  blocos: { idDestino: string; lugar?: Lugar; bloco: BlocoDoc }[]
+): Promise<string[]> {
+  const intactos =
+    blocos.length === (JSON.parse(v.colados) as unknown[]).length &&
+    semIdsJ(blocos.map((b) => b.bloco)) === v.colados
+  if (intactos && (await recolocarTrecho(origem, v.trecho))) return blocos.map((b) => b.idDestino)
+  // não deu exato: os blocos (como estão no destino) logo depois de onde o trecho estava
+  const [primeiro, ...resto] = blocos
+  if (!primeiro) return []
+  return devolverNaOrigem(origem, [
+    { ...primeiro, lugar: v.trecho.lugar },
+    ...resto.map((b) => ({ ...b, lugar: undefined }))
+  ])
+}
+
+/** põe o trecho recortado de volta na origem, exatamente onde estava (o texto parcial dentro do
+ *  parágrafo). Devolve false (sem mudar nada) se o lugar não existe mais ou mudou. Lança o erro
+ *  se não gravar. */
+async function recolocarTrecho(origem: string, t: TrechoDeTexto): Promise<boolean> {
+  const aberto = editores.get(origem)
+  const outro = aberto ?? [...editores.values()][0] // o esquema (tipos de bloco) é o mesmo em todos
+  if (!outro) return false
+  const schema = outro.pmSchema
+  let doc: NoPM
+  try {
+    if (aberto) doc = aberto.prosemirrorView.state.doc
+    else {
+      const blocos = await lerMaisRecente(origem)
+      if (!blocos) return false
+      doc = docDeBlocos(blocos, schema)
+    }
+  } catch {
+    return false
+  }
+  const pos = posicaoDaAncora(doc, t.ancora)
+  if (pos === null) return false
+  let passo: ReplaceStep
+  const tf = new Transform(doc)
+  try {
+    passo = new ReplaceStep(pos, pos, Slice.fromJSON(schema, t.slice))
+    if (tf.maybeStep(passo).failed) return false
+  } catch {
+    return false
+  }
+  if (aberto) {
+    const view = aberto.prosemirrorView
+    view.dispatch(view.state.tr.step(passo).setMeta('addToHistory', false))
+    const novo = documento(aberto)
+    try {
+      await gravarPagina(origem, novo)
+    } catch (e) {
+      // não gravou: tira de novo (o trecho segue só no destino, como estava)
+      const v = aberto.prosemirrorView
+      v.dispatch(v.state.tr.step(passo.invert(doc)).setMeta('addToHistory', false))
+      throw e
+    }
+    atualizarBusca(origem, novo)
+  } else {
+    const novo = docToBlocks(tf.doc) as unknown as Doc
+    await gravarPaginaFechada(origem, novo)
+    atualizarBusca(origem, novo)
+  }
+  aoTocar(origem)
+  return true
 }

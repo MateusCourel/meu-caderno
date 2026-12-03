@@ -56,6 +56,31 @@ export function useIndice(): Indice | null {
   )
 }
 
+/* ---------- subpáginas recortadas (Ctrl+X): marca só visual na barra lateral ----------
+   Nunca vai para o índice: é só para a barra lateral mostrar o tracejado e a dica. */
+
+let recortadas: ReadonlySet<string> = new Set()
+const ouvintesRecorte = new Set<() => void>()
+
+/** troca o conjunto das páginas recortadas (moverBlocos.ts junta o recorte dos ⠿ e o de texto) */
+export function marcarRecortadas(ids: string[]): void {
+  const novo = new Set(ids)
+  if (novo.size === recortadas.size && [...novo].every((id) => recortadas.has(id))) return
+  recortadas = novo
+  for (const o of ouvintesRecorte) o()
+}
+
+/** para a barra lateral acompanhar as páginas recortadas */
+export function useRecortadas(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    (o) => {
+      ouvintesRecorte.add(o)
+      return () => ouvintesRecorte.delete(o)
+    },
+    () => recortadas
+  )
+}
+
 /** situação da página de um bloco "Página" */
 export type SituacaoPagina =
   | { estado: 'ok'; meta: PaginaMeta }

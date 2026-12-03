@@ -707,6 +707,13 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 /* ===== arrastar páginas ===== */
 .item[draggable='true'] { cursor: pointer; }
 .item.arrastando { opacity: 0.4; }
+/* subpágina recortada (Ctrl+X), esperando o colar: o mesmo tracejado sutil do bloco recortado
+   no editor (só na tela; nunca vai para o índice) */
+.item.recortada {
+  opacity: 0.55;
+  outline: 1px dashed var(--sutil);
+  outline-offset: -2px;
+}
 .item.soltar-antes { box-shadow: inset 0 2px 0 var(--destaque); }
 .item.soltar-depois { box-shadow: inset 0 -2px 0 var(--destaque); }
 .item.soltar-dentro { outline: 1px solid var(--destaque); background: var(--hover); }

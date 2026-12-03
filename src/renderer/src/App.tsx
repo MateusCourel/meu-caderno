@@ -13,10 +13,12 @@ import Paleta from './Paleta'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import {
   avisar,
+  cancelarRecorteDeTexto,
   configurarMover,
   esquecerAvisoDaLixeira,
   esquecerRecorteDasPaginas,
   instalarAtalhoDesfazer,
+  instalarCancelarRecorte,
   TEMPO_DESFEITO,
   TEMPO_MOVIDO
 } from './moverBlocos'
@@ -93,7 +95,12 @@ export default function App() {
     Extract<EstadoIndice, { estado: 'problema' }> | { erroLeitura: string } | null
   >(null)
   useEffect(() => {
-    window.api.aoPedirSalvar(salvarTudo)
+    // fechando o app: subpágina recortada com o texto e não colada vai para a Lixeira (não pode
+    // ficar sem link e fora da Lixeira); depois grava tudo
+    window.api.aoPedirSalvar(async () => {
+      cancelarRecorteDeTexto()
+      await salvarTudo()
+    })
     void (async () => {
       try {
         const r = await window.api.lerIndice()
@@ -291,6 +298,8 @@ export default function App() {
   // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
   // (aviso da Lixeira pela barra lateral: Ctrl+Z fora de campos de texto)
   useEffect(() => instalarAtalhoDesfazer(), [])
+  // outro copiar/recortar cancela o recorte de texto de uma subpágina (ela vai para a Lixeira)
+  useEffect(() => instalarCancelarRecorte(), [])
 
   // blocos "Página" (subpáginas): criar, Lixeira, mudar de pai — sempre pelo "alterar"
   useEffect(() => {

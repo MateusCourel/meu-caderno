@@ -8,12 +8,15 @@ import type { Node as NoPM } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { duplicarBlocos, duplicarCadaUm } from './acoesBloco'
 import { excluirBlocosEPaginas } from './acoesPagina'
-import { abrirPagina } from './subpaginas'
+import { abrirPagina, lerIndice, paginasDosBlocos } from './subpaginas'
 import {
+  avisarRecorte,
+  cancelarRecorteDeTexto,
   concluirColarEntrePaginas,
   guardarRecorte,
   paginaDoEditor,
   pedirMoverPara,
+  recorteDeTextoAtual,
   recorteEntrePaginas
 } from './moverBlocos'
 import type { RecorteGlobal } from './moverBlocos'
@@ -40,6 +43,8 @@ import type { RecorteGlobal } from './moverBlocos'
      nada é apagado. Trocar de página NÃO cancela (para poder colar em outra); voltando à
      página de origem, a marca reaparece.
    - A marca é só uma decoração na tela: nunca vai para o arquivo da página.
+   - Blocos "Página" no recorte: as subpáginas (filhas desta página) ficam marcadas na barra
+     lateral, com o aviso "Página recortada — cole para mover".
    - Ctrl+Shift+P (com blocos selecionados ou o cursor num bloco): "Mover para…".
 
    BLOCOS ESPALHADOS (Ctrl+clique / Shift+clique nos ⠿)
@@ -514,13 +519,20 @@ export function recortarBlocos(editor: Editor): void {
   view.dispatch(view.state.tr.setMeta(chaveRecorte, recorte))
   // guarda fora do editor também, para colar em outra página (o editor é recriado)
   const origem = paginaDoEditor(editor)
-  if (origem)
-    guardarRecorte({
-      origem,
-      ids: itens.map(({ no }) => String(no.attrs.id)),
-      html: recorte.html,
-      texto: recorte.texto
-    })
+  if (!origem) return
+  // subpáginas dos blocos "Página" recortados (só as filhas desta página): marcadas na barra lateral
+  const indice = lerIndice()
+  const paginas = paginasDosBlocos(blocosSelecionados(editor)).filter(
+    (id) => indice?.paginas[id]?.pai === origem && !indice.paginas[id].lixeira
+  )
+  guardarRecorte({
+    origem,
+    ids: itens.map(({ no }) => String(no.attrs.id)),
+    html: recorte.html,
+    texto: recorte.texto,
+    paginas
+  })
+  avisarRecorte(paginas.length)
 }
 
 /** a área de transferência tem o que foi recortado? */
@@ -716,15 +728,24 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
   ],
 
   mount: ({ dom, signal }) => {
-    // Esc cancela o recorte (o "teclar" abaixo continua tirando a seleção de bloco)
+    // Esc cancela o recorte (o "teclar" abaixo continua tirando a seleção de bloco). Recorte de
+    // texto com blocos "Página" (o bloco já saiu da página): o recortado volta ao lugar.
     const escRecorte = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || !(recorteAtual(editor) || recorteEntrePaginas())) return
+      if (e.key !== 'Escape') return
+      if (!(recorteAtual(editor) || recorteEntrePaginas() || recorteDeTextoAtual())) return
       if (document.querySelector('.bn-drag-handle-menu')) return // Esc fecha o menu primeiro
       const view = editor.prosemirrorView
       const alvo = e.target instanceof Element ? e.target : null
       const noEditor = !!alvo && view.dom.contains(alvo)
       const solto = !alvo || alvo === document.body || !!alvo.closest(SOLTOS)
-      if (noEditor || solto) cancelarRecorte(editor)
+      if (!noEditor && !solto) return
+      cancelarRecorte(editor)
+      if (recorteDeTextoAtual()) {
+        // o Esc foi usado para cancelar: não chega ao editor (o BlockNote tiraria o foco dele)
+        e.preventDefault()
+        e.stopPropagation()
+        cancelarRecorteDeTexto('devolver')
+      }
     }
 
     // qualquer outro copiar/recortar (Ctrl+C no texto, no título, botão direito...) troca a

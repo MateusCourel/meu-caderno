@@ -28,11 +28,14 @@
 - [x] Seleção múltipla: Ctrl+clique nos ⠿ marca blocos espalhados (Shift+clique marca um intervalo, Esc limpa); barra de ações para todos: mover para outra página, duplicar, copiar, recortar, cor, transformar em, excluir
 - [x] Títulos 1–4 e títulos expansíveis 1–4 (menu "/", Transformar em e barra)
 - [x] Opção "Código" no menu de tipo de bloco, juntando várias linhas seguidas
-- [x] Mover blocos para outra página (Mover para…, recortar/colar entre páginas, aviso com Desfazer)
+- [x] Mover blocos para outra página (Mover para…, recortar/colar entre páginas, aviso com Desfazer que volta tudo — texto e blocos — ao lugar exato)
 - [ ] Juntar blocos espalhados em um só (na posição do primeiro)
 - [x] Divisor (linha horizontal) no menu "/"
 - [x] Frase de destaque (callout) com ícone e cor
 - [x] Página dentro da página (bloco "Página": menu "/", Transformar em, excluir manda para a Lixeira com Desfazer, Mover para… leva a subpágina)
+- [x] Recortar subpágina (Ctrl+X): fica tracejada na barra lateral até colar; colar em outra página move a subpágina; Esc cancela e devolve tudo ao lugar
+- [x] Botões ↶ ↷ (desfazer/refazer) e avisos com Desfazer na Lixeira, com animação suave de entrada e saída
+- [x] Desfazer por palavra (Ctrl+Z e ↶ apagam uma palavra por vez, como no Word)
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 
