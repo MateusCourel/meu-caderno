@@ -7,11 +7,15 @@ import { randomBytes } from 'crypto'
 import { extrairZipSeguro, ErroCancelado } from './zipSeguro'
 import type { EntradaRecusada } from './zipSeguro'
 import { baixarImagemSegura } from './download'
+import { EXT_PERIGOSAS, extensaoDe } from './anexos'
 
 /* =========================================================
    IMPORTAÇÃO DO NOTION (exportação "Markdown & CSV" em .zip)
    - .md  → páginas (a pasta com o mesmo nome guarda as subpáginas e imagens)
-   - .csv → bancos de dados (viram uma página com tabela; cada linha vira subpágina)
+   - "Nome <id de 32 hex>.csv" (ou "_all.csv") → bancos de dados (página com tabela; cada linha
+     vira subpágina). Um .csv SEM o id é só um arquivo anexado à página.
+   - linha que é só um link para um arquivo do zip (xlsx, pdf, txt, csv sem id...) → bloco de
+     arquivo, com o arquivo guardado no cofre. Programas e scripts (.exe, .ps1...) nunca entram.
    ========================================================= */
 export const PREFIXO_IMG = 'https://importacao-notion.local/img/'
 /* tem que ser igual à MARCA_DESTAQUE de src/renderer/src/importarNotion.ts */
@@ -20,6 +24,18 @@ const MARCA_DESTAQUE = ['⟦destaque:', '⟧'] as const
    um link para outra página (.md) da mesma exportação vira "⟦pagina:<chave em hex>⟧📄 Título",
    e a interface troca esse parágrafo pelo bloco "Página" apontando para a página importada */
 const MARCA_PAGINA = ['⟦pagina:', '⟧'] as const
+/* tem que ser igual à MARCA_ARQUIVO de src/renderer/src/importarNotion.ts: uma linha que é só
+   um link para um arquivo anexado vira "⟦arquivo:<nº do anexo>⟧" e a interface troca esse
+   parágrafo pelo bloco de arquivo (o nome visível vem da lista de anexos, não do Markdown) */
+const MARCA_ARQUIVO = ['⟦arquivo:', '⟧'] as const
+/* endereço de um link do Markdown: aceita um nível de parênteses dentro ("criando_bd_(1).txt") */
+const URL_LINK = String.raw`((?:[^()\n]|\([^()\n]*\))+)`
+/* ![alt](endereço) */
+const RE_IMAGEM = new RegExp(String.raw`!\[([^\]]*)\]\(${URL_LINK}\)`, 'g')
+/* linha que é só [texto](endereço) */
+const RE_LINHA_SO_LINK = new RegExp(String.raw`^[ \t]*\[([^\]\n]+)\]\(${URL_LINK}\)[ \t]*$`, 'gm')
+/* [texto](endereço) em qualquer lugar (menos imagem) */
+const RE_LINK = new RegExp(String.raw`(?<!!)\[([^\]]+)\]\(${URL_LINK}\)`, 'g')
 /* emoji no começo do callout (com variações: ❤️, 👍🏽, 👨‍💻...) e os espaços depois dele */
 const RE_EMOJI_INICIAL =
   /^(\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic})*)\s*/u
@@ -35,9 +51,16 @@ interface PaginaImport {
 type ImagemImport = { zip: string } | { web: string }
 type Baixada = { ok: true; arquivo: string; tipo: string } | { ok: false; motivo: string }
 
+/* arquivo anexado à página (um por link: o mesmo arquivo pode aparecer com nomes diferentes) */
+interface AnexoImport {
+  zip: string
+  nome: string
+}
+
 /* estado da importação em andamento (uma por vez) */
 let arquivos: Map<string, string> | null = null // caminho no zip → arquivo na pasta temporária
 let imagens: ImagemImport[] = []
+let anexos: AnexoImport[] = []
 let pastaTemp: string | null = null
 let cancelamento: AbortController | null = null
 let downloads = new Map<number, Promise<Baixada>>()
@@ -51,6 +74,7 @@ async function limparImportacao(): Promise<void> {
   const pasta = pastaTemp
   arquivos = null
   imagens = []
+  anexos = []
   pastaTemp = null
   cancelamento = null
   const pendentes = [...downloads.values()]
@@ -70,6 +94,13 @@ const EXT_IMAGEM: Record<string, string> = {
 }
 const extDe = (nome: string): string => (nome.split('.').pop() || '').toLowerCase()
 const ehImagem = (nome: string): boolean => extDe(nome) in EXT_IMAGEM
+/* banco de dados exportado pelo Notion: "Nome <32 hex>.csv" ou "Nome <32 hex>_all.csv" */
+const ehBancoDeDados = (nome: string): boolean =>
+  /\s[0-9a-f]{32}(?:_all)?\.csv$/i.test(posix.basename(nome))
+/* "criando\_bd" → "criando_bd" (escapes do Markdown no texto do link) */
+const semEscapes = (s: string): string => s.replace(/\\([\\`*_{}[\]()#+\-.!|~<>])/g, '$1').trim()
+/* "<a b.txt>" → "a b.txt" (endereço entre < >) */
+const semSinais = (u: string): string => u.trim().replace(/^<(.*)>$/, '$1')
 
 const decodificar = (u8: Uint8Array): string => new TextDecoder('utf-8').decode(u8).replace(/^\uFEFF/, '')
 
@@ -117,35 +148,41 @@ function ajustarMarkdown(md: string, pastaDoArquivo: string): { titulo: string |
   })
 
   // imagens: ![alt](pasta/imagem.png)
-  texto = texto.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (m, alt: string, url: string) => {
+  texto = texto.replace(RE_IMAGEM, (m, alt: string, url: string) => {
     if (/^https?:\/\//i.test(url)) {
       // imagem da internet: é baixada durante a importação (se falhar, fica o link original)
       const link = url.trim().split(/\s+/)[0]
       return URL.canParse(link) ? `![${alt}](${registrarImagem({ web: link })})` : m
     }
-    const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(url)))
+    const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(semSinais(url))))
     if (arquivos?.has(caminho) && ehImagem(caminho)) return `![${alt}](${registrarImagem({ zip: caminho })})`
     return alt ? `*${alt}*` : ''
   })
 
-  // linha que é SÓ um link para outra página (.md) desta exportação = subpágina do Notion:
-  // marca para a interface trocar pelo bloco "Página" (a página de destino ainda nem tem id)
-  texto = texto.replace(
-    /^[ \t]*\[([^\]\n]+)\]\(([^)\n]+)\)[ \t]*$/gm,
-    (m, rotulo: string, url: string) => {
-      if (/^(https?:|mailto:)/i.test(url)) return m
-      const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(url)))
-      if (!caminho.toLowerCase().endsWith('.md') || !arquivos?.has(caminho)) return m
+  // linha que é SÓ um link para um arquivo desta exportação:
+  // - outra página (.md) = subpágina do Notion: marca para a interface trocar pelo bloco
+  //   "Página" (a página de destino ainda nem tem id)
+  // - arquivo anexado (xlsx, pdf, txt, csv sem id...): marca para virar bloco de arquivo
+  // - imagem, banco de dados e programa/script (.exe, .ps1...): continua como hoje (vira texto)
+  texto = texto.replace(RE_LINHA_SO_LINK, (m, rotulo: string, url: string) => {
+    if (/^(https?:|mailto:)/i.test(url.trim())) return m
+    const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(semSinais(url))))
+    if (!arquivos?.has(caminho)) return m
+    if (caminho.toLowerCase().endsWith('.md')) {
       const chave = Buffer.from(caminho.slice(0, -3), 'utf8').toString('hex')
       return `${MARCA_PAGINA[0]}${chave}${MARCA_PAGINA[1]}📄 ${rotulo}`
     }
-  )
+    const perigoso = EXT_PERIGOSAS.has(extensaoDe(caminho))
+    if (ehImagem(caminho) || ehBancoDeDados(caminho) || perigoso) return m
+    anexos.push({ zip: caminho, nome: semEscapes(rotulo) || posix.basename(caminho) })
+    return `${MARCA_ARQUIVO[0]}${anexos.length - 1}${MARCA_ARQUIVO[1]}`
+  })
 
-  // links para outras páginas/arquivos do export viram só texto
-  texto = texto.replace(/(?<!!)\[([^\]]+)\]\(([^)]+)\)/g, (m, rotulo: string, url: string) => {
-    if (/^(https?:|mailto:)/i.test(url)) return m
-    const u = decodificarUrl(url).toLowerCase()
-    if (u.endsWith('.md') || u.endsWith('.csv')) return '📄 ' + rotulo
+  // links para outras páginas/arquivos do export (no meio do texto) viram só texto
+  texto = texto.replace(RE_LINK, (m, rotulo: string, url: string) => {
+    if (/^(https?:|mailto:)/i.test(url.trim())) return m
+    const u = decodificarUrl(semSinais(url)).toLowerCase()
+    if (u.endsWith('.md') || ehBancoDeDados(u)) return '📄 ' + rotulo
     return rotulo
   })
 
@@ -197,7 +234,8 @@ function csvParaTabela(texto: string): string {
 async function montarPaginas(): Promise<PaginaImport[]> {
   if (!arquivos) return []
   const nomes = [...arquivos.keys()]
-  const temAll = new Set(nomes.filter((n) => n.endsWith('_all.csv')).map((n) => n.slice(0, -8)))
+  const comAll = nomes.filter((n) => n.toLowerCase().endsWith('_all.csv'))
+  const temAll = new Set(comAll.map((n) => n.slice(0, -8)))
   const paginas = new Map<string, PaginaImport>()
 
   for (const nome of nomes) {
@@ -206,8 +244,9 @@ async function montarPaginas(): Promise<PaginaImport[]> {
       const chave = nome.slice(0, -3)
       const { titulo, md } = ajustarMarkdown(decodificar(await readFile(arquivos.get(nome)!)), posix.dirname(nome))
       paginas.set(chave, { chave, titulo: titulo || semId(posix.basename(chave)), pai: null, md })
-    } else if (lower.endsWith('.csv')) {
-      const ehAll = nome.endsWith('_all.csv')
+    } else if (ehBancoDeDados(nome)) {
+      // .csv sem o id do Notion no nome é um arquivo anexado, não um banco de dados
+      const ehAll = lower.endsWith('_all.csv')
       const chave = ehAll ? nome.slice(0, -8) : nome.slice(0, -4)
       if (!ehAll && temAll.has(chave)) continue // prefere a versão "_all" (tem todas as linhas)
       if (paginas.has(chave)) continue
@@ -255,7 +294,10 @@ function iniciarDownloads(): void {
   })
 }
 
-export function registrarNotion(): void {
+/** `gravarAnexo`: grava no cofre do mesmo jeito que o anexo:salvar (nome = hash do conteúdo) */
+export function registrarNotion(
+  gravarAnexo: (dados: Uint8Array, ext: string) => Promise<string>
+): void {
   // sobras de uma importação interrompida (app fechado no meio)
   void rm(pastaImportacoes(), { recursive: true, force: true }).catch(() => undefined)
   app.on('will-quit', () => {
@@ -283,7 +325,11 @@ export function registrarNotion(): void {
       const zip = await extrairZipSeguro(r.filePaths[0], pasta, ctrl.signal)
       if (ctrl.signal.aborted) throw new ErroCancelado()
       arquivos = zip.arquivos
-      recusadas = zip.recusadas
+      // programas e scripts anexados nunca entram no cofre (o link fica só como texto)
+      const perigosos = [...zip.arquivos.keys()]
+        .filter((n) => EXT_PERIGOSAS.has(extensaoDe(n)))
+        .map((nome) => ({ nome, motivo: 'ignorado por segurança (programa ou script)' }))
+      recusadas = [...perigosos, ...zip.recusadas]
       paginas = await montarPaginas()
     } catch (erro) {
       if (cancelamento === ctrl) await limparImportacao()
@@ -298,6 +344,7 @@ export function registrarNotion(): void {
     return {
       paginas,
       totalImagens: imagens.length,
+      anexos: anexos.map((a) => a.nome),
       recusadas: recusadas.length,
       exemplosRecusadas: recusadas.slice(0, 10)
     }
@@ -320,6 +367,15 @@ export function registrarNotion(): void {
       tipo: EXT_IMAGEM[extDe(img.zip)] || 'application/octet-stream',
       nome: posix.basename(img.zip)
     }
+  })
+
+  /* arquivo anexado (bloco de arquivo): grava no cofre e devolve o endereço e o nome visível */
+  tratar('notion:anexo', async (_e, indice: unknown) => {
+    const anexo = anexos[Number(indice)]
+    const arquivo = anexo && arquivos?.get(anexo.zip)
+    if (!anexo || !arquivo || EXT_PERIGOSAS.has(extensaoDe(anexo.zip))) return null
+    const url = await gravarAnexo(await readFile(arquivo), extensaoDe(anexo.zip))
+    return { url, nome: anexo.nome }
   })
 
   /* botão "Cancelar": para a descompactação e os downloads em andamento */

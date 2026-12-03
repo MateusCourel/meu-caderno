@@ -53,14 +53,17 @@ async function escolherDestino(janela: BrowserWindow | null, nome: string, ext: 
   return r.canceled || !r.filePath ? null : r.filePath
 }
 
-/* troca cofre://anexo/arquivo por data:...base64 (arquivo único, abre em qualquer lugar) */
+/* troca cofre://anexo/imagem por data:...base64 (arquivo único, abre em qualquer lugar).
+   Só imagens: um anexo (planilha, vídeo...) não é embutido, o HTML/PDF ficaria enorme */
 async function embutirImagens(html: string): Promise<string> {
-  const nomes = [...new Set([...html.matchAll(RE_ANEXO)].map((m) => m[1]))]
+  const nomes = [...new Set([...html.matchAll(RE_ANEXO)].map((m) => m[1]))].filter(
+    (n) => MIME[extname(n).slice(1).toLowerCase()]
+  )
   const dados = new Map<string, string>()
   for (const nome of nomes) {
     try {
       const b = await fs.readFile(join(pastaAnexos, basename(nome)))
-      const tipo = MIME[extname(nome).slice(1).toLowerCase()] || 'application/octet-stream'
+      const tipo = MIME[extname(nome).slice(1).toLowerCase()]
       dados.set(nome, `data:${tipo};base64,${b.toString('base64')}`)
     } catch {
       /* anexo sumiu: deixa como está */

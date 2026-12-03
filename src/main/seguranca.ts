@@ -75,11 +75,14 @@ function abrirNoNavegador(url: string): void {
   }
 }
 
-/* impede a janela de sair da interface do app e de abrir janelas novas */
-export function protegerJanela(win: BrowserWindow): void {
+/* impede a janela de sair da interface do app e de abrir janelas novas.
+   `abrirAnexo`: o que fazer com cofre://anexo/... (o botão "Baixar" do bloco de arquivo usa
+   window.open): abre do jeito seguro (anexos.ts), nunca dentro do app */
+export function protegerJanela(win: BrowserWindow, abrirAnexo?: (url: string) => void): void {
   // window.open / target="_blank": nunca abre dentro do app; http(s)/mailto vão para fora
   win.webContents.setWindowOpenHandler(({ url }) => {
-    abrirNoNavegador(url)
+    if (abrirAnexo && url.startsWith('cofre://anexo/')) abrirAnexo(url)
+    else abrirNoNavegador(url)
     return { action: 'deny' }
   })
 

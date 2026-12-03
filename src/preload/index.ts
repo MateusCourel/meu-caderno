@@ -25,6 +25,7 @@ const api = {
   salvarChaveBanco: (chave: string) => ipcRenderer.invoke('banco:salvarChave', chave),
   notionAbrir: () => ipcRenderer.invoke('notion:abrir'),
   notionImagem: (indice: number) => ipcRenderer.invoke('notion:imagem', indice),
+  notionAnexo: (indice: number) => ipcRenderer.invoke('notion:anexo', indice),
   notionCancelar: () => ipcRenderer.invoke('notion:cancelar'),
   notionFechar: () => ipcRenderer.invoke('notion:fechar'),
   iaStatus: () => ipcRenderer.invoke('ia:status'),
@@ -36,6 +37,8 @@ const api = {
   exportarAbrir: (caminho: string) => ipcRenderer.invoke('exportar:abrir', caminho),
   exportarMostrar: (caminho: string) => ipcRenderer.invoke('exportar:mostrar', caminho),
   anexoLer: (url: string) => ipcRenderer.invoke('anexo:ler', url),
+  anexoAbrir: (url: string) => ipcRenderer.invoke('anexo:abrir', url),
+  anexoMostrar: (url: string) => ipcRenderer.invoke('anexo:mostrar', url),
   buscaTextos: () => ipcRenderer.invoke('busca:textos'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')

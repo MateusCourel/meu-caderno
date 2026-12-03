@@ -114,6 +114,8 @@ declare global {
       notionAbrir: () => Promise<{
         paginas: PaginaNotion[]
         totalImagens: number
+        /** nome visível de cada arquivo anexado (na ordem das marcas ⟦arquivo:n⟧) */
+        anexos: string[]
         /** itens do zip ignorados por segurança (nome perigoso, link simbólico...) */
         recusadas: number
         exemplosRecusadas: { nome: string; motivo: string }[]
@@ -122,6 +124,8 @@ declare global {
       notionImagem: (
         indice: number
       ) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | { falhou: true; url: string; motivo: string } | null>
+      /** arquivo anexado (bloco de arquivo): gravado no cofre; null se não deu */
+      notionAnexo: (indice: number) => Promise<{ url: string; nome: string } | null>
       notionCancelar: () => Promise<void>
       notionFechar: () => Promise<void>
       iaStatus: () => Promise<StatusIA>
@@ -132,6 +136,9 @@ declare global {
       exportarAbrir: (caminho: string) => Promise<string>
       exportarMostrar: (caminho: string) => Promise<void>
       anexoLer: (url: string) => Promise<{ dados: Uint8Array; tipo: string } | null>
+      /** abre no programa padrão só tipos seguros (pdf, txt, xlsx...); o resto só aparece na pasta */
+      anexoAbrir: (url: string) => Promise<'aberto' | 'pasta' | 'naoEncontrado'>
+      anexoMostrar: (url: string) => Promise<'pasta' | 'naoEncontrado'>
       buscaTextos: () => Promise<Record<string, string>>
     }
   }

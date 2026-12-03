@@ -1228,3 +1228,11 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 .bloco-pagina.excluida .bloco-pagina-titulo {
   text-decoration: none;
 }
+
+/* bloco de arquivo: o nome é clicável (abre pelo app, só tipos seguros; o resto mostra na pasta) */
+.bn-editor .bn-block-content[data-content-type='file'] .bn-file-name-with-icon {
+  cursor: pointer;
+}
+.bn-editor .bn-block-content[data-content-type='file'] .bn-file-name-with-icon:hover .bn-file-name {
+  text-decoration: underline;
+}

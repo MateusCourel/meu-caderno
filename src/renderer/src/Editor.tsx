@@ -124,6 +124,36 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     return () => window.removeEventListener('keydown', atalho)
   }, [])
 
+  // clique no nome de um bloco de arquivo: abre pelo processo principal, que só abre tipos
+  // seguros (pdf, txt, xlsx...) no programa padrão; qualquer outro só aparece na pasta.
+  // Guarda o bloco ao apertar e abre ao soltar (se o mouse quase não se mexeu): ao apertar,
+  // a seleção muda e a página pode se mexer um pouco, e aí o "click" do navegador não chega
+  // ao nome (acontecia ao clicar num anexo logo abaixo de outro)
+  useEffect(() => {
+    let apertado: { id: string; x: number; y: number } | null = null
+    const apertar = (e: MouseEvent): void => {
+      apertado = null
+      const alvo = e.target instanceof Element ? e.target.closest('.bn-file-name-with-icon') : null
+      if (!alvo || !editor.domElement?.contains(alvo) || e.button !== 0) return
+      const id = alvo.closest('[data-id]')?.getAttribute('data-id')
+      if (id) apertado = { id, x: e.screenX, y: e.screenY }
+    }
+    const soltar = (e: MouseEvent): void => {
+      const a = apertado
+      apertado = null
+      if (!a || e.button !== 0 || Math.hypot(e.screenX - a.x, e.screenY - a.y) > 5) return // arrastou
+      const bloco = editor.getBlock(a.id)
+      const url = bloco?.type === 'file' ? String((bloco.props as { url?: string }).url ?? '') : ''
+      if (url.startsWith('cofre://anexo/')) void window.api.anexoAbrir(url)
+    }
+    document.addEventListener('mousedown', apertar, true)
+    document.addEventListener('mouseup', soltar, true)
+    return () => {
+      document.removeEventListener('mousedown', apertar, true)
+      document.removeEventListener('mouseup', soltar, true)
+    }
+  }, [editor])
+
   // Ctrl+D com o cursor no texto duplica o bloco (ou os blocos selecionados) logo abaixo.
   // Com blocos selecionados pelos ⠿ quem trata é o selecaoBlocos.ts (ele marca o evento como tratado).
   useEffect(() => {

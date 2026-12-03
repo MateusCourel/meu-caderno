@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, protocol, net, shell, nativeTheme } from 'e
 import { join, basename, dirname } from 'path'
 import { promises as fs, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { pathToFileURL } from 'url'
-import { createHash, randomBytes } from 'crypto'
+import { randomBytes } from 'crypto'
 import { gzip, gunzip } from 'zlib'
 import { promisify } from 'util'
 import { aguardarFila, gravarAtomico } from './gravacao' // fila por arquivo + fsync + tentativas no renomear
@@ -14,6 +14,7 @@ import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
 import { baixarImagemSegura } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
+import { abrirAnexo, gravarAnexo, mostrarAnexo } from './anexos'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -428,6 +429,13 @@ protocol.registerSchemesAsPrivileged([
 /* =========================================================
    IPC (a "ponte" entre a interface e os arquivos)
    ========================================================= */
+/* grava um anexo no cofre (nome = hash do conteúdo); usado ao colar/arrastar e na importação do Notion */
+async function salvarAnexo(dados: Uint8Array, ext: string): Promise<string> {
+  const url = await gravarAnexo(dirAnexos(), dados, ext)
+  alterado = true
+  return url
+}
+
 function registrarIPC(): void {
   tratar('cofre:info', () => ({
     cofre: cofre(),
@@ -507,21 +515,10 @@ function registrarIPC(): void {
     alterado = true
   })
 
-  tratar('anexo:salvar', async (_e, dados: Uint8Array, ext: string) => {
-    const buf = Buffer.from(dados)
-    const hash = createHash('sha256').update(buf).digest('hex').slice(0, 32)
-    const nome =
-      hash +
-      '.' +
-      (String(ext)
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '')
-        .slice(0, 8) || 'bin')
-    const arq = join(dirAnexos(), nome)
-    if (!existsSync(arq)) await fs.writeFile(arq, buf) // mesmo conteúdo = mesmo arquivo (não duplica)
-    alterado = true
-    return 'cofre://anexo/' + nome
-  })
+  tratar('anexo:salvar', (_e, dados: Uint8Array, ext: string) => salvarAnexo(dados, ext))
+  // bloco de arquivo: abre só tipos seguros (pdf, txt, xlsx...); o resto só aparece na pasta
+  tratar('anexo:abrir', (_e, url: unknown) => abrirAnexo(dirAnexos(), url))
+  tratar('anexo:mostrar', (_e, url: unknown) => mostrarAnexo(dirAnexos(), url))
 
   tratar('cofre:escolher', async () => {
     const r = await dialog.showOpenDialog(win!, {
@@ -673,7 +670,7 @@ function criarJanela(): void {
   win.on('ready-to-show', () => win?.show())
 
   // a janela nunca sai da interface do app; links https abrem no navegador
-  protegerJanela(win)
+  protegerJanela(win, (url) => void abrirAnexo(dirAnexos(), url))
 
   // antes de fechar, pede para a interface salvar o que estiver pendente;
   // se falhar, pergunta ao usuário em vez de fechar em silêncio
@@ -725,7 +722,7 @@ if (!app.requestSingleInstanceLock()) {
 
     registrarIPC()
     registrarImagens()
-    registrarNotion()
+    registrarNotion(salvarAnexo)
     registrarIA()
     registrarExportar(dirAnexos)
     registrarBusca(dirPaginas)

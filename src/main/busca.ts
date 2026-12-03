@@ -24,6 +24,7 @@ export function textoDosBlocos(blocos: any[]): string {
     for (const b of bs ?? []) {
       inline(b?.content)
       if (b?.props?.caption) partes.push(String(b.props.caption))
+      if (b?.type === 'file' && b?.props?.name) partes.push(String(b.props.name)) // nome do arquivo anexado
       percorrer(b?.children)
       partes.push('\n')
     }

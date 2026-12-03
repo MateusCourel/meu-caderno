@@ -21,7 +21,19 @@
 - [ ] 12. Lint e fim de linha
 - [ ] 13. Chaves de API com safeStorage (opcional)
 - [ ] 14. Abertura mais rápida
-- [ ] Corrigir geração do instalador (erro spawn UNKNOWN no NSIS)
+
+## 📦 Distribuição
+- [ ] Gerar instalador e portátil pelo GitHub Actions (no PC, o Smart App Control bloqueia o NSIS e o portátil sem assinatura)
+- [ ] Avaliar assinatura digital do .exe
+
+## 📥 Importação e anexos
+- [x] Importação do Notion com segurança: limites do zip, botão Cancelar e resumo do que falhou ou foi ignorado
+- [x] Imagens da internet do Notion baixadas para o cofre (funcionam sem internet)
+- [x] Anexos do Notion (xlsx, txt, csv, pdf…) viram blocos de arquivo no cofre; .csv sem id não vira página; programas e scripts são ignorados
+- [x] Clicar num anexo abre só tipos seguros (os outros só aparecem na pasta)
+- [ ] Botão ⬇ da imagem e do anexo: "Salvar como…"
+- [ ] Exportar HTML/PDF: um anexo por linha
+- [ ] Busca: o trecho mostra o termo inteiro (ex.: base_vendas)
 
 ## ✏️ Editor estilo Notion
 - [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Mover para, Copiar, Recortar, Copiar texto, Cores, Excluir

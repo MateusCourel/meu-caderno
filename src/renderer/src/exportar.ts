@@ -86,6 +86,14 @@ async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: str
     a.setAttribute('href', linkDoArquivo((a.textContent ?? '').replace(/^📄 /, ''), 'html'))
     a.removeAttribute('data-subpagina')
   })
+  // bloco de arquivo (sai como <a href="cofre://anexo/...">nome</a>): fora do app esse endereço
+  // não abre, e embutir o arquivo inteiro deixaria o HTML/PDF enorme. Fica "📎 nome".
+  dom.querySelectorAll('a[href^="cofre://anexo/"]').forEach((a) => {
+    const nome = dom.createElement('span')
+    nome.className = 'arquivo'
+    nome.textContent = '📎 ' + (a.textContent || 'arquivo')
+    a.replaceWith(nome)
+  })
   const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')
   return `<!doctype html>
@@ -119,7 +127,10 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
     } else if (b.type === 'pagina') {
       saida.push(recuo + textoDaSubpagina(b))
     } else if (b.type === 'image' || b.type === 'file' || b.type === 'video' || b.type === 'audio') {
-      saida.push(recuo + `[${b.type === 'image' ? 'imagem' : 'arquivo'}${props?.caption ? ': ' + props.caption : ''}]`)
+      const nome = b.type === 'image' ? '' : String(props?.name ?? '')
+      const legenda = [nome, String(props?.caption ?? '')].filter(Boolean).join(' — ')
+      const tipo = b.type === 'image' ? 'imagem' : 'arquivo'
+      saida.push(recuo + `[${tipo}${legenda ? ': ' + legenda : ''}]`)
     } else {
       const t = textoInline(b.content)
       const prefixo =

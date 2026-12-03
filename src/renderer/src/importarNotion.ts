@@ -16,6 +16,10 @@ const MARCA_DESTAQUE = /^⟦destaque:([^⟧]*)⟧\s*/
    sozinho num parágrafo = link para uma subpágina da mesma exportação */
 const MARCA_PAGINA = /^⟦pagina:([0-9a-f]+)⟧/
 
+/* tem que ser igual à MARCA_ARQUIVO de src/main/notion.ts: "⟦arquivo:<nº>⟧" sozinho num
+   parágrafo = link para um arquivo anexado à página (xlsx, pdf, txt, csv sem id...) */
+const MARCA_ARQUIVO = /^⟦arquivo:(\d+)⟧$/
+
 /** "6162" → "ab" (chave da página no zip, em UTF-8) */
 function deHex(hex: string): string {
   const bytes = new Uint8Array(hex.length / 2)
@@ -42,6 +46,29 @@ export function converterLinksDePagina(blocos: any[], ids: Map<string, string>):
       }
     }
     if (Array.isArray(b?.children)) converterLinksDePagina(b.children, ids)
+  }
+}
+
+/** parágrafos marcados (arquivos anexados no Notion) viram o bloco de arquivo, com o arquivo
+ *  gravado no cofre e o nome original visível. Se não der para trazer o arquivo, fica o nome. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function converterAnexos(blocos: any[], nomes: string[]): Promise<void> {
+  for (const b of blocos ?? []) {
+    const unico = Array.isArray(b?.content) && b.content.length === 1 ? b.content[0] : undefined
+    const m = typeof unico?.text === 'string' ? MARCA_ARQUIVO.exec(unico.text.trim()) : null
+    if (m) {
+      // só o parágrafo vira bloco de arquivo (num bloco de código, por exemplo, fica o nome)
+      const ehParagrafo = b.type === 'paragraph'
+      const anexo = ehParagrafo
+        ? await window.api.notionAnexo(Number(m[1])).catch(() => null)
+        : null
+      if (anexo) {
+        b.type = 'file'
+        b.props = { backgroundColor: 'default', name: anexo.nome, url: anexo.url, caption: '' }
+        delete b.content
+      } else unico.text = nomes[Number(m[1])] ?? ''
+    }
+    if (Array.isArray(b?.children)) await converterAnexos(b.children, nomes)
   }
 }
 
@@ -142,6 +169,7 @@ export async function importarNotion(
       if (cancelado()) break // os downloads foram interrompidos: não grava a página pela metade
       converterDestaques(blocos)
       converterLinksDePagina(blocos, ids)
+      await converterAnexos(blocos, pacote.anexos)
       await window.api.salvarPagina(id, blocos) // primeiro o arquivo, depois a entrada no índice
 
       alterar((i) => {
