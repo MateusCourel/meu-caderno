@@ -20,6 +20,7 @@ import { desfazerPorPalavra } from './desfazerPorPalavra'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
+import BotaoSalvarComo from './BotaoSalvarComo'
 import MenuBloco from './MenuBloco'
 import BarraSelecao from './BarraSelecao'
 import { duplicarBlocos } from './acoesBloco'
@@ -307,9 +308,15 @@ function BarraFormatacao(): React.JSX.Element | null {
   const editor = useBlockNoteEditor()
   const assinar = useCallback((o: () => void) => assinarSelecao(editor, o), [editor])
   const comBlocos = useSyncExternalStore(assinar, () => haSelecaoDeBlocos(editor))
-  // o seletor "Parágrafo ▾" padrão vira o nosso, com a opção "Código"
+  // o seletor "Parágrafo ▾" padrão vira o nosso, com a opção "Código"; o ⬇ vira "Salvar como…"
   const itens = getFormattingToolbarItems().map((i) =>
-    i.key === 'blockTypeSelect' ? <SeletorTipoBloco key="blockTypeSelect" /> : i
+    i.key === 'blockTypeSelect' ? (
+      <SeletorTipoBloco key="blockTypeSelect" />
+    ) : i.key === 'fileDownloadButton' ? (
+      <BotaoSalvarComo key="fileDownloadButton" />
+    ) : (
+      i
+    )
   )
   const k = itens.findIndex((i) => i.key === 'strikeStyleButton')
   itens.splice(k + 1, 0, <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />)

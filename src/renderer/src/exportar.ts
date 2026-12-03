@@ -75,6 +75,7 @@ const CSS = `
   table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
   th, td { border: 1px solid #d9d9d6; padding: 6px 10px; text-align: left; vertical-align: top; }
   a { color: #1f6fd1; }
+  p.arquivo { margin: 6px 0; }
   ul, ol { padding-left: 26px; }
   li input[type=checkbox] { margin-right: 6px; }
 `
@@ -87,9 +88,13 @@ async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: str
     a.removeAttribute('data-subpagina')
   })
   // bloco de arquivo (sai como <a href="cofre://anexo/...">nome</a>): fora do app esse endereço
-  // não abre, e embutir o arquivo inteiro deixaria o HTML/PDF enorme. Fica "📎 nome".
+  // não abre, e embutir o arquivo inteiro deixaria o HTML/PDF enorme. Fica "📎 nome", um por
+  // linha como no app: o <a> do bloco sai solto (sem parágrafo), então vira um <p> próprio
+  // (dentro de um texto, como numa legenda, fica <span>)
   dom.querySelectorAll('a[href^="cofre://anexo/"]').forEach((a) => {
-    const nome = dom.createElement('span')
+    const pai = a.parentElement?.tagName ?? ''
+    const dentroDeTexto = /^(P|H[1-6]|SPAN|STRONG|EM|U|S|CODE|TD|TH|FIGCAPTION|LABEL)$/.test(pai)
+    const nome = dom.createElement(dentroDeTexto ? 'span' : 'p')
     nome.className = 'arquivo'
     nome.textContent = '📎 ' + (a.textContent || 'arquivo')
     a.replaceWith(nome)

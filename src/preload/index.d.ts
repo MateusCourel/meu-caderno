@@ -139,6 +139,16 @@ declare global {
       /** abre no programa padrão só tipos seguros (pdf, txt, xlsx...); o resto só aparece na pasta */
       anexoAbrir: (url: string) => Promise<'aberto' | 'pasta' | 'naoEncontrado'>
       anexoMostrar: (url: string) => Promise<'pasta' | 'naoEncontrado'>
+      /** botão ⬇: janela "Salvar como…" e cópia do anexo (nunca abre o arquivo) */
+      anexoSalvarComo: (
+        url: string,
+        nome: string
+      ) => Promise<
+        | { resultado: 'salvo'; caminho: string }
+        | { resultado: 'cancelado' | 'naoEncontrado' | 'erro' }
+      >
+      /** "Mostrar na pasta" de um arquivo que o "Salvar como…" acabou de gravar */
+      mostrarSalvo: (caminho: string) => Promise<boolean>
       buscaTextos: () => Promise<Record<string, string>>
     }
   }

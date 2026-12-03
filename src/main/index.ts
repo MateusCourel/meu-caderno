@@ -14,7 +14,7 @@ import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
 import { baixarImagemSegura } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
-import { abrirAnexo, gravarAnexo, mostrarAnexo } from './anexos'
+import { abrirAnexo, gravarAnexo, mostrarAnexo, mostrarSalvo, salvarAnexoComo } from './anexos'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -519,6 +519,11 @@ function registrarIPC(): void {
   // bloco de arquivo: abre só tipos seguros (pdf, txt, xlsx...); o resto só aparece na pasta
   tratar('anexo:abrir', (_e, url: unknown) => abrirAnexo(dirAnexos(), url))
   tratar('anexo:mostrar', (_e, url: unknown) => mostrarAnexo(dirAnexos(), url))
+  // botão ⬇ da imagem e do bloco de arquivo: copia para onde a pessoa escolher (nunca abre)
+  tratar('anexo:salvarComo', (_e, url: unknown, nome: unknown) =>
+    salvarAnexoComo(dirAnexos(), url, nome, win)
+  )
+  tratar('anexo:mostrarSalvo', (_e, caminho: unknown) => mostrarSalvo(caminho))
 
   tratar('cofre:escolher', async () => {
     const r = await dialog.showOpenDialog(win!, {

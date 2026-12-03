@@ -31,9 +31,13 @@
 - [x] Imagens da internet do Notion baixadas para o cofre (funcionam sem internet)
 - [x] Anexos do Notion (xlsx, txt, csv, pdf…) viram blocos de arquivo no cofre; .csv sem id não vira página; programas e scripts são ignorados
 - [x] Clicar num anexo abre só tipos seguros (os outros só aparecem na pasta)
-- [ ] Botão ⬇ da imagem e do anexo: "Salvar como…"
-- [ ] Exportar HTML/PDF: um anexo por linha
-- [ ] Busca: o trecho mostra o termo inteiro (ex.: base_vendas)
+- [x] Botão ⬇ da imagem e do anexo: "Salvar como…"
+- [x] Exportar HTML/PDF: um anexo por linha
+- [x] Busca: o trecho mostra o termo inteiro (ex.: base_vendas)
+- [x] Bloco de arquivo: só o ícone e o nome abrem o arquivo; clicar ao lado só seleciona o bloco (para usar a barra)
+- [ ] Botão ⬇ de imagem que ainda está na internet (endereço http): hoje abre no navegador; poderia salvar direto
+- [ ] Importar do Notion arquivo que aparece sem link (só o nome numa linha)
+- [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown
 
 ## ✏️ Editor estilo Notion
 - [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Mover para, Copiar, Recortar, Copiar texto, Cores, Excluir

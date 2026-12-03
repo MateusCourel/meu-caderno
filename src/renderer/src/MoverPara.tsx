@@ -186,7 +186,8 @@ function Aviso({
     aviso.abrir && indice.paginas[aviso.abrir] && aviso.abrir !== atual ? aviso.abrir : null
   // "Desfazer" do mover ou de outra ação (ex.: bloco "Página" excluído → Lixeira)
   const desfaz = !!aviso.movimento || !!aviso.desfazer
-  const temAcoes = desfaz || !!abrir
+  const salvo = aviso.mostrarSalvo
+  const temAcoes = desfaz || !!abrir || !!salvo
   return (
     <div
       ref={ref}
@@ -221,6 +222,17 @@ function Aviso({
           }}
         >
           Abrir
+        </button>
+      )}
+      {salvo && (
+        <button
+          className="aviso-mover-pasta"
+          onClick={() => {
+            fecharAviso()
+            void window.api.mostrarSalvo(salvo)
+          }}
+        >
+          Mostrar na pasta
         </button>
       )}
       <button className="aviso-mover-fechar" title="Fechar" onClick={fecharAviso}>

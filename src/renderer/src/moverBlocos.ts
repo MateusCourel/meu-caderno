@@ -176,6 +176,8 @@ export interface AvisoMover {
   desfazer?: DesfazerAviso
   /** aviso "Página recortada — cole para mover": some quando não há mais página recortada */
   recorte?: boolean
+  /** aviso "Salvo em …" do botão ⬇: caminho do arquivo salvo (botão "Mostrar na pasta") */
+  mostrarSalvo?: string
 }
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)

@@ -67,8 +67,27 @@ export interface ResultadoBusca {
   trecho: [string, string, string] | null // antes, encontrado, depois
 }
 
+const escRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** onde fica o trecho mostrado (início e tamanho no texto). A busca separa os termos em espaço,
+ *  "-", "_" e "/", mas o trecho prefere: 1) o que foi digitado, inteiro ("base_vendas",
+ *  "relatorio-2024.pdf"); 2) os termos em sequência com outro separador ("base vendas" marca
+ *  "base_vendas"); 3) só então o primeiro termo que aparecer */
+function ondeMostrar(texto: string, digitado: string, termos: string[]): [number, number] | null {
+  const inteiro = digitado.replace(/\s+/g, ' ')
+  const k = inteiro ? texto.indexOf(inteiro) : -1
+  if (k >= 0) return [k, inteiro.length]
+  if (termos.length > 1) {
+    const m = new RegExp(termos.map(escRegex).join('[\\s\\-_/.]+')).exec(texto)
+    if (m) return [m.index, m[0].length]
+  }
+  const t = termos.find((t) => texto.includes(t))
+  return t ? [texto.indexOf(t), t.length] : null
+}
+
 export function buscar(indice: Indice, consulta: string, limite = 40): ResultadoBusca[] {
-  const termos = normalizar(consulta.trim()).split(/[\s\-_/]+/).filter(Boolean)
+  const digitado = normalizar(consulta.trim())
+  const termos = digitado.split(/[\s\-_/]+/).filter(Boolean)
   const paginas = Object.values(indice.paginas).filter((p) => !naLixeira(indice, p.id))
   const caminho = (id: string): string =>
     caminhoAte(indice, id)
@@ -99,15 +118,15 @@ export function buscar(indice: Indice, consulta: string, limite = 40): Resultado
     pontos += Math.max(0, 5 - (Date.now() - p.atualizado) / (7 * 86_400_000)) // um pouco de peso para recentes
 
     let trecho: ResultadoBusca['trecho'] = null
-    const termoNoTexto = termos.find((t) => texto.includes(t))
-    if (termoNoTexto) {
-      const k = texto.indexOf(termoNoTexto)
+    const onde = ondeMostrar(texto, digitado, termos)
+    if (onde) {
+      const [k, n] = onde
       const ini = Math.max(0, k - 50)
-      const fim = Math.min(original.length, k + termoNoTexto.length + 90)
+      const fim = Math.min(original.length, k + n + 90)
       trecho = [
         (ini > 0 ? '…' : '') + original.slice(ini, k).replace(/\s+/g, ' '),
-        original.slice(k, k + termoNoTexto.length),
-        original.slice(k + termoNoTexto.length, fim).replace(/\s+/g, ' ') + (fim < original.length ? '…' : '')
+        original.slice(k, k + n),
+        original.slice(k + n, fim).replace(/\s+/g, ' ') + (fim < original.length ? '…' : '')
       ]
     }
     achados.push({ id: p.id, caminho: caminho(p.id), trecho, pontos })
