@@ -111,8 +111,18 @@ declare global {
       buscarImagens: (termo: string, pagina: number) => Promise<ResultadoBusca>
       bancoConectado: () => Promise<boolean>
       salvarChaveBanco: (chave: string) => Promise<boolean>
-      notionAbrir: () => Promise<{ paginas: PaginaNotion[]; totalImagens: number } | null>
-      notionImagem: (indice: number) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | null>
+      notionAbrir: () => Promise<{
+        paginas: PaginaNotion[]
+        totalImagens: number
+        /** itens do zip ignorados por segurança (nome perigoso, link simbólico...) */
+        recusadas: number
+        exemplosRecusadas: { nome: string; motivo: string }[]
+      } | null>
+      /** imagem do zip ou baixada da internet; `falhou` = download não deu certo (fica o link original) */
+      notionImagem: (
+        indice: number
+      ) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | { falhou: true; url: string; motivo: string } | null>
+      notionCancelar: () => Promise<void>
       notionFechar: () => Promise<void>
       iaStatus: () => Promise<StatusIA>
       iaModelos: () => Promise<string[]>

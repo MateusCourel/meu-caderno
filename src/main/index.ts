@@ -12,6 +12,8 @@ import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
+import { baixarImagemSegura } from './download'
+import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -313,7 +315,7 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   try {
     const gz = await fs.readFile(arquivo)
     // limite para um arquivo malicioso não "explodir" na memória ao descompactar
-    const texto = (await gunzipP(gz, { maxOutputLength: 512 * 1024 * 1024 })).toString('utf8')
+    const texto = (await gunzipP(gz, { maxOutputLength: LIMITE_BACKUP_DESCOMPACTADO })).toString('utf8')
     pacote = JSON.parse(texto)
   } catch {
     throw invalido('o arquivo está corrompido, não é um .gz do Meu Caderno ou é grande demais.')
@@ -587,15 +589,15 @@ function registrarIPC(): void {
     nativeTheme.themeSource = tema === 'escuro' ? 'dark' : tema === 'claro' ? 'light' : 'system'
   })  
   // ===== imagens da internet (capas) =====
+  // timeout, tamanho, endereços internos, assinatura dos bytes e SVG: ver download.ts
   tratar('web:baixarImagem', async (_e, url: unknown) => {
-    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) throw new Error('Use um link que comece com https://')
-    const r = await net.fetch(url)
-    if (!r.ok) throw new Error('Não consegui baixar a imagem (erro ' + r.status + ')')
-    const tipo = (r.headers.get('content-type') || '').split(';')[0].trim()
-    if (!tipo.startsWith('image/')) throw new Error('Esse link não aponta para uma imagem')
-    const dados = new Uint8Array(await r.arrayBuffer())
-    if (dados.length > 25 * 1024 * 1024) throw new Error('Imagem muito grande (máximo 25 MB)')
-    return { dados, tipo }
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw new Error('Use um link que comece com https:// ou http://')
+    try {
+      const { dados, tipo } = await baixarImagemSegura(url)
+      return { dados: new Uint8Array(dados), tipo }
+    } catch (e) {
+      throw new Error('Não consegui baixar a imagem: ' + (e as Error).message + '.', { cause: e })
+    }
   })
 
   tratar('galeria:listar', async (_e, pagina: unknown) => {

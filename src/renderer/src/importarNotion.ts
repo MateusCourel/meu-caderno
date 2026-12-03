@@ -68,31 +68,58 @@ export function converterDestaques(blocos: any[]): void {
   }
 }
 
-/* troca as imagens provisórias pelas imagens comprimidas no cofre */
+/** imagem da internet que não pôde ser baixada (o bloco ficou com o link original) */
+export interface FalhaImagem {
+  url: string
+  motivo: string
+}
+
+export interface ResultadoImportacao {
+  /** páginas criadas */
+  paginas: number
+  /** páginas que havia no .zip */
+  total: number
+  cancelada: boolean
+  falhas: FalhaImagem[]
+  /** itens do zip ignorados por segurança */
+  recusadas: number
+  exemplosRecusadas: { nome: string; motivo: string }[]
+}
+
+/* troca as imagens provisórias pelas imagens comprimidas no cofre; se o download de uma imagem
+   da internet falhou, o bloco fica com o link original e a falha vai para o resumo */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function trocarImagens(blocos: any[]): Promise<void> {
+async function trocarImagens(blocos: any[], falhas: FalhaImagem[]): Promise<void> {
   for (const b of blocos) {
     const url: unknown = b?.props?.url
     if (typeof url === 'string' && url.startsWith(PREFIXO_IMG)) {
       const img = await window.api.notionImagem(Number(url.slice(PREFIXO_IMG.length)))
-      b.props.url = img
-        ? await enviarArquivo(new File([new Uint8Array(img.dados)], img.nome, { type: img.tipo }))
-        : ''
+      if (img && 'falhou' in img) {
+        b.props.url = img.url
+        if (!falhas.some((f) => f.url === img.url)) falhas.push({ url: img.url, motivo: img.motivo })
+      } else
+        b.props.url = img
+          ? await enviarArquivo(new File([new Uint8Array(img.dados)], img.nome, { type: img.tipo }))
+          : ''
     }
-    if (Array.isArray(b?.children)) await trocarImagens(b.children)
+    if (Array.isArray(b?.children)) await trocarImagens(b.children, falhas)
   }
 }
 
-/** Importa um .zip do Notion. Devolve quantas páginas foram criadas (0 se cancelou).
+/** Importa um .zip do Notion. Devolve o resumo (null se o usuário não escolheu arquivo).
+ *  `cancelado()`: o usuário apertou "Cancelar" (para antes da próxima página; as já criadas ficam).
  *  Não lê nem grava o indice.json direto: cada página entra no índice do App por `alterar`,
  *  o mesmo caminho de "nova página". Assim nada se perde se o App salvar o índice no meio. */
 export async function importarNotion(
   progresso: (msg: string) => void,
-  alterar: AlterarIndice
-): Promise<number> {
+  alterar: AlterarIndice,
+  cancelado: () => boolean = () => false
+): Promise<ResultadoImportacao | null> {
   progresso('Abrindo o arquivo…')
   const pacote = await window.api.notionAbrir()
-  if (!pacote) return 0
+  if (!pacote) return null
+  const falhas: FalhaImagem[] = []
+  let feitas = 0
 
   try {
     const editor = BlockNoteEditor.create()
@@ -102,6 +129,7 @@ export async function importarNotion(
     const total = pacote.paginas.length
 
     for (let n = 0; n < total; n++) {
+      if (cancelado()) break
       const p = pacote.paginas[n]
       progresso(`Importando ${n + 1} de ${total}: ${p.titulo}`)
 
@@ -110,7 +138,8 @@ export async function importarNotion(
 
       let blocos = p.md.trim() ? await editor.tryParseMarkdownToBlocks(p.md) : []
       if (!Array.isArray(blocos)) blocos = []
-      await trocarImagens(blocos)
+      await trocarImagens(blocos, falhas)
+      if (cancelado()) break // os downloads foram interrompidos: não grava a página pela metade
       converterDestaques(blocos)
       converterLinksDePagina(blocos, ids)
       await window.api.salvarPagina(id, blocos) // primeiro o arquivo, depois a entrada no índice
@@ -122,9 +151,17 @@ export async function importarNotion(
         if (paiValido) i.paginas[paiValido].filhos.push(id)
         else i.raiz.push(id)
       })
+      feitas++
     }
 
-    return total
+    return {
+      paginas: feitas,
+      total,
+      cancelada: feitas < total,
+      falhas,
+      recusadas: pacote.recusadas,
+      exemplosRecusadas: pacote.exemplosRecusadas
+    }
   } finally {
     await window.api.notionFechar()
   }

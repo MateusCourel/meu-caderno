@@ -25,6 +25,7 @@ const api = {
   salvarChaveBanco: (chave: string) => ipcRenderer.invoke('banco:salvarChave', chave),
   notionAbrir: () => ipcRenderer.invoke('notion:abrir'),
   notionImagem: (indice: number) => ipcRenderer.invoke('notion:imagem', indice),
+  notionCancelar: () => ipcRenderer.invoke('notion:cancelar'),
   notionFechar: () => ipcRenderer.invoke('notion:fechar'),
   iaStatus: () => ipcRenderer.invoke('ia:status'),
   iaModelos: () => ipcRenderer.invoke('ia:modelos'),

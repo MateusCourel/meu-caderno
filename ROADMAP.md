@@ -14,13 +14,14 @@
 - [x] 5. Aviso visível quando o salvamento falha
 - [x] 6. indice.json corrompido não trava o app
 - [x] 7. Fila de gravação + fsync
-- [ ] 8. Limites no zip do Notion
-- [ ] 9. Download de imagem: timeout e limites
+- [x] 8. Limites no zip do Notion
+- [x] 9. Download de imagem: timeout e limites
 - [ ] 10. Sandbox na janela principal
 - [ ] 11. CSP e bugs pequenos
 - [ ] 12. Lint e fim de linha
 - [ ] 13. Chaves de API com safeStorage (opcional)
 - [ ] 14. Abertura mais rápida
+- [ ] Corrigir geração do instalador (erro spawn UNKNOWN no NSIS)
 
 ## ✏️ Editor estilo Notion
 - [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Mover para, Copiar, Recortar, Copiar texto, Cores, Excluir

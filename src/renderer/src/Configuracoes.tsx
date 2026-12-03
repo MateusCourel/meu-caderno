@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { tamanhoLegivel } from './util'
 import { importarNotion } from './importarNotion'
 import type { AlterarIndice } from './importarNotion'
@@ -19,6 +19,9 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
   const [info, setInfo] = useState<InfoCofre | null>(null)
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [detalhes, setDetalhes] = useState<string[]>([]) // lista embaixo da mensagem (resumo da importação)
+  const [importando, setImportando] = useState(false)
+  const cancelarImportacao = useRef(false)
 
   const atualizar = async (): Promise<void> => setInfo(await window.api.info())
   useEffect(() => {
@@ -32,6 +35,7 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
 
   const tarefa = async (f: () => Promise<void>): Promise<void> => {
     setOcupado(true)
+    setDetalhes([])
     try {
       await f()
     } catch (e) {
@@ -69,14 +73,38 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
   const importar = (): Promise<void> =>
     tarefa(async () => {
       await salvarTudo()
-      const n = await importarNotion(setMsg, alterarIndice)
-      if (n === 0) {
-        setMsg('')
+      cancelarImportacao.current = false
+      setImportando(true)
+      let r
+      try {
+        r = await importarNotion(setMsg, alterarIndice, () => cancelarImportacao.current)
+      } finally {
+        setImportando(false)
+      }
+      if (!r) {
+        setMsg(cancelarImportacao.current ? 'Importação cancelada. Nada foi importado.' : '')
         return
       }
       setMsg('Salvando…')
       await salvarTudo() // grava já o índice da memória (com as páginas importadas)
-      setMsg(`✓ ${n} página(s) importada(s)! Elas já estão na barra lateral.`)
+      const lista: string[] = []
+      if (r.falhas.length)
+        lista.push(
+          `${r.falhas.length} imagem(ns) não puderam ser baixadas (ficaram com o link original):`,
+          ...r.falhas.map((f) => `• ${f.url.length > 80 ? f.url.slice(0, 77) + '…' : f.url} — ${f.motivo}`)
+        )
+      if (r.recusadas)
+        lista.push(
+          `${r.recusadas} item(ns) do .zip ignorados por segurança:`,
+          ...r.exemplosRecusadas.map((x) => `• ${x.nome.slice(0, 80)} — ${x.motivo}`),
+          ...(r.recusadas > r.exemplosRecusadas.length ? [`• … e mais ${r.recusadas - r.exemplosRecusadas.length}`] : [])
+        )
+      setDetalhes(lista)
+      setMsg(
+        r.cancelada
+          ? `Importação cancelada: ${r.paginas} de ${r.total} página(s) já tinham sido importadas e ficaram na barra lateral.`
+          : `✓ ${r.paginas} página(s) importada(s)! Elas já estão na barra lateral.`
+      )
     })
 
   if (!info) return null
@@ -92,6 +120,13 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
           </button>
         </div>
         {msg && <p className="mensagem">{msg}</p>}
+        {detalhes.length > 0 && (
+          <ul className="mensagem-detalhes">
+            {detalhes.map((d, i) => (
+              <li key={i}>{d}</li>
+            ))}
+          </ul>
+        )}
 
         <section>
           <h3>Aparência</h3>
@@ -131,6 +166,17 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
             <button className="botao primario" disabled={ocupado} onClick={importar}>
               Importar .zip do Notion…
             </button>
+            {importando && (
+              <button
+                className="botao"
+                onClick={() => {
+                  cancelarImportacao.current = true
+                  void window.api.notionCancelar() // para a descompactação e os downloads em andamento
+                }}
+              >
+                Cancelar importação
+              </button>
+            )}
           </div>
         </section>
 
