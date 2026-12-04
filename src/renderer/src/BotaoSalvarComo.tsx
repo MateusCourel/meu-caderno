@@ -18,6 +18,41 @@ function nomeSugerido(b: BlocoComArquivo): string {
   return nome || (b.type === 'image' ? 'imagem' : 'arquivo')
 }
 
+const QUALIDADE_JPEG = 0.92
+
+/** converte a imagem do cofre para PNG (sem perda), JPEG (fundo branco onde era transparente)
+ *  ou WebP, no mesmo tamanho em pixels. Só a cópia salva muda; o arquivo do cofre fica igual. */
+async function converterImagem(
+  url: string,
+  formato: 'png' | 'jpeg' | 'webp'
+): Promise<Uint8Array | null> {
+  try {
+    const lido = await window.api.anexoLer(url)
+    if (!lido) return null
+    const bmp = await createImageBitmap(new Blob([lido.dados as BlobPart], { type: lido.tipo }))
+    const canvas = document.createElement('canvas')
+    canvas.width = bmp.width
+    canvas.height = bmp.height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    if (formato === 'jpeg') {
+      ctx.fillStyle = '#ffffff' // JPEG não tem transparência
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    ctx.drawImage(bmp, 0, 0)
+    bmp.close()
+    const qualidade = formato === 'jpeg' ? QUALIDADE_JPEG : formato === 'webp' ? 1 : undefined
+    const blob = await new Promise<Blob | null>((ok) =>
+      canvas.toBlob(ok, 'image/' + formato, qualidade)
+    )
+    return blob && blob.type === 'image/' + formato
+      ? new Uint8Array(await blob.arrayBuffer())
+      : null
+  } catch {
+    return null
+  }
+}
+
 async function salvarComo(b: BlocoComArquivo): Promise<void> {
   const url = typeof b.props.url === 'string' ? b.props.url : ''
   if (!url.startsWith('cofre://anexo/')) {
@@ -25,7 +60,11 @@ async function salvarComo(b: BlocoComArquivo): Promise<void> {
     if (/^https?:\/\//i.test(url)) window.open(url)
     return
   }
-  const r = await window.api.anexoSalvarComo(url, nomeSugerido(b))
+  let r = await window.api.anexoSalvarComo(url, nomeSugerido(b))
+  if (r.resultado === 'converter') {
+    // imagem em outro formato: converte aqui e o processo principal grava (no caminho escolhido)
+    r = await window.api.anexoGravarConvertido(r.pedido, await converterImagem(url, r.formato))
+  }
   if (r.resultado === 'salvo') {
     const aviso = {
       tipo: 'ok' as const,

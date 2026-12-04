@@ -35,6 +35,8 @@
 - [x] Exportar HTML/PDF: um anexo por linha
 - [x] Busca: o trecho mostra o termo inteiro (ex.: base_vendas)
 - [x] Bloco de arquivo: só o ícone e o nome abrem o arquivo; clicar ao lado só seleciona o bloco (para usar a barra)
+- [x] Salvar imagem escolhendo o formato: PNG (padrão), JPEG (fundo branco onde era transparente) ou WebP; GIF e SVG só no formato original; o arquivo do cofre não muda
+- [ ] Salvar GIF/SVG: se a pessoa digitar outra extensão no nome (ex.: .png), o arquivo sai com o conteúdo original e a extensão errada; avisar ou corrigir a extensão
 - [ ] Botão ⬇ de imagem que ainda está na internet (endereço http): hoje abre no navegador; poderia salvar direto
 - [ ] Importar do Notion arquivo que aparece sem link (só o nome numa linha)
 - [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown

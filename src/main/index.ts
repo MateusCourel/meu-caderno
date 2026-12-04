@@ -14,7 +14,14 @@ import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
 import { baixarImagemSegura } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
-import { abrirAnexo, gravarAnexo, mostrarAnexo, mostrarSalvo, salvarAnexoComo } from './anexos'
+import {
+  abrirAnexo,
+  gravarAnexo,
+  gravarConvertido,
+  mostrarAnexo,
+  mostrarSalvo,
+  salvarAnexoComo
+} from './anexos'
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
@@ -522,6 +529,10 @@ function registrarIPC(): void {
   // botão ⬇ da imagem e do bloco de arquivo: copia para onde a pessoa escolher (nunca abre)
   tratar('anexo:salvarComo', (_e, url: unknown, nome: unknown) =>
     salvarAnexoComo(dirAnexos(), url, nome, win)
+  )
+  // imagem salva em outro formato: a interface converte e manda os bytes (o caminho fica aqui)
+  tratar('anexo:gravarConvertido', (_e, pedido: unknown, dados: unknown) =>
+    gravarConvertido(pedido, dados)
   )
   tratar('anexo:mostrarSalvo', (_e, caminho: unknown) => mostrarSalvo(caminho))
 

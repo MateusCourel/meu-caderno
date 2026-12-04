@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
-import { createHash } from 'crypto'
+import { createHash, randomBytes } from 'crypto'
 import { basename, extname, join, resolve } from 'path'
 
 /* =========================================================
@@ -118,11 +118,50 @@ export function nomeParaSalvar(nome: unknown, ext: string): string {
   return ext ? base + '.' + ext : base
 }
 
+/* Imagem: a janela oferece PNG (padrão), JPEG e WebP. O Electron não diz qual filtro foi
+   escolhido, mas o Windows põe a extensão do filtro no nome; e quem digita ".jpg" no nome
+   escolhe pela extensão. Então o formato salvo é o da extensão do caminho devolvido.
+   GIF (pode ser animado), SVG e outros: só o formato original, sem conversão. */
+export type FormatoImagem = 'png' | 'jpeg' | 'webp'
+const FORMATO_DA_EXT: Record<string, FormatoImagem> = {
+  png: 'png',
+  jpg: 'jpeg',
+  jpeg: 'jpeg',
+  webp: 'webp'
+}
+/** imagens do cofre que a interface sabe converter (createImageBitmap + canvas) */
+const EXT_CONVERTIVEL = lista('png jpg jpeg webp bmp avif')
+const FILTROS_IMAGEM: Electron.FileFilter[] = [
+  { name: 'PNG', extensions: ['png'] },
+  { name: 'JPEG', extensions: ['jpg', 'jpeg'] },
+  { name: 'WebP', extensions: ['webp'] }
+]
+/** limite da imagem convertida que a interface manda para gravar */
+export const LIMITE_CONVERTIDA = 100 * 1024 * 1024
+
 type Salvo = { resultado: 'salvo'; caminho: string }
-export type ResultadoSalvarComo = Salvo | { resultado: 'cancelado' | 'naoEncontrado' | 'erro' }
+/** 'converter': a interface converte a imagem e manda os bytes para gravarConvertido(pedido) */
+type Converter = { resultado: 'converter'; pedido: string; formato: FormatoImagem }
+type Falhou = { resultado: 'cancelado' | 'naoEncontrado' | 'erro' }
+export type ResultadoSalvarComo = Salvo | Converter | Falhou
 
 /** caminhos que o "Salvar como…" gravou nesta sessão: só esses podem ir para "Mostrar na pasta" */
 const salvosNestaSessao = new Set<string>()
+/** conversões esperando os bytes: o caminho veio da janela de salvar, nunca da interface.
+ *  Cada pedido vale uma vez só e por pouco tempo. */
+const pedidos = new Map<string, { destino: string; formato: FormatoImagem; expira: number }>()
+const VALIDADE_PEDIDO = 2 * 60 * 1000
+
+async function copiar(arq: string, destino: string): Promise<ResultadoSalvarComo> {
+  try {
+    if (destino.toLowerCase() !== resolve(arq).toLowerCase()) await fs.copyFile(arq, destino)
+  } catch (e) {
+    console.error('Anexo não salvo', e)
+    return { resultado: 'erro' }
+  }
+  salvosNestaSessao.add(destino.toLowerCase())
+  return { resultado: 'salvo', caminho: destino }
+}
 
 export async function salvarAnexoComo(
   pasta: string,
@@ -133,28 +172,69 @@ export async function salvarAnexoComo(
   const arq = arquivoDoAnexo(pasta, url)
   if (!arq || !existsSync(arq)) return { resultado: 'naoEncontrado' }
   const ext = extensaoDe(arq)
+  const converte = EXT_CONVERTIVEL.has(ext)
   const opcoes: Electron.SaveDialogOptions = {
     title: 'Salvar como',
-    defaultPath: join(app.getPath('downloads'), nomeParaSalvar(nome, ext)),
-    filters: ext
-      ? [
-          { name: ext.toUpperCase(), extensions: [ext] },
-          { name: 'Todos os arquivos', extensions: ['*'] }
-        ]
-      : undefined
+    defaultPath: join(app.getPath('downloads'), nomeParaSalvar(nome, converte ? 'png' : ext)),
+    filters: converte
+      ? FILTROS_IMAGEM
+      : ext
+        ? [
+            { name: ext.toUpperCase(), extensions: [ext] },
+            { name: 'Todos os arquivos', extensions: ['*'] }
+          ]
+        : undefined
   }
   const r = await (janela ? dialog.showSaveDialog(janela, opcoes) : dialog.showSaveDialog(opcoes))
   if (r.canceled || !r.filePath) return { resultado: 'cancelado' }
   let destino = resolve(r.filePath)
-  if (ext && !extname(destino)) destino += '.' + ext // digitou o nome sem extensão
+  if (!converte) {
+    if (ext && !extname(destino)) destino += '.' + ext // digitou o nome sem extensão
+    return copiar(arq, destino)
+  }
+  // imagem: formato pela extensão; sem extensão (ou outra qualquer) = PNG, o padrão
+  let formato = FORMATO_DA_EXT[extensaoDe(destino)]
+  if (!formato) {
+    formato = 'png'
+    destino += '.png'
+  }
+  if (formato === FORMATO_DA_EXT[ext]) return copiar(arq, destino) // mesmo formato: cópia exata
+  for (const [id, p] of pedidos) if (p.expira < Date.now()) pedidos.delete(id)
+  const pedido = randomBytes(16).toString('hex')
+  pedidos.set(pedido, { destino, formato, expira: Date.now() + VALIDADE_PEDIDO })
+  return { resultado: 'converter', pedido, formato }
+}
+
+/** confere pela assinatura que os bytes são mesmo do formato pedido */
+const ASSINATURA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+function assinaturaConfere(b: Buffer, formato: FormatoImagem): boolean {
+  const texto = (de: number, ate: number): string => b.subarray(de, ate).toString('latin1')
+  if (formato === 'png') return b.subarray(0, 8).equals(ASSINATURA_PNG)
+  if (formato === 'jpeg') return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+  return texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP'
+}
+
+/** grava a imagem que a interface converteu, no caminho que a janela de salvar devolveu.
+ *  dados = null: a conversão falhou (o pedido é descartado). */
+export async function gravarConvertido(
+  pedido: unknown,
+  dados: unknown
+): Promise<ResultadoSalvarComo> {
+  const p = typeof pedido === 'string' ? pedidos.get(pedido) : undefined
+  if (!p) return { resultado: 'erro' }
+  pedidos.delete(pedido as string) // vale uma vez só
+  if (p.expira < Date.now() || !(dados instanceof Uint8Array)) return { resultado: 'erro' }
+  if (dados.byteLength === 0 || dados.byteLength > LIMITE_CONVERTIDA) return { resultado: 'erro' }
+  const buf = Buffer.from(dados.buffer, dados.byteOffset, dados.byteLength)
+  if (!assinaturaConfere(buf, p.formato)) return { resultado: 'erro' }
   try {
-    if (destino.toLowerCase() !== resolve(arq).toLowerCase()) await fs.copyFile(arq, destino)
+    await fs.writeFile(p.destino, buf)
   } catch (e) {
-    console.error('Anexo não salvo', e)
+    console.error('Imagem não salva', e)
     return { resultado: 'erro' }
   }
-  salvosNestaSessao.add(destino.toLowerCase())
-  return { resultado: 'salvo', caminho: destino }
+  salvosNestaSessao.add(p.destino.toLowerCase())
+  return { resultado: 'salvo', caminho: p.destino }
 }
 
 /** botão "Mostrar na pasta" do aviso "Salvo em …": só para um caminho que o próprio app salvou */

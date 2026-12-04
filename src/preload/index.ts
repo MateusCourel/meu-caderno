@@ -40,6 +40,8 @@ const api = {
   anexoAbrir: (url: string) => ipcRenderer.invoke('anexo:abrir', url),
   anexoMostrar: (url: string) => ipcRenderer.invoke('anexo:mostrar', url),
   anexoSalvarComo: (url: string, nome: string) => ipcRenderer.invoke('anexo:salvarComo', url, nome),
+  anexoGravarConvertido: (pedido: string, dados: Uint8Array | null) =>
+    ipcRenderer.invoke('anexo:gravarConvertido', pedido, dados),
   mostrarSalvo: (caminho: string) => ipcRenderer.invoke('anexo:mostrarSalvo', caminho),
   buscaTextos: () => ipcRenderer.invoke('busca:textos'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {

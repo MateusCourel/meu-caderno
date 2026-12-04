@@ -145,8 +145,15 @@ declare global {
         nome: string
       ) => Promise<
         | { resultado: 'salvo'; caminho: string }
+        /** imagem em outro formato: converter e mandar os bytes com anexoGravarConvertido */
+        | { resultado: 'converter'; pedido: string; formato: 'png' | 'jpeg' | 'webp' }
         | { resultado: 'cancelado' | 'naoEncontrado' | 'erro' }
       >
+      /** grava a imagem convertida no caminho escolhido (null = a conversão falhou) */
+      anexoGravarConvertido: (
+        pedido: string,
+        dados: Uint8Array | null
+      ) => Promise<{ resultado: 'salvo'; caminho: string } | { resultado: 'erro' }>
       /** "Mostrar na pasta" de um arquivo que o "Salvar como…" acabou de gravar */
       mostrarSalvo: (caminho: string) => Promise<boolean>
       buscaTextos: () => Promise<Record<string, string>>
