@@ -32,13 +32,26 @@ type BlockNoteEditor = EditorPadrao<any, any, any>
 
 const escHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
+/* U+FFFC ("object replacement", aparece como "OBJ"): marca o lugar de um objeto que não é
+   texto (o Chrome põe um por imagem no texto simples que copia). Não é texto de verdade:
+   nenhum formato exportado leva esse caractere (páginas antigas podem tê-lo; o colar já
+   tira, ver limparColagem.ts) */
+const OBJETO = /\uFFFC/g
+const semObjeto = (t: string): string => t.replace(OBJETO, '')
+
 /* ---------- texto puro das partes de um bloco ---------- */
 function textoInline(conteudo: Inline): string {
   if (!conteudo) return ''
-  if (typeof conteudo === 'string') return conteudo
+  if (typeof conteudo === 'string') return semObjeto(conteudo)
   if (!Array.isArray(conteudo)) return ''
   return conteudo
-    .map((c: Inline) => (c.type === 'link' ? textoInline(c.content) : typeof c.text === 'string' ? c.text : ''))
+    .map((c: Inline) =>
+      c.type === 'link'
+        ? textoInline(c.content)
+        : typeof c.text === 'string'
+          ? semObjeto(c.text)
+          : ''
+    )
     .join('')
 }
 
@@ -84,6 +97,19 @@ const CSS = `
 async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: string): Promise<string> {
   // blocos "Página" (blocoPagina.tsx) saem com link para "Título.md": no HTML, "Título.html"
   const dom = new DOMParser().parseFromString(await editor.blocksToHTMLLossy(editor.document), 'text/html')
+  // o exportador do BlockNote põe um U+FFFC ("OBJ") em todo bloco de texto VAZIO (linha em
+  // branco, título ou destaque sem texto), para o bloco não sumir ao colar em outro programa.
+  // Aqui a linha vazia vira <br> (continua ocupando uma linha); U+FFFC no meio do texto
+  // (página antiga com o caractere colado) é tirado
+  const andar = dom.createTreeWalker(dom.body, NodeFilter.SHOW_TEXT)
+  const comObjeto: Text[] = []
+  for (let n = andar.nextNode(); n; n = andar.nextNode())
+    if (n.nodeValue?.includes('\uFFFC')) comObjeto.push(n as Text)
+  for (const t of comObjeto) {
+    if (t.nodeValue === '\uFFFC' && t.parentElement?.childNodes.length === 1)
+      t.replaceWith(dom.createElement('br'))
+    else t.nodeValue = semObjeto(t.nodeValue ?? '')
+  }
   dom.querySelectorAll('a[data-subpagina]').forEach((a) => {
     a.setAttribute('href', linkDoArquivo((a.textContent ?? '').replace(/^📄 /, ''), 'html'))
     a.removeAttribute('data-subpagina')
@@ -196,7 +222,8 @@ async function imagemParaPng(url: string): Promise<{ dados: Uint8Array; w: numbe
 
 function runs(conteudo: Inline, extra: { code?: boolean; cor?: string } = {}): (TextRun | ExternalHyperlink)[] {
   if (!conteudo) return []
-  if (typeof conteudo === 'string') return [new TextRun({ text: conteudo, color: extra.cor })]
+  if (typeof conteudo === 'string')
+    return [new TextRun({ text: semObjeto(conteudo), color: extra.cor })]
   const saida: (TextRun | ExternalHyperlink)[] = []
   for (const c of conteudo as Inline[]) {
     if (c.type === 'link') {
@@ -212,7 +239,7 @@ function runs(conteudo: Inline, extra: { code?: boolean; cor?: string } = {}): (
     const codigo = s.code || extra.code
     saida.push(
       new TextRun({
-        text: String(c.text ?? ''),
+        text: semObjeto(String(c.text ?? '')),
         // só quando ligado: um "false" explícito (<w:b w:val="false"/>) desligaria o negrito
         // que vem do estilo do parágrafo (os títulos são negritos pelo estilo Heading1–6)
         bold: s.bold ? true : undefined,
@@ -516,7 +543,10 @@ export async function exportarPagina(
 
   if (formato === 'pdf' || formato === 'html') conteudo = await documentoHtml(editor, titulo, meta.icone)
   else if (formato === 'md')
-    conteudo = `# ${titulo}\n\n` + divisoresComTracos(await editor.blocksToMarkdownLossy(editor.document))
+    // o Markdown do BlockNote já sai sem U+FFFC; semObjeto garante (título e páginas antigas)
+    conteudo = semObjeto(
+      `# ${titulo}\n\n` + divisoresComTracos(await editor.blocksToMarkdownLossy(editor.document))
+    )
   else if (formato === 'txt') conteudo = [titulo, '='.repeat(Math.min(60, titulo.length)), '', ...textoSimples(editor.document)].join('\r\n')
   else conteudo = await documentoDocx(editor, titulo, meta.icone)
 

@@ -24,7 +24,8 @@
 
 ## 📦 Distribuição
 - [ ] Gerar instalador e portátil pelo GitHub Actions (no PC, o Smart App Control bloqueia o NSIS e o portátil sem assinatura)
-- [ ] Avaliar assinatura digital do .exe
+- [ ] Avaliar assinatura digital do .exe (passa a ser importante se o app for distribuído para outras pessoas: sem ela, o Windows SmartScreen e o Smart App Control avisam ou bloqueiam)
+- [ ] Atualização automática (electron-updater) pelo instalador, com Releases no GitHub: baixa só o que mudou e pergunta para reiniciar; o portátil continua manual
 
 ## 📥 Importação e anexos
 - [x] Importação do Notion com segurança: limites do zip, botão Cancelar e resumo do que falhou ou foi ignorado
@@ -64,7 +65,9 @@
 - [x] Recortar subpágina (Ctrl+X): fica tracejada na barra lateral até colar; colar em outra página move a subpágina; Esc cancela e devolve tudo ao lugar
 - [x] Botões ↶ ↷ (desfazer/refazer) e avisos com Desfazer na Lixeira, com animação suave de entrada e saída
 - [x] Desfazer por palavra (Ctrl+Z e ↶ apagam uma palavra por vez, como no Word)
-- [x] Menu "/" (e o de emoji ":") volta ao trocar de janela e voltar, já filtrado pelo que estava digitado; Esc fecha de vez
+- [x] Menu "/" (e o de emoji ":") volta ao trocar de janela e voltar, já filtrado pelo que estava digitado
+- [x] Esc no menu "/" e ":": o primeiro Esc fecha, mas continuar digitando no mesmo gatilho traz o menu de volta filtrado (só se houver itens, sem piscar); fecha de vez com um segundo Esc (o cursor fica no texto), espaço, cursor fora do gatilho ou item escolhido; Esc + trocar de janela não reabre sozinho
+- [x] Nenhum "OBJ" (U+FFFC) nos arquivos exportados: linha vazia sai como linha vazia no HTML/PDF, e o que é colado (texto do Chrome com imagens) entra sem esse caractere
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 
