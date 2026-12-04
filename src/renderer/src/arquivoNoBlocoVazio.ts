@@ -3,6 +3,8 @@ import type { BlockNoteEditor } from '@blocknote/core'
 import { FilePanelExtension } from '@blocknote/core/extensions'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { blocosSelecionados } from './selecaoBlocos'
+import { lerColagem, registrarAlternativa } from './imagensDaWeb'
+import { nomeDoEndereco } from './transformarEmImagem'
 
 /* =========================================================
    ARQUIVO SOLTO OU COLADO NUM BLOCO DE IMAGEM/ARQUIVO VAZIO PREENCHE ESSE BLOCO
@@ -14,6 +16,11 @@ import { blocosSelecionados } from './selecaoBlocos'
    colado com esse bloco selecionado), e de um tipo que o bloco aceita, vai para ESSE bloco,
    como o botão Upload do painel: só nome e url mudam (legenda, largura e cores ficam).
    Vários arquivos, bloco com conteúdo ou tipo que não combina: segue o normal do BlockNote.
+   - Colar o "Copiar imagem" de um site (HTML que é só uma <img src="https://..."> e, em geral,
+     o arquivo da imagem junto): o BlockNote colaria o HTML como uma imagem NOVA (o HTML vem
+     antes do arquivo na ordem dele). Aqui o link vai para ESSA imagem vazia (a legenda fica):
+     o download seguro guarda o original no cofre (imagensDaWeb.ts) e, se falhar, usa o
+     arquivo que veio junto, sem aviso. Só o HTML, sem arquivo: o link, como hoje.
    ========================================================= */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,7 +37,7 @@ const TIPOS_COLAR = [
 ]
 
 /** "image/*" aceita "image/gif"; ".pdf" aceita "x.pdf" */
-function aceita(arquivo: File, padroes: string[]): boolean {
+function aceita(arquivo: Pick<File, 'name' | 'type'>, padroes: string[]): boolean {
   return padroes.some((p) => {
     if (p.startsWith('.')) return arquivo.name.toLowerCase().endsWith(p.toLowerCase())
     const [a, b] = p.split('/')
@@ -44,7 +51,7 @@ function aceita(arquivo: File, padroes: string[]): boolean {
 function blocoVazioPara(
   editor: Editor,
   id: string | null | undefined,
-  arquivo: File
+  arquivo: Pick<File, 'name' | 'type'>
 ): string | null {
   const bloco = id ? editor.getBlock(id) : undefined
   if (!bloco) return null
@@ -101,8 +108,22 @@ function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
         // colar no editor (o evento vai para o elemento com o foco: o texto do editor)
         if (!editor.isEditable || !(e.target instanceof Node) || !view.dom.contains(e.target))
           return
-        const arquivo = arquivoUnico(e.clipboardData, true)
-        if (!arquivo) return
+        const dados = e.clipboardData
+        if (!dados) return
+        // o que o BlockNote colaria: o arquivo (só arquivo no colar) ou o HTML
+        const escolhido = TIPOS_COLAR.find((t) => dados.types.includes(t))
+        let arquivo: File | null = null
+        let link: string | null = null
+        if (escolhido === 'Files') {
+          arquivo = arquivoUnico(dados, true)
+        } else if (escolhido === 'text/html') {
+          // "Copiar imagem" de um site: o HTML é só uma imagem (+ o arquivo, em geral)
+          const c = lerColagem(dados)
+          if (!c.soUmaImagem || c.arquivos.length > 1) return
+          link = c.links[0] ?? null
+          arquivo = c.imagens.length === 1 && c.arquivos.length === 1 ? c.imagens[0] : null
+        }
+        if (!arquivo && !link) return
         // o bloco selecionado (seleção de bloco inteiro, como depois do Transformar em, ou o
         // cursor/seleção nele): um só. A seleção de bloco vem de selecaoBlocos (o getSelection
         // do BlockNote puxaria junto o bloco seguinte, onde a seleção termina)
@@ -111,11 +132,19 @@ function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
           ? emBloco
           : (editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block])
         if (blocos.length !== 1) return
-        const id = blocoVazioPara(editor, blocos[0].id, arquivo)
+        const id = blocoVazioPara(editor, blocos[0].id, arquivo ?? { name: '', type: 'image/*' })
         if (!id) return
         e.preventDefault()
         e.stopPropagation()
-        void preencher(editor, id, arquivo)
+        if (!link) {
+          if (arquivo) void preencher(editor, id, arquivo)
+          return
+        }
+        // o link vai para ESTE bloco (a legenda fica); a url nova é baixada para o cofre pelo
+        // imagensDaWeb.ts, que usa o arquivo do colar se o download falhar
+        if (arquivo) registrarAlternativa(link, arquivo)
+        editor.getExtension(FilePanelExtension)?.closeMenu()
+        editor.updateBlock(id, { props: { url: link, name: nomeDoEndereco(link) } })
       }
       document.addEventListener('drop', soltar, true)
       document.addEventListener('paste', colar, true)

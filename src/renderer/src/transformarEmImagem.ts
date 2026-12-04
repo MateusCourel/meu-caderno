@@ -33,7 +33,7 @@ export function motivoSemImagem(blocos: Bloco[]): string | null {
 }
 
 /** nome do arquivo no endereço ("…/fotos/gato.png" → "gato.png"), como no inserir por link */
-function nomeDoEndereco(url: string): string {
+export function nomeDoEndereco(url: string): string {
   try {
     const u = new URL(url)
     const ultimo = u.pathname.split('/').filter(Boolean).pop()
