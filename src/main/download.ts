@@ -244,6 +244,12 @@ function explicarErroDeRede(e: unknown): string {
   return 'falha de rede' + (codigo ? ` (${codigo})` : '')
 }
 
+/** extensão do arquivo no cofre para o tipo conferido pela assinatura ("image/svg+xml" → "svg").
+ *  A mesma na importação do Notion e na imagem colada: mesmos bytes = mesmo anexo. */
+export function extensaoDoTipo(tipo: string): string {
+  return tipo.split('/')[1]?.replace('svg+xml', 'svg') || 'img'
+}
+
 /* ---------------- download completo ---------------- */
 /** Baixa uma imagem com todas as conferências. Lança ErroDownload com o motivo em português.
  *  `sinal`: cancelar de fora (ex.: o usuário cancelou a importação). */

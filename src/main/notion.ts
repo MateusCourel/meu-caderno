@@ -6,7 +6,7 @@ import { join, posix } from 'path'
 import { randomBytes } from 'crypto'
 import { extrairZipSeguro, ErroCancelado } from './zipSeguro'
 import type { EntradaRecusada } from './zipSeguro'
-import { baixarImagemSegura } from './download'
+import { baixarImagemSegura, extensaoDoTipo } from './download'
 import { EXT_PERIGOSAS, extensaoDe } from './anexos'
 
 /* =========================================================
@@ -357,7 +357,7 @@ export function registrarNotion(
     if ('web' in img) {
       const r = await downloads.get(i)
       if (!r || !r.ok) return { falhou: true, url: img.web, motivo: r?.motivo ?? 'importação cancelada' }
-      const ext = r.tipo.split('/')[1]?.replace('svg+xml', 'svg') || 'img'
+      const ext = extensaoDoTipo(r.tipo)
       return { dados: await readFile(r.arquivo), tipo: r.tipo, nome: 'imagem-' + i + '.' + ext }
     }
     const arquivo = arquivos?.get(img.zip)

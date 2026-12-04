@@ -44,6 +44,7 @@ const api = {
   anexoGravarConvertido: (pedido: string, dados: Uint8Array | null) =>
     ipcRenderer.invoke('anexo:gravarConvertido', pedido, dados),
   mostrarSalvo: (caminho: string) => ipcRenderer.invoke('anexo:mostrarSalvo', caminho),
+  guardarImagemDaWeb: (url: string) => ipcRenderer.invoke('anexo:guardarDaWeb', url),
   buscaTextos: () => ipcRenderer.invoke('busca:textos'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')

@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import {
   useBlockNoteEditor,
   useComponentsContext,
@@ -6,6 +6,8 @@ import {
   usePortalElement
 } from '@blocknote/react'
 import { avisar, TEMPO_ERRO, TEMPO_MOVIDO } from './moverBlocos'
+import type { EditorView } from 'prosemirror-view'
+import { guardarLink, trocarUrl } from './imagensDaWeb'
 
 /* Botão ⬇ da barra da imagem e do bloco de arquivo: no lugar do padrão do BlockNote (que abria
    o arquivo com window.open), abre a janela "Salvar como…" do Windows e copia o anexo do cofre.
@@ -87,10 +89,34 @@ function opcoesDeFormato(url: string): { formato: Formato; nome: string; descric
   ]
 }
 
-async function salvarComo(b: BlocoComArquivo, formato?: Formato): Promise<void> {
-  const url = typeof b.props.url === 'string' ? b.props.url : ''
+/** imagem que acabou de ir para o cofre pelo ⬇ e tem menu de formato: o menu abre sozinho
+ *  quando o botão voltar a aparecer com a url nova (id do bloco) */
+let abrirMenuDe: string | null = null
+
+async function salvarComo(
+  b: BlocoComArquivo,
+  view: EditorView | undefined,
+  formato?: Formato
+): Promise<void> {
+  let url = typeof b.props.url === 'string' ? b.props.url : ''
+  if (b.type === 'image' && /^https?:\/\//i.test(url)) {
+    // imagem ainda na internet (página antiga, ou o download do colar falhou): guarda no cofre
+    // primeiro (download seguro), troca a url do bloco e segue o caminho normal. Nunca abre o
+    // navegador; se não der, o aviso explica o motivo.
+    const novo = await guardarLink(url)
+    if (!novo) return
+    if (EXT_CONVERTIVEL.test(novo)) {
+      // PNG/JPEG/WebP: o menu de formato abre quando o botão aparecer com a url nova. Marca
+      // ANTES de trocar: a troca já redesenha o botão
+      abrirMenuDe = b.id
+      if (!view || !trocarUrl(view, b.id, url, novo)) abrirMenuDe = null
+      return
+    }
+    if (view) trocarUrl(view, b.id, url, novo)
+    url = novo // GIF, SVG...: direto para a janela, no formato original
+  }
   if (!url.startsWith('cofre://anexo/')) {
-    // imagem ainda na internet (endereço http/https): o navegador do sistema cuida dela
+    // arquivo (não imagem) ainda na internet: o navegador do sistema cuida dele
     if (/^https?:\/\//i.test(url)) window.open(url)
     return
   }
@@ -137,14 +163,24 @@ export default function BotaoSalvarComo(): React.JSX.Element | null {
     (formato?: Formato) => {
       if (!bloco) return
       editor.focus()
-      void salvarComo(bloco, formato)
+      void salvarComo(bloco, editor.prosemirrorView, formato)
     },
     [bloco, editor]
   )
-  if (!bloco) return null
-  const url = String(bloco.props.url)
+  const url = bloco ? String(bloco.props.url) : ''
   // anexo que não é imagem, GIF, SVG...: o ⬇ abre direto a janela, no formato original
-  const comMenu = bloco.type === 'image' && EXT_CONVERTIVEL.test(url)
+  const comMenu = !!bloco && bloco.type === 'image' && EXT_CONVERTIVEL.test(url)
+  // imagem que o ⬇ acabou de guardar no cofre: abre o menu de formato (clique no próprio botão)
+  useEffect(() => {
+    if (!comMenu || !bloco || abrirMenuDe !== bloco.id) return
+    abrirMenuDe = null
+    const t = window.setTimeout(
+      () => document.querySelector<HTMLButtonElement>('button.botao-salvar-como')?.click(),
+      0
+    )
+    return () => window.clearTimeout(t)
+  }, [comMenu, bloco])
+  if (!bloco) return null
   const botao = (
     <C.FormattingToolbar.Button
       className="bn-button botao-salvar-como"

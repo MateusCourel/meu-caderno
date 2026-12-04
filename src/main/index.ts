@@ -12,7 +12,7 @@ import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
 import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
-import { baixarImagemSegura } from './download'
+import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
 import {
   abrirAnexo,
@@ -443,6 +443,38 @@ async function salvarAnexo(dados: Uint8Array, ext: string): Promise<string> {
   return url
 }
 
+/* imagem da internet colada/arrastada/inserida por link (ou o ⬇ numa imagem que ainda é link):
+   baixa com o download seguro (download.ts) e grava no cofre como anexo (nome = hash, como no
+   Notion). Nunca rejeita: o erro vira { ok: false, motivo } (motivo curto, em português).
+   O mesmo link pedido de novo enquanto baixa (colou duas vezes, ⬇ durante o download) espera
+   o mesmo download, sem acessar o site outra vez. */
+type ResultadoGuardar = { ok: true; url: string } | { ok: false; motivo: string }
+const guardandoDaWeb = new Map<string, Promise<ResultadoGuardar>>()
+
+function guardarImagemDaWeb(url: unknown): Promise<ResultadoGuardar> {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || url.length > 8192)
+    return Promise.resolve({ ok: false, motivo: 'só links http:// e https://' })
+  let p = guardandoDaWeb.get(url)
+  if (!p) {
+    p = (async (): Promise<ResultadoGuardar> => {
+      let baixada: { dados: Buffer; tipo: string }
+      try {
+        baixada = await baixarImagemSegura(url)
+      } catch (e) {
+        return { ok: false, motivo: e instanceof ErroDownload ? e.message : 'falha no download' }
+      }
+      try {
+        return { ok: true, url: await salvarAnexo(baixada.dados, extensaoDoTipo(baixada.tipo)) }
+      } catch (e) {
+        console.error('Imagem da internet não gravada no cofre', e)
+        return { ok: false, motivo: 'não deu para gravar no cofre' }
+      }
+    })().finally(() => guardandoDaWeb.delete(url))
+    guardandoDaWeb.set(url, p)
+  }
+  return p
+}
+
 function registrarIPC(): void {
   tratar('cofre:info', () => ({
     cofre: cofre(),
@@ -535,6 +567,8 @@ function registrarIPC(): void {
     gravarConvertido(pedido, dados)
   )
   tratar('anexo:mostrarSalvo', (_e, caminho: unknown) => mostrarSalvo(caminho))
+  // imagem da internet (http/https) colada, arrastada, inserida por link ou no ⬇: vai para o cofre
+  tratar('anexo:guardarDaWeb', (_e, url: unknown) => guardarImagemDaWeb(url))
 
   tratar('cofre:escolher', async () => {
     const r = await dialog.showOpenDialog(win!, {

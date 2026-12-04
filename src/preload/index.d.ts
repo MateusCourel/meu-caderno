@@ -158,6 +158,11 @@ declare global {
       ) => Promise<{ resultado: 'salvo'; caminho: string } | { resultado: 'erro' }>
       /** "Mostrar na pasta" de um arquivo que o "Salvar como…" acabou de gravar */
       mostrarSalvo: (caminho: string) => Promise<boolean>
+      /** imagem da internet (http/https): baixa com o download seguro e grava no cofre.
+       *  Devolve o endereço cofre://anexo/... ou o motivo curto da falha (nunca rejeita) */
+      guardarImagemDaWeb: (
+        url: string
+      ) => Promise<{ ok: true; url: string } | { ok: false; motivo: string }>
       buscaTextos: () => Promise<Record<string, string>>
     }
   }

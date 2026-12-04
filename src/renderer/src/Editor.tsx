@@ -17,6 +17,7 @@ import { extensoesCodigo, schema } from './codigo'
 import { linhaDepoisDoDivisor } from './divisor'
 import { vigiaBlocoPagina } from './acoesPagina'
 import { desfazerPorPalavra } from './desfazerPorPalavra'
+import { imagensDaWeb } from './imagensDaWeb'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -82,12 +83,14 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
     // + bloco "Página" que sai da página manda a subpágina para a Lixeira; recortar só marca (acoesPagina.ts)
     // + Ctrl+Z por palavra, não por tempo (desfazerPorPalavra.ts)
+    // + imagem da internet colada/arrastada/inserida por link vai para o cofre (imagensDaWeb.ts)
     extensions: [
       ...extensoesCodigo,
       selecaoDeBlocos(),
       linhaDepoisDoDivisor(),
       vigiaBlocoPagina(),
-      desfazerPorPalavra()
+      desfazerPorPalavra(),
+      imagensDaWeb()
     ],
     initialContent: inicial,
     dictionary: pt,

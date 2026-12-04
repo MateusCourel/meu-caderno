@@ -40,7 +40,11 @@
 - [x] Salvar GIF/SVG: outra extensão digitada no nome é trocada pela do formato original (o arquivo nunca sai com extensão errada)
 - [ ] Imagem BMP/AVIF no cofre: o menu do ⬇ só oferece PNG, JPEG e WebP (falta a opção "formato original")
 - [ ] Botão "Importar" na página: trazer imagens, arquivos e textos (.txt, .md, .docx) para dentro da página
-- [ ] Botão ⬇ de imagem que ainda está na internet (endereço http): hoje abre no navegador; poderia salvar direto
+- [x] Botão ⬇ de imagem que ainda está na internet (endereço http): guarda no cofre (download seguro), troca o endereço do bloco e segue o fluxo normal (menu PNG/JPEG/WebP; GIF/SVG direto); nunca abre o navegador; se falhar, aviso com o motivo
+- [x] Imagem da internet colada é guardada no cofre: colar, arrastar ou inserir por URL baixa com o download seguro e troca o link por cofre://anexo (GIF continua animado); a troca não vira um passo do Ctrl+Z; se falhar, o link fica e aparece o aviso com o motivo
+- [ ] Imagem da internet colada: se a página for fechada antes de o download terminar, o bloco fica com o link (o ⬇ guarda depois); páginas antigas não são convertidas sozinhas
+- [ ] Bloco de arquivo, vídeo ou áudio com endereço http: o ⬇ ainda abre no navegador (o download seguro só aceita imagens)
+- [ ] Imagem colada como data: (base64 dentro do HTML) não vai para o cofre
 - [ ] Importar do Notion arquivo que aparece sem link (só o nome numa linha)
 - [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown
 
