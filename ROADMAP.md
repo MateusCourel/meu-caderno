@@ -45,6 +45,8 @@
 - [ ] Imagem da internet colada: se a página for fechada antes de o download terminar, o bloco fica com o link (o ⬇ guarda depois); páginas antigas não são convertidas sozinhas
 - [ ] Bloco de arquivo, vídeo ou áudio com endereço http: o ⬇ ainda abre no navegador (o download seguro só aceita imagens)
 - [ ] Imagem colada como data: (base64 dentro do HTML) não vai para o cofre
+- [x] Imagem que não carrega (link sem internet, download que falhou, arquivo que sumiu do cofre) vira o cartão "🖼 Imagem indisponível" com o motivo, "Tentar de novo" (só links) e "Remover" (Ctrl+Z traz de volta); endereço só na dica do mouse; exportar HTML/PDF sai "🖼 Imagem indisponível" no lugar
+- [ ] Cartão "Imagem indisponível": no Word (.docx) a imagem que não carrega some sem aviso (só a legenda fica)
 - [ ] Importar do Notion arquivo que aparece sem link (só o nome numa linha)
 - [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown
 
@@ -62,6 +64,7 @@
 - [x] Recortar subpágina (Ctrl+X): fica tracejada na barra lateral até colar; colar em outra página move a subpágina; Esc cancela e devolve tudo ao lugar
 - [x] Botões ↶ ↷ (desfazer/refazer) e avisos com Desfazer na Lixeira, com animação suave de entrada e saída
 - [x] Desfazer por palavra (Ctrl+Z e ↶ apagam uma palavra por vez, como no Word)
+- [x] Menu "/" (e o de emoji ":") volta ao trocar de janela e voltar, já filtrado pelo que estava digitado; Esc fecha de vez
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 

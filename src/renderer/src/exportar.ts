@@ -20,6 +20,7 @@ import {
 
 import { corDoTextoExterna, EMOJI_PADRAO, FUNDOS_DESTAQUE } from './destaqueBase'
 import { lerIndice, linkDoArquivo, situacaoDaPagina } from './subpaginas'
+import { ATRIBUTO_INDISPONIVEL } from './imagemIndisponivel'
 
 export type Formato = 'pdf' | 'docx' | 'md' | 'html' | 'txt'
 
@@ -98,6 +99,21 @@ async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: str
     nome.className = 'arquivo'
     nome.textContent = '📎 ' + (a.textContent || 'arquivo')
     a.replaceWith(nome)
+  })
+  // imagem que não carrega no app (cartão "Imagem indisponível", imagemIndisponivel.ts): sai
+  // como texto, sem ícone quebrado no arquivo
+  const indisponiveis = new Set<string>()
+  editor.domElement?.querySelectorAll(`[${ATRIBUTO_INDISPONIVEL}]`).forEach((el) => {
+    const id = el.closest('[data-id]')?.getAttribute('data-id')
+    const url = id ? (editor.getBlock(id)?.props as { url?: unknown } | undefined)?.url : undefined
+    if (typeof url === 'string' && url) indisponiveis.add(url)
+  })
+  dom.querySelectorAll('img').forEach((img) => {
+    if (!indisponiveis.has(img.getAttribute('src') ?? '')) return
+    const aviso = dom.createElement('p')
+    aviso.className = 'arquivo'
+    aviso.textContent = '🖼 Imagem indisponível'
+    img.replaceWith(aviso)
   })
   const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')

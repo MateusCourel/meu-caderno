@@ -1244,3 +1244,21 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 .bn-editor .bn-block-content[data-content-type='file'] .bn-file-name-with-icon:hover .bn-file-name {
   text-decoration: underline;
 }
+
+/* imagem que não carrega (link sem internet, download que falhou, arquivo que sumiu do cofre):
+   cartão discreto no lugar do ícone quebrado e do texto alternativo (imagemIndisponivel.ts) */
+[data-imagem-indisponivel] .bn-visual-media-wrapper { display: none; }
+.imagem-indisponivel {
+  display: flex; flex-direction: column; gap: 2px; width: min(360px, 100%);
+  padding: 12px 14px; border: 1px dashed var(--borda); border-radius: 8px;
+  background: var(--hover); color: var(--texto); font-size: 14px; cursor: default; user-select: none;
+}
+.imagem-indisponivel-titulo { font-weight: 600; }
+.imagem-indisponivel-motivo { color: var(--sutil); font-size: 12.5px; }
+.imagem-indisponivel-acoes { display: flex; gap: 6px; margin-top: 8px; }
+.imagem-indisponivel-acoes button {
+  border: 1px solid var(--borda); background: var(--modal); color: var(--texto); font: inherit;
+  font-size: 12.5px; padding: 3px 10px; border-radius: 6px; cursor: pointer;
+}
+.imagem-indisponivel-acoes button:hover { background: var(--hover); }
+.imagem-indisponivel-acoes button:disabled { opacity: 0.6; cursor: default; }

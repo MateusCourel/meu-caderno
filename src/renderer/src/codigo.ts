@@ -5,6 +5,7 @@ import { abrirMenuLinguagem, fecharMenuLinguagem } from './menuLinguagem'
 import { blocoDivisor } from './divisor'
 import { criarBlocoDestaque } from './destaque'
 import { criarBlocoPagina } from './pagina'
+import { blocoImagem } from './imagemIndisponivel'
 import type { OpcaoLinguagem } from './menuLinguagem'
 
 /* =========================================================
@@ -243,6 +244,7 @@ const blocoCodigo: typeof base = {
 const blocos = {
   ...defaultBlockSpecs,
   codeBlock: blocoCodigo,
+  image: blocoImagem, // imagem que não carrega vira um cartão (imagemIndisponivel.ts)
   divider: blocoDivisor, // "---" só vira divisor numa linha vazia (divisor.ts)
   callout: criarBlocoDestaque(), // Destaque (callout do Notion), destaque.tsx
   pagina: criarBlocoPagina() // Página (subpágina), pagina.ts
