@@ -20,6 +20,7 @@ import { desfazerPorPalavra } from './desfazerPorPalavra'
 import { imagensDaWeb } from './imagensDaWeb'
 import { reabrirMenuSugestao } from './reabrirMenuSugestao'
 import { limparColagem } from './limparColagem'
+import { arquivoNoBlocoVazio } from './arquivoNoBlocoVazio'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -86,8 +87,9 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
     // + bloco "Página" que sai da página manda a subpágina para a Lixeira; recortar só marca (acoesPagina.ts)
     // + Ctrl+Z por palavra, não por tempo (desfazerPorPalavra.ts)
     // + imagem da internet colada/arrastada/inserida por link vai para o cofre (imagensDaWeb.ts)
-    // + menus "/" e ":" reabrem depois de trocar de janela e do primeiro Esc (reabrirMenuSugestao.ts)
+    // + menus "/" e ":" reabrem depois de trocar de janela; Esc fecha de vez (reabrirMenuSugestao.ts)
     // + o que é colado/solto entra sem U+FFFC, o "OBJ" (limparColagem.ts)
+    // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
     extensions: [
       ...extensoesCodigo,
       selecaoDeBlocos(),
@@ -96,7 +98,8 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
       desfazerPorPalavra(),
       imagensDaWeb(),
       reabrirMenuSugestao(),
-      limparColagem()
+      limparColagem(),
+      arquivoNoBlocoVazio()
     ],
     initialContent: inicial,
     dictionary: pt,

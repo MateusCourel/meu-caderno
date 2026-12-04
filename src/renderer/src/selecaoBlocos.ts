@@ -68,6 +68,12 @@ type Bloco = Block<any, any, any>
 const MENUS = '.bn-drag-handle-menu, .bn-menu-dropdown, [data-menu-dropdown]'
 /** lugares fora do texto que não tiram a seleção: os ⠿ e a barra dos blocos selecionados */
 const SOLTOS = '.bn-side-menu, .barra-selecao'
+/** painel de arquivo do BlockNote (Upload/Incorporar): clicar nele também não tira a seleção.
+ *  O painel fecha a qualquer mudança de seleção: tirar a seleção no mousedown fazia o botão
+ *  "Upload de imagem" sumir antes do mouseup, e o clique (que abre a janela de escolher
+ *  arquivo) não acontecia. Só vale para o clique: as teclas digitadas no painel (o campo do
+ *  link) continuam sendo do painel, nunca atalhos dos blocos selecionados */
+const PAINEL_ARQUIVO = '.bn-panel'
 
 /** seleção de bloco inteiro: a "multiple-node" do BlockNote ou um nó de bloco selecionado */
 export function ehSelecaoDeBlocos(sel: Selection): boolean {
@@ -890,7 +896,7 @@ export const selecaoDeBlocos = createExtension(({ editor }: { editor: Editor }) 
       const view = editor.prosemirrorView
       const alvo = e.target instanceof Element ? e.target : null
       if (!view || !alvo || view.dom.contains(alvo)) return
-      if (alvo.closest(MENUS + ', ' + SOLTOS)) return
+      if (alvo.closest(MENUS + ', ' + SOLTOS + ', ' + PAINEL_ARQUIVO)) return
       ultimoCliqueFora = performance.now()
       limparSelecao(editor)
     }
