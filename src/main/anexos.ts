@@ -163,21 +163,35 @@ async function copiar(arq: string, destino: string): Promise<ResultadoSalvarComo
   return { resultado: 'salvo', caminho: destino }
 }
 
+/** extensão do arquivo salvo em cada formato */
+const EXT_DO_FORMATO: Record<FormatoImagem, string> = { png: 'png', jpeg: 'jpg', webp: 'webp' }
+const formatoValido = (f: unknown): FormatoImagem | null =>
+  f === 'png' || f === 'jpeg' || f === 'webp' ? f : null
+
+/** formato: o que a pessoa escolheu no menu do ⬇ (imagem). A janela abre com o nome nessa
+ *  extensão e só o filtro dele; sem formato, oferece os três (PNG primeiro). */
 export async function salvarAnexoComo(
   pasta: string,
   url: unknown,
   nome: unknown,
-  janela: BrowserWindow | null
+  janela: BrowserWindow | null,
+  formatoPedido?: unknown
 ): Promise<ResultadoSalvarComo> {
   const arq = arquivoDoAnexo(pasta, url)
   if (!arq || !existsSync(arq)) return { resultado: 'naoEncontrado' }
   const ext = extensaoDe(arq)
   const converte = EXT_CONVERTIVEL.has(ext)
+  const escolhido = converte ? formatoValido(formatoPedido) : null
+  const extSugerida = converte ? EXT_DO_FORMATO[escolhido ?? 'png'] : ext
+  const filtroDoFormato = (f: FormatoImagem): Electron.FileFilter[] =>
+    FILTROS_IMAGEM.filter((x) => x.extensions.includes(EXT_DO_FORMATO[f]))
   const opcoes: Electron.SaveDialogOptions = {
     title: 'Salvar como',
-    defaultPath: join(app.getPath('downloads'), nomeParaSalvar(nome, converte ? 'png' : ext)),
+    defaultPath: join(app.getPath('downloads'), nomeParaSalvar(nome, extSugerida)),
     filters: converte
-      ? FILTROS_IMAGEM
+      ? escolhido
+        ? filtroDoFormato(escolhido)
+        : FILTROS_IMAGEM
       : ext
         ? [
             { name: ext.toUpperCase(), extensions: [ext] },
@@ -187,16 +201,23 @@ export async function salvarAnexoComo(
   }
   const r = await (janela ? dialog.showSaveDialog(janela, opcoes) : dialog.showSaveDialog(opcoes))
   if (r.canceled || !r.filePath) return { resultado: 'cancelado' }
-  let destino = resolve(r.filePath)
+  let destino = resolve(r.filePath).replace(/[.\s]+$/, '')
   if (!converte) {
-    if (ext && !extname(destino)) destino += '.' + ext // digitou o nome sem extensão
+    const digitada = extensaoDe(destino)
+    if (EXT_IMAGEM.has(ext) && digitada !== ext) {
+      // GIF, SVG...: salvos só no formato original. Outra extensão de imagem digitada é trocada
+      // pela certa ("animada.png" → "animada.gif"); qualquer outra ganha a certa no fim
+      if (EXT_IMAGEM.has(digitada)) destino = destino.slice(0, -(digitada.length + 1))
+      destino += '.' + ext
+    } else if (ext && !extname(destino)) destino += '.' + ext // digitou o nome sem extensão
     return copiar(arq, destino)
   }
-  // imagem: formato pela extensão; sem extensão (ou outra qualquer) = PNG, o padrão
+  // imagem: vale a extensão digitada (.png, .jpg, .jpeg, .webp); sem ela (ou outra qualquer),
+  // o formato escolhido no menu (ou PNG, o padrão)
   let formato = FORMATO_DA_EXT[extensaoDe(destino)]
   if (!formato) {
-    formato = 'png'
-    destino += '.png'
+    formato = escolhido ?? 'png'
+    destino += '.' + EXT_DO_FORMATO[formato]
   }
   if (formato === FORMATO_DA_EXT[ext]) return copiar(arq, destino) // mesmo formato: cópia exata
   for (const [id, p] of pedidos) if (p.expira < Date.now()) pedidos.delete(id)

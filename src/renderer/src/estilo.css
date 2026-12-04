@@ -677,6 +677,9 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 :is(.aviso-mover, .aviso-mover-fantasma) .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
 .aviso-mover-sep { color: var(--sutil); margin: 0 -6px; }
 .aviso-mover .aviso-mover-pasta { white-space: nowrap; }
+/* menu "Salvar imagem como" do ⬇: PNG (o padrão) em destaque */
+.menu-formato-imagem .formato-padrao { font-weight: 600; }
+.menu-formato-imagem .mantine-Menu-item b { font-weight: 700; }
 
 /* barra dos blocos selecionados (BarraSelecao.tsx): mesmo visual do aviso, embaixo e no meio
    da área da página; fica abaixo do aviso (z-index) e o componente a sobe quando ele aparece */

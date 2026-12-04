@@ -39,7 +39,8 @@ const api = {
   anexoLer: (url: string) => ipcRenderer.invoke('anexo:ler', url),
   anexoAbrir: (url: string) => ipcRenderer.invoke('anexo:abrir', url),
   anexoMostrar: (url: string) => ipcRenderer.invoke('anexo:mostrar', url),
-  anexoSalvarComo: (url: string, nome: string) => ipcRenderer.invoke('anexo:salvarComo', url, nome),
+  anexoSalvarComo: (url: string, nome: string, formato?: 'png' | 'jpeg' | 'webp') =>
+    ipcRenderer.invoke('anexo:salvarComo', url, nome, formato),
   anexoGravarConvertido: (pedido: string, dados: Uint8Array | null) =>
     ipcRenderer.invoke('anexo:gravarConvertido', pedido, dados),
   mostrarSalvo: (caminho: string) => ipcRenderer.invoke('anexo:mostrarSalvo', caminho),

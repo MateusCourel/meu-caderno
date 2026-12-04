@@ -36,7 +36,10 @@
 - [x] Busca: o trecho mostra o termo inteiro (ex.: base_vendas)
 - [x] Bloco de arquivo: só o ícone e o nome abrem o arquivo; clicar ao lado só seleciona o bloco (para usar a barra)
 - [x] Salvar imagem escolhendo o formato: PNG (padrão), JPEG (fundo branco onde era transparente) ou WebP; GIF e SVG só no formato original; o arquivo do cofre não muda
-- [ ] Salvar GIF/SVG: se a pessoa digitar outra extensão no nome (ex.: .png), o arquivo sai com o conteúdo original e a extensão errada; avisar ou corrigir a extensão
+- [x] Menu de formato no botão ⬇ da imagem (PNG em destaque, JPEG, WebP): a janela do Windows abre já com o nome na extensão escolhida e só o filtro dela; Esc, clicar fora ou trocar de bloco fecham; funciona com setas + Enter
+- [x] Salvar GIF/SVG: outra extensão digitada no nome é trocada pela do formato original (o arquivo nunca sai com extensão errada)
+- [ ] Imagem BMP/AVIF no cofre: o menu do ⬇ só oferece PNG, JPEG e WebP (falta a opção "formato original")
+- [ ] Botão "Importar" na página: trazer imagens, arquivos e textos (.txt, .md, .docx) para dentro da página
 - [ ] Botão ⬇ de imagem que ainda está na internet (endereço http): hoje abre no navegador; poderia salvar direto
 - [ ] Importar do Notion arquivo que aparece sem link (só o nome numa linha)
 - [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown

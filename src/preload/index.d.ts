@@ -142,7 +142,9 @@ declare global {
       /** botão ⬇: janela "Salvar como…" e cópia do anexo (nunca abre o arquivo) */
       anexoSalvarComo: (
         url: string,
-        nome: string
+        nome: string,
+        /** imagem: formato escolhido no menu do ⬇ (só esse filtro na janela) */
+        formato?: 'png' | 'jpeg' | 'webp'
       ) => Promise<
         | { resultado: 'salvo'; caminho: string }
         /** imagem em outro formato: converter e mandar os bytes com anexoGravarConvertido */

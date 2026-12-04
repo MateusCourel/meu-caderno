@@ -527,8 +527,8 @@ function registrarIPC(): void {
   tratar('anexo:abrir', (_e, url: unknown) => abrirAnexo(dirAnexos(), url))
   tratar('anexo:mostrar', (_e, url: unknown) => mostrarAnexo(dirAnexos(), url))
   // botão ⬇ da imagem e do bloco de arquivo: copia para onde a pessoa escolher (nunca abre)
-  tratar('anexo:salvarComo', (_e, url: unknown, nome: unknown) =>
-    salvarAnexoComo(dirAnexos(), url, nome, win)
+  tratar('anexo:salvarComo', (_e, url: unknown, nome: unknown, formato?: unknown) =>
+    salvarAnexoComo(dirAnexos(), url, nome, win, formato)
   )
   // imagem salva em outro formato: a interface converte e manda os bytes (o caminho fica aqui)
   tratar('anexo:gravarConvertido', (_e, pedido: unknown, dados: unknown) =>
