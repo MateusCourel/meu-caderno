@@ -66,7 +66,11 @@
 - [x] Botões ↶ ↷ (desfazer/refazer) e avisos com Desfazer na Lixeira, com animação suave de entrada e saída
 - [x] Desfazer por palavra (Ctrl+Z e ↶ apagam uma palavra por vez, como no Word)
 - [x] Menu "/" (e o de emoji ":") volta ao trocar de janela e voltar, já filtrado pelo que estava digitado
-- [x] Esc no menu "/" e ":": o primeiro Esc fecha, mas continuar digitando no mesmo gatilho traz o menu de volta filtrado (só se houver itens, sem piscar); fecha de vez com um segundo Esc (o cursor fica no texto), espaço, cursor fora do gatilho ou item escolhido; Esc + trocar de janela não reabre sozinho
+- [x] Esc no menu "/" e ":" fecha de vez naquele gatilho (é o Esc normal do BlockNote): continuar digitando só escreve o texto ("/imag" + Esc + "em" = "/imagem", sem menu; Enter depois cria linha nova); para o menu de novo, digita-se outro "/". Trocar de janela SEM Esc continua reabrindo o menu filtrado a cada letra (fechado, sem piscar, se não houver itens)
+- [x] Imagem no Transformar em (menu dos ⠿; na barra de seleção aparece desativada, "Só para um bloco"): texto que é só um endereço http/https vira imagem com esse endereço (guardada no cofre); outro texto vira imagem vazia com o painel Upload/Incorporar aberto e o texto na legenda; bloco vazio vira imagem vazia; filhos continuam filhos; um Ctrl+Z devolve o texto. Desativada (com o motivo) para vários blocos e para bloco de código
+- [ ] Transformar em → Imagem: a legenda guarda só o texto puro (negrito, cor e links do texto se perdem; o Ctrl+Z devolve tudo)
+- [ ] Transformar em → Imagem: endereço que não é imagem (uma página da web) vira o cartão "Imagem indisponível" com o aviso; avaliar checar o tipo antes de transformar
+- [ ] "Imagem" também no seletor "Parágrafo ▾" da barra de formatação (hoje só no ⠿)
 - [x] Nenhum "OBJ" (U+FFFC) nos arquivos exportados: linha vazia sai como linha vazia no HTML/PDF, e o que é colado (texto do Chrome com imagens) entra sem esse caractere
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)

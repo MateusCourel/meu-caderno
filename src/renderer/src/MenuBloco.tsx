@@ -17,7 +17,8 @@ import {
   textoParaCopiar,
   transformar
 } from './acoesBloco'
-import { Icone, ItensCor } from './itensBloco'
+import { Icone, IconeImagem, ItensCor } from './itensBloco'
+import { motivoSemImagem, transformarEmImagem } from './transformarEmImagem'
 import { pedirMoverPara } from './moverBlocos'
 import { excluirBlocosEPaginas, podeVirarPagina, transformarEmPagina } from './acoesPagina'
 import { IconePagina } from './blocoPagina'
@@ -48,11 +49,14 @@ import {
 type Editor = BlockNoteEditor<any, any, any>
 type Bloco = Block<any, any, any>
 
-/** blocos em que as ações valem: os selecionados como bloco, se o ⠿ for de um deles;
- *  senão a seleção de texto (se incluir o bloco do ⠿); senão só ele */
+/** blocos em que as ações valem: os selecionados como bloco, se o ⠿ for de um deles (o ⠿ de
+ *  um bloco FORA da seleção de blocos vale só para ele: o fim da seleção encosta no começo do
+ *  bloco seguinte e não pode puxá-lo junto); senão a seleção de texto (se incluir o bloco do
+ *  ⠿); senão só ele */
 function alvosDoMenu(editor: Editor, bloco: Bloco): Bloco[] {
   const emBloco = blocosSelecionados(editor)
-  return emBloco.some((b) => b.id === bloco.id) ? emBloco : blocosAlvo(editor, bloco)
+  if (emBloco.length) return emBloco.some((b) => b.id === bloco.id) ? emBloco : [bloco]
+  return blocosAlvo(editor, bloco)
 }
 
 /** "Título 1" e "titulo 1" casam; ignora acentos e maiúsculas */
@@ -97,6 +101,8 @@ interface Acao {
   busca?: string
   /** à direita: atalho ou o grupo ("Transformar em") */
   dica?: string
+  /** à direita, no lugar da dica, com a ação desativada: o motivo ("Só para um bloco") */
+  motivo?: string
   icone: React.ReactNode
   classe?: string
   checked?: boolean
@@ -116,7 +122,7 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
   useEffect(() => {
     const b = editor.getBlock(idBloco)
     if (b && !blocosSelecionados(editor).some((x) => x.id === b.id))
-      selecionarBlocos(editor, blocosAlvo(editor, b))
+      selecionarBlocos(editor, alvosDoMenu(editor, b))
     return () => focarDepoisDoMenu(editor)
   }, [editor, idBloco])
 
@@ -162,6 +168,17 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
           icone: <IconePagina size={16} />,
           disabled: !podeVirarPagina(alvos()),
           executar: () => void transformarEmPagina(editor, alvos())
+        },
+        {
+          // um bloco de texto vira imagem (o texto vira a legenda ou o endereço da imagem)
+          chave: 'tipo-imagem',
+          nome: 'Imagem',
+          busca: 'transformar em virar tipo imagem foto figura',
+          dica: 'Transformar em',
+          icone: <IconeImagem />,
+          motivo: motivoSemImagem(alvos()) ?? undefined,
+          disabled: !!motivoSemImagem(alvos()),
+          executar: () => transformarEmImagem(editor, bloco)
         }
       ]
     : []
@@ -234,7 +251,13 @@ function ConteudoMenu({ bloco }: { bloco: Bloco }): React.JSX.Element {
       disabled={a.disabled}
       onClick={a.executar}
     >
-      {a.dica ? <Rotulo texto={a.nome} atalho={a.dica} /> : a.nome}
+      {a.disabled && a.motivo ? (
+        <Rotulo texto={a.nome} atalho={a.motivo} />
+      ) : a.dica ? (
+        <Rotulo texto={a.nome} atalho={a.dica} />
+      ) : (
+        a.nome
+      )}
     </M.Item>
   )
 

@@ -5,25 +5,23 @@ import type { EditorView } from 'prosemirror-view'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 
 /* =========================================================
-   MENUS DE SUGESTÃO ("/" e o de emoji ":"): QUANDO FECHAM E QUANDO VOLTAM
-   O BlockNote fecha o menu ao perder o foco (Alt+Tab) e no Esc, e depois só abre de novo se
-   o gatilho for digitado outra vez. Aqui o menu volta, filtrado pelo texto inteiro depois do
-   gatilho ("/imag" + "em" → busca "imagem"), desde que o cursor continue no mesmo bloco, no
-   fim do gatilho, sem espaço no meio:
-   - fechou por perder o foco: volta ao voltar para a janela ou ao continuar digitando;
-   - fechou com o PRIMEIRO Esc: volta só se continuar digitando (voltar para a janela não);
-   - fecha de vez (não volta mais nesse gatilho): um SEGUNDO Esc (que só fecha: o cursor fica
-     no texto para continuar escrevendo), um espaço, o cursor sair do gatilho, escolher um
-     item, ou o menu fechar sozinho por não ter resultados.
-   Se o texto não bate com nenhum item, o menu continua fechado (não pisca a cada letra).
+   MENUS DE SUGESTÃO ("/" e o de emoji ":") VOLTAM DEPOIS DE TROCAR DE JANELA
+   O BlockNote fecha o menu quando o editor perde o foco (Alt+Tab) e só abre de novo se o
+   gatilho for digitado outra vez. Aqui, se o menu fechou SÓ por perder o foco, ele volta ao
+   voltar para a janela ou ao continuar digitando, filtrado pelo texto inteiro depois do
+   gatilho ("/ima" + "gem" → busca "imagem"), desde que o cursor continue no mesmo bloco, no
+   fim do gatilho, sem espaço no meio. Se o texto não bate com nenhum item, o menu continua
+   fechado (não pisca a cada letra).
+   - Esc fecha DE VEZ naquele gatilho (é o Esc normal do BlockNote): continuar digitando só
+     escreve o texto ("/imag" + Esc + "em" = "/imagem", sem menu). Para o menu de novo,
+     digita-se o "/" outra vez. Também fecham de vez: espaço, cursor fora do gatilho, item
+     escolhido e o menu fechar sozinho por não ter resultados.
    O texto nunca muda: reabrir é só mexer na seleção (vai para logo depois do gatilho com a
    meta "abrir o menu" e volta para onde estava) — nada de inserir outro "/".
    ========================================================= */
 
 /** chave do plugin do menu de sugestões do BlockNote (não é exportada; a meta usa o nome) */
 const CHAVE_SUGESTAO = 'SuggestionMenuPlugin$'
-/** Esc apertado há menos que isso quando o menu fechou = fechou pelo Esc */
-const JANELA_ESC = 500
 
 /** o que o plugin do BlockNote guarda enquanto o menu está aberto (só o que usamos) */
 interface EstadoSugestao {
@@ -33,15 +31,13 @@ interface EstadoSugestao {
   queryStartPos: () => number
 }
 
-/** menu fechado que ainda pode voltar */
+/** menu que fechou por perder o foco e pode voltar */
 interface Lembrado {
   gatilho: string
   /** posição do gatilho no documento (acompanha as mudanças) */
   pos: number
   apagaGatilho: boolean
   ignoraTamanho: boolean
-  /** 'foco': fechou ao perder o foco (volta ao voltar); 'esc': primeiro Esc (só digitando) */
-  modo: 'foco' | 'esc'
 }
 
 function estadoSugestao(state: EditorState): EstadoSugestao | undefined {
@@ -121,7 +117,6 @@ function pluginReabrirMenu(
 ): Plugin {
   let lembrado: Lembrado | null = null
   let tentar = false
-  let ultimoEsc = -Infinity
 
   const olhar = (trs: readonly Transaction[], velho: EditorState, novo: EditorState): void => {
     if (lembrado)
@@ -133,18 +128,19 @@ function pluginReabrirMenu(
       return
     }
     if (antes) {
-      // fechou agora. Meta null = fechado pelo BlockNote: Esc, item escolhido ou sem resultados
+      // fechou agora: só lembra se foi por perder o foco. Meta null = fechado pelo BlockNote
+      // (Esc, item escolhido ou sem resultados): fecha de vez
       const fechadoPeloMenu = trs.some((tr) => tr.getMeta(CHAVE_SUGESTAO) === null)
       const perdeuFoco = trs.some((tr) => tr.getMeta('blur'))
-      const foiEsc = fechadoPeloMenu && performance.now() - ultimoEsc < JANELA_ESC
-      const modo = perdeuFoco && !fechadoPeloMenu ? 'foco' : foiEsc ? 'esc' : null
-      lembrado = modo && {
-        gatilho: antes.triggerCharacter,
-        pos: antes.queryStartPos() - antes.triggerCharacter.length,
-        apagaGatilho: antes.deleteTriggerCharacter,
-        ignoraTamanho: !!antes.ignoreQueryLength,
-        modo
-      }
+      lembrado =
+        perdeuFoco && !fechadoPeloMenu
+          ? {
+              gatilho: antes.triggerCharacter,
+              pos: antes.queryStartPos() - antes.triggerCharacter.length,
+              apagaGatilho: antes.deleteTriggerCharacter,
+              ignoraTamanho: !!antes.ignoreQueryLength
+            }
+          : null
       return
     }
     if (!lembrado) return
@@ -153,9 +149,8 @@ function pluginReabrirMenu(
       lembrado = null
       return
     }
-    // continuar digitando reabre (nos dois modos); voltar o foco só depois de perder o foco
-    if (trs.some((tr) => tr.docChanged)) tentar = true
-    if (lembrado.modo === 'foco' && trs.some((tr) => tr.getMeta('focus'))) tentar = true
+    // voltar para a janela ou continuar digitando: tenta reabrir (letra por letra)
+    if (trs.some((tr) => tr.docChanged || tr.getMeta('focus'))) tentar = true
   }
 
   return new Plugin({
@@ -165,22 +160,10 @@ function pluginReabrirMenu(
       return null
     },
     view: (view) => {
-      // Esc: com o menu aberto é o primeiro (fecha, mas digitar traz de volta); com o menu
-      // fechado e ainda lembrado, é o segundo: fecha de vez. Fase de captura no documento:
-      // roda antes do teclado do menu (que fecha o menu nesse mesmo Esc)
+      // Esc com o menu ainda fechado (voltou para a janela e o texto não tinha itens): também
+      // fecha de vez. Só esquece o gatilho; o Esc segue normal para o BlockNote
       const aoTeclar = (e: KeyboardEvent): void => {
-        if (e.key !== 'Escape' || !view.hasFocus()) return
-        if (estadoSugestao(view.state)) {
-          ultimoEsc = performance.now()
-          return
-        }
-        if (lembrado?.modo !== 'esc' || !aindaNoGatilho(view.state, lembrado)) return
-        // segundo Esc no mesmo gatilho: fecha de vez e é "gasto" aqui. Sem isso o BlockNote
-        // tiraria o foco do editor (Esc sem menu aberto) e não daria para continuar escrevendo
-        // o texto ("/imagem" literal). Um terceiro Esc volta a ser o Esc normal
-        lembrado = null
-        e.preventDefault()
-        e.stopImmediatePropagation()
+        if (e.key === 'Escape' && view.hasFocus()) lembrado = null
       }
       document.addEventListener('keydown', aoTeclar, true)
       return {
@@ -203,7 +186,7 @@ function pluginReabrirMenu(
   })
 }
 
-/** extensão do editor: "/" e ":" voltam depois de trocar de janela e depois do primeiro Esc */
+/** extensão do editor: "/" e ":" voltam depois de trocar de janela (Esc fecha de vez) */
 export const reabrirMenuSugestao = createExtension(({ editor }) => ({
   key: 'reabrirMenuSugestao',
   prosemirrorPlugins: [

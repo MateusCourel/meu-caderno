@@ -1,11 +1,18 @@
+import { cloneElement, isValidElement, useMemo } from 'react'
 import type { Block, BlockNoteEditor } from '@blocknote/core'
-import { useBlockNoteEditor, useComponentsContext, useDictionary } from '@blocknote/react'
+import {
+  getDefaultReactSlashMenuItems,
+  useBlockNoteEditor,
+  useComponentsContext,
+  useDictionary
+} from '@blocknote/react'
 import { aceitaCor, aplicarCor, CORES, ehDoTipo, opcoesComIcone, transformar } from './acoesBloco'
 import type { TipoCor } from './acoesBloco'
 import { acaoConverterEmCodigo, textoDoBloco } from './converterEmCodigo'
 import { podeVirarPagina, transformarEmPagina } from './acoesPagina'
 import { IconePagina } from './blocoPagina'
 import { manterSelecao, selecaoEspalhada } from './selecaoBlocos'
+import { motivoSemImagem, transformarEmImagem } from './transformarEmImagem'
 
 /* =========================================================
    Peças usadas no menu dos ⠿ (MenuBloco) e na barra dos blocos selecionados (BarraSelecao):
@@ -55,6 +62,18 @@ export function Icone({
       <path d={ICONES[nome]} />
     </svg>
   )
+}
+
+/** o ícone da imagem do menu "/" do BlockNote, no tamanho dos itens do "Transformar em" */
+export function IconeImagem({ size = 16 }: { size?: number }): React.JSX.Element | null {
+  const editor = useBlockNoteEditor<any, any, any>() as Editor
+  const icone = useMemo(
+    () =>
+      getDefaultReactSlashMenuItems(editor).find((i) => (i as { key?: string }).key === 'image')
+        ?.icon,
+    [editor]
+  )
+  return isValidElement<{ size?: number }>(icone) ? cloneElement(icone, { size }) : null
 }
 
 /* ---------- cores (texto e fundo), com as amostras do BlockNote ---------- */
@@ -126,6 +145,8 @@ export function ItensTransformar({ blocos }: { blocos: Bloco[] }): React.JSX.Ele
   const editor = useBlockNoteEditor<any, any, any>() as Editor
   const comTexto = blocos.filter((b) => textoDoBloco(b) !== null)
   const codigo = acaoConverterEmCodigo(editor, comTexto, selecaoEspalhada(editor))
+  // Imagem: só com UM bloco de texto selecionado (motivo à direita quando desativada)
+  const motivoImagem = motivoSemImagem(blocos)
   return (
     <>
       {opcoesComIcone(editor).map((o) => (
@@ -155,6 +176,21 @@ export function ItensTransformar({ blocos }: { blocos: Bloco[] }): React.JSX.Ele
         onClick={() => void transformarEmPagina(editor, comTexto)}
       >
         Página
+      </M.Item>
+      <M.Item
+        className="bn-menu-item"
+        icon={<IconeImagem />}
+        disabled={!!motivoImagem}
+        onClick={() => transformarEmImagem(editor, blocos[0])}
+      >
+        {motivoImagem ? (
+          <span className="menu-bloco-rotulo">
+            <span>Imagem</span>
+            <span className="menu-bloco-atalho">{motivoImagem}</span>
+          </span>
+        ) : (
+          'Imagem'
+        )}
       </M.Item>
     </>
   )
