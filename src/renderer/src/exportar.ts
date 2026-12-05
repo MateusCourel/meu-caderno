@@ -67,6 +67,11 @@ function textoDaSubpagina(b: Block): string {
 }
 
 /* ================= HTML (base do HTML e do PDF) ================= */
+/** política de segurança do HTML exportado (e da janela que gera o PDF): nenhum script, nem
+ *  formulário, nem quadro; estilo só o embutido; imagens embutidas (data:) ou por link */
+const CSP_EXPORTADO =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; media-src data: https: http:; base-uri 'none'; form-action 'none'"
+
 const CSS = `
   @page { size: A4; }
   @media print { article { padding: 0; max-width: none; } }
@@ -143,10 +148,13 @@ async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: str
   })
   const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')
+  // o arquivo exportado (e a janela que gera o PDF) não roda script nenhum: só o estilo da
+  // página e as imagens (do cofre já viram data:; links http/https que ainda não foram guardados)
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${CSP_EXPORTADO}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t}</title>
 <style>${CSS}</style>

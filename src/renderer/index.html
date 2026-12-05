@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <title>Meu Caderno</title>
+    <!--
+      Política de segurança de conteúdo (vale no npm run dev e no app empacotado, que abre este
+      arquivo por file://). Tudo o que não está listado fica bloqueado (default-src 'none').
+      - script-src 'self': só os scripts do próprio app (nada inline, nada de outro endereço, sem eval)
+      - style-src 'unsafe-inline': o Mantine e o BlockNote põem estilos em <style> e em atributos style
+      - img-src: cofre: (anexos), data: (imagens embutidas), https:/http: (links que ainda não foram
+        guardados no cofre: aparecem enquanto o download termina, em páginas antigas e nas
+        miniaturas da galeria de capas). Imagem não executa script (nem SVG dentro de <img>)
+      - connect-src 'self': o recarregamento do npm run dev (o app não busca nada pela página)
+    -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: cofre: https:; media-src 'self' blob: cofre:; font-src 'self' data:"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' cofre: data: https: http:; media-src 'self' cofre:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
   </head>
   <body>

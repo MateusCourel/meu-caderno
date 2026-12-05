@@ -16,8 +16,11 @@
 - [x] 7. Fila de gravação + fsync
 - [x] 8. Limites no zip do Notion
 - [x] 9. Download de imagem: timeout e limites
-- [ ] 10. Sandbox na janela principal
-- [ ] 11. CSP e bugs pequenos
+- [x] 10. Sandbox na janela principal (sandbox, contextIsolation e sem Node; a janela do PDF também, e sem JavaScript)
+- [x] 11. CSP e bugs pequenos: política restrita na janela (só scripts do app, sem eval, sem quadros/objetos/formulários; imagens do cofre, data: e links http/https) e no HTML/PDF exportado (sem script nenhum); imagem por link http:// volta a aparecer (a política antiga bloqueava e mostrava "Imagem indisponível"); soltar arquivo com bloco selecionado não gera mais os avisos do ProseMirror no Console
+- [ ] Vídeo e áudio por link http/https não tocam no app (a política só deixa tocar do cofre, como já era); avaliar guardar no cofre ou liberar
+- [ ] Avisos do ProseMirror "TextSelection endpoint…" / "Position N is not within a blockContainer": a causa achada foi o soltar (arrastar) com bloco selecionado; pelo colar não se reproduziram nos testes. Se voltarem a aparecer, anotar o passo exato
+- [ ] Negar por padrão as permissões do navegador que o app não usa (câmera, microfone, notificações, localização...)
 - [ ] 12. Lint e fim de linha
 - [ ] 13. Chaves de API com safeStorage (opcional)
 - [ ] 14. Abertura mais rápida

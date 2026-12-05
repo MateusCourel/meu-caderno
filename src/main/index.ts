@@ -713,7 +713,10 @@ function criarJanela(): void {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      // a página não tem Node (nem require/process); o preload só usa contextBridge e ipcRenderer
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
 

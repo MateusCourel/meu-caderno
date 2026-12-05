@@ -1,7 +1,8 @@
 import { createExtension } from '@blocknote/core'
 import type { BlockNoteEditor } from '@blocknote/core'
 import { FilePanelExtension } from '@blocknote/core/extensions'
-import { Plugin, PluginKey } from 'prosemirror-state'
+import { Plugin, PluginKey, Selection } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 import { blocosSelecionados } from './selecaoBlocos'
 import { lerColagem, registrarAlternativa } from './imagensDaWeb'
 import { nomeDoEndereco } from './transformarEmImagem'
@@ -87,22 +88,60 @@ async function preencher(editor: Editor, id: string, arquivo: File): Promise<voi
   }
 }
 
+/** distância (px) em que o BlockNote ainda trata o soltar como sendo no editor (dropMargin) */
+const MARGEM_SOLTAR_BLOCKNOTE = 250
+
+/** Soltar algo vindo de fora no editor: o BlockNote, antes de tudo, troca a seleção por um
+ *  cursor de texto na âncora da seleção atual (TextSelection.create(doc, anchor), no tratador de
+ *  "drop" do menu lateral). Com bloco selecionado (a seleção de bloco depois do Transformar em →
+ *  Imagem ou depois de preencher a imagem, uma imagem clicada) essa âncora fica ENTRE blocos ou
+ *  antes de um bloco sem texto, e o Console mostra "TextSelection endpoint not pointing into a
+ *  node with inline content" e, se a âncora fica no fim do grupo de blocos, "Position N is not
+ *  within a blockContainer node" a cada leitura do cursor. Aqui (antes dele): o cursor vai para
+ *  o texto mais próximo, que é o que o BlockNote quer fazer, mas numa posição válida. O que é
+ *  solto continua indo para onde o mouse soltou. */
+function cursorValidoAntesDeSoltar(view: EditorView, e: DragEvent): void {
+  // arrastar pelos ⠿ (ou de outro editor do app): o BlockNote não mexe na seleção
+  if (view.dragging || e.dataTransfer?.types.includes('blocknote/html')) return
+  const sel = view.state.selection
+  if (sel.$anchor.parent.inlineContent) return // já é uma posição de texto
+  const noEditor = e.target instanceof Node && view.dom.contains(e.target)
+  const r = view.dom.getBoundingClientRect()
+  const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right)
+  const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)
+  if (!noEditor && Math.hypot(dx, dy) > MARGEM_SOLTAR_BLOCKNOTE) return // o BlockNote não age
+  const $ancora = view.state.doc.resolve(sel.anchor)
+  const texto = Selection.findFrom($ancora, 1, true) ?? Selection.findFrom($ancora, -1, true)
+  if (texto) view.dispatch(view.state.tr.setSelection(texto))
+}
+
 function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
   return new Plugin({
     key: new PluginKey('arquivoNoBlocoVazio'),
     view: (view) => {
-      // fase de captura no documento: antes do soltar/colar do BlockNote (no editor)
-      const soltar = (e: DragEvent): void => {
+      /** o arquivo solto e o bloco vazio que ele preenche (ou null: segue o normal) */
+      const alvoDoSoltar = (e: DragEvent): { id: string; arquivo: File } | null => {
         if (!editor.isEditable || !(e.target instanceof Element) || !view.dom.contains(e.target))
-          return
+          return null
         const arquivo = arquivoUnico(e.dataTransfer, false)
-        if (!arquivo) return
+        if (!arquivo) return null
         const el = e.target.closest('.bn-block-outer[data-id]')
         const id = blocoVazioPara(editor, el?.getAttribute('data-id'), arquivo)
-        if (!id) return
+        return id ? { id, arquivo } : null
+      }
+      // fase de captura na janela: antes de qualquer tratador de soltar no documento. Se o
+      // soltar não for preencher um bloco vazio (aí a seleção fica como está), deixa o cursor
+      // numa posição de texto antes de o BlockNote usá-lo
+      const antesDeSoltar = (e: DragEvent): void => {
+        if (!alvoDoSoltar(e)) cursorValidoAntesDeSoltar(view, e)
+      }
+      // fase de captura no documento: antes do soltar/colar do BlockNote (no editor)
+      const soltar = (e: DragEvent): void => {
+        const alvo = alvoDoSoltar(e)
+        if (!alvo) return
         e.preventDefault()
         e.stopPropagation()
-        void preencher(editor, id, arquivo)
+        void preencher(editor, alvo.id, alvo.arquivo)
       }
       const colar = (e: ClipboardEvent): void => {
         // colar no editor (o evento vai para o elemento com o foco: o texto do editor)
@@ -146,10 +185,12 @@ function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
         editor.getExtension(FilePanelExtension)?.closeMenu()
         editor.updateBlock(id, { props: { url: link, name: nomeDoEndereco(link) } })
       }
+      window.addEventListener('drop', antesDeSoltar, true)
       document.addEventListener('drop', soltar, true)
       document.addEventListener('paste', colar, true)
       return {
         destroy: () => {
+          window.removeEventListener('drop', antesDeSoltar, true)
           document.removeEventListener('drop', soltar, true)
           document.removeEventListener('paste', colar, true)
         }

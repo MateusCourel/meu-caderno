@@ -89,7 +89,17 @@ async function copiarImagensMarkdown(md: string, destino: string): Promise<strin
 async function gerarPdf(html: string, destino: string): Promise<void> {
   const tmp = join(app.getPath('temp'), 'meu-caderno-' + randomBytes(6).toString('hex') + '.html')
   await fs.writeFile(tmp, html, 'utf8')
-  const janela = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } })
+  // janela invisível só para imprimir: sem Node, sem preload, sem JavaScript (o HTML também
+  // traz a política de segurança do exportado: nenhum script)
+  const janela = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      javascript: false
+    }
+  })
   try {
     await janela.loadFile(tmp)
     const pdf = await janela.webContents.printToPDF({
