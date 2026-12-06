@@ -1,3 +1,6 @@
-provider: generic
-url: https://example.com/auto-updates
+# Usado só em desenvolvimento (autoUpdater.forceDevUpdateConfig) para testar a atualização
+# automática; não entra no pacote. Igual à seção publish do electron-builder.yml.
+provider: github
+owner: MateusCourel
+repo: meu-caderno
 updaterCacheDirName: meu-caderno-updater

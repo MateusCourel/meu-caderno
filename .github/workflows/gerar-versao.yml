@@ -1,0 +1,143 @@
+# Gera o instalador (NSIS) e a versão portátil do Meu Caderno num Windows do GitHub.
+#
+# - Tag de versão enviada (ex.: v1.0.1): confere a versão, gera e cria uma Release em RASCUNHO
+#   com o instalador, o portátil, o latest.yml e o .blockmap (usados pela atualização automática).
+# - Disparo à mão (aba Actions > Gerar versao > Run workflow): só gera e guarda os arquivos
+#   como artefatos da execução, sem Release.
+#
+# Usa só o GITHUB_TOKEN padrão. Actions fixadas pelo SHA do commit (a versão está no comentário).
+
+name: Gerar versao
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+
+# Nada por padrão; cada job pede só o que precisa.
+permissions: {}
+
+concurrency:
+  group: gerar-versao-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    name: Gerar instalador e portatil
+    # Só no repositório original (cópias/forks não rodam). Não há gatilho de pull request.
+    if: github.repository == 'MateusCourel/meu-caderno'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # O .npmrc do projeto aponta o download do Electron e das ferramentas do electron-builder
+      # para um espelho; aqui, usa as fontes oficiais no GitHub (as variáveis de ambiente valem
+      # mais que o .npmrc). Os arquivos são conferidos por checksum nos dois casos.
+      npm_config_electron_mirror: https://github.com/electron/electron/releases/download/
+      npm_config_electron_builder_binaries_mirror: https://github.com/electron-userland/electron-builder-binaries/releases/download/
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar o Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Conferir a versao do package.json com a tag
+        if: github.ref_type == 'tag'
+        run: |
+          VERSAO="$(node -p "require('./package.json').version")"
+          if [ "v$VERSAO" != "$GITHUB_REF_NAME" ]; then
+            echo "::error title=Versao diferente da tag::A tag é '$GITHUB_REF_NAME', mas o package.json está na versão '$VERSAO'. Rode 'npm version X.Y.Z' (que muda a versão e cria a tag vX.Y.Z juntas) ou apague a tag e crie de novo com o nome v$VERSAO."
+            exit 1
+          fi
+          echo "Versão $VERSAO confere com a tag $GITHUB_REF_NAME."
+
+      - name: Instalar as dependencias
+        run: npm ci
+
+      - name: Checagem de tipos
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Compilar o app
+        run: npx electron-vite build
+
+      - name: Empacotar (instalador NSIS e portatil, sem assinatura)
+        # --publish never: o electron-builder não publica nada; a Release é feita no job abaixo.
+        run: npx electron-builder --win --publish never
+
+      - name: Conferir o latest.yml
+        run: |
+          ARQUIVO="$(sed -n 's/^path: //p' dist/latest.yml)"
+          if [ -z "$ARQUIVO" ] || [ ! -f "dist/$ARQUIVO" ] || [ ! -f "dist/$ARQUIVO.blockmap" ]; then
+            echo "::error title=latest.yml::O latest.yml aponta para '$ARQUIVO', que não está em dist/ (ou falta o .blockmap)."
+            exit 1
+          fi
+          echo "latest.yml aponta para $ARQUIVO"
+          ls -l dist/*.exe dist/*.blockmap dist/latest.yml
+
+      - name: Guardar os arquivos
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: meu-caderno-windows
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Criar Release em rascunho
+    needs: gerar
+    # Só quando uma tag foi enviada (não no disparo à mão).
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Pegar os arquivos gerados
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: meu-caderno-windows
+          path: arquivos
+
+      - name: Criar ou completar a Release (rascunho)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          shopt -s nullglob
+          ARQUIVOS=(arquivos/*.exe arquivos/*.blockmap arquivos/latest.yml)
+          ls -l "${ARQUIVOS[@]}"
+
+          if RASCUNHO="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            # Execução repetida: só troca os arquivos, e só se a Release ainda for rascunho.
+            if [ "$RASCUNHO" != "true" ]; then
+              echo "::error title=Release ja publicada::A Release $TAG já foi publicada; não troco os arquivos dela. Gere uma versão nova."
+              exit 1
+            fi
+            gh release upload "$TAG" "${ARQUIVOS[@]}" --clobber
+          else
+            EXTRA=()
+            case "$TAG" in *-*) EXTRA+=(--prerelease) ;; esac
+            gh release create "$TAG" "${ARQUIVOS[@]}" \
+              --draft --verify-tag --generate-notes \
+              --title "Meu Caderno ${TAG#v}" "${EXTRA[@]}"
+          fi
+          echo "Rascunho pronto: https://github.com/$GH_REPO/releases"

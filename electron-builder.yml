@@ -1,28 +1,57 @@
+# Empacotamento do Meu Caderno (instalador NSIS + versão portátil) com o electron-builder.
+# Local: npm run build:win · Na nuvem: .github/workflows/gerar-versao.yml
+
+# Tem que ser igual ao app.setAppUserModelId() de src/main/index.ts
+# (atalho do Menu Iniciar, barra de tarefas e notificações dependem disso).
 appId: com.mateus.meucaderno
 productName: Meu Caderno
+copyright: Copyright © 2026 Mateus Antonio Courel
+
 directories:
   buildResources: build
+  output: dist
+
+# Só o que o app precisa para rodar: o código já compilado (out/) e os recursos (resources/).
+# O package.json e as dependências de produção (node_modules) o electron-builder põe sozinho.
+# Tudo o mais (src, testes, .claude, ROADMAP, configurações do projeto...) fica de fora.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - out/**/*
+  - resources/**/*
 asarUnpack:
   - resources/**
+
 win:
   executableName: meu-caderno
+  icon: build/icon.ico
   target:
-    - nsis
-    - portable
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+  # Assinatura de código: ainda não. Sem certificado configurado (CSC_LINK / WIN_CSC_LINK ou
+  # signtoolOptions/azureSignOptions), o electron-builder só avisa e segue sem assinar.
+  # Quando houver certificado, configurar aqui; NÃO usar signExecutable: false (impediria assinar).
+
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
-  artifactName: ${productName} ${version} - Instalador.${ext}
+  # Sem espaços de propósito: o GitHub troca espaço por "." no nome do arquivo da Release,
+  # e o latest.yml (lido pela atualização automática) precisa apontar para o nome exato.
+  artifactName: Meu-Caderno-${version}-Instalador.${ext}
+
 portable:
-  artifactName: ${productName} ${version} - Portatil.${ext}
+  artifactName: Meu-Caderno-${version}-Portatil.${ext}
+
+# Onde a atualização automática (electron-updater) vai procurar versões novas: as Releases
+# públicas de github.com/MateusCourel/meu-caderno. O app instalado ganha um app-update.yml com isto.
+# A publicação em si é feita pelo workflow (electron-builder roda com --publish never).
+publish:
+  provider: github
+  owner: MateusCourel
+  repo: meu-caderno
+  releaseType: draft
+
 npmRebuild: false
