@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BlockNoteEditor } from '@blocknote/core'
-import { exportarPagina } from './exportar'
 import type { Formato } from './exportar'
 import { avisar, TEMPO_ERRO, TEMPO_MOVIDO } from './moverBlocos'
 
@@ -48,6 +47,9 @@ export default function MenuExportar({ editor, titulo, icone }: Props): React.JS
     setAberto(false)
     setOcupado('Exportando…')
     try {
+      // exportar.ts (com o gerador de Word) só é carregado na primeira exportação: não pesa na
+      // abertura do app
+      const { exportarPagina } = await import('./exportar')
       const caminho = await exportarPagina(editor, { titulo, icone }, f)
       if (caminho) avisar({ tipo: 'ok', texto: '✓ Exportado!', exportado: caminho }, TEMPO_MOVIDO)
     } catch (e) {

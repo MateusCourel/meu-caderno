@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import BarraLateral from './BarraLateral'
 import Editor from './Editor'
 import {
@@ -8,7 +8,6 @@ import {
   salvarPendentes,
   useFalhasSalvar
 } from './salvamento'
-import Configuracoes from './Configuracoes'
 import Paleta from './Paleta'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import {
@@ -38,6 +37,10 @@ import {
   subarvore,
   tirarDaLixeira
 } from './util'
+
+/* as Configurações (com a importação do Notion e a seção da IA) só são carregadas na primeira vez
+   que são abertas: não pesam na abertura do app */
+const Configuracoes = lazy(() => import('./Configuracoes'))
 
 export default function App(): React.JSX.Element {
   const [indice, setIndice] = useState<Indice | null>(null)
@@ -485,17 +488,19 @@ export default function App(): React.JSX.Element {
       <AvisoMovido indice={indice} atual={vendoLixeira ? null : atual} onAbrir={abrir} />
 
       {configAberta && (
-        <Configuracoes
-          tema={tema}
-          onTema={(t) =>
-            alterar((i) => {
-              i.tema = t
-            })
-          }
-          salvarTudo={salvarTudo}
-          alterarIndice={alterar}
-          onFechar={fecharConfig}
-        />
+        <Suspense fallback={null}>
+          <Configuracoes
+            tema={tema}
+            onTema={(t) =>
+              alterar((i) => {
+                i.tema = t
+              })
+            }
+            salvarTudo={salvarTudo}
+            alterarIndice={alterar}
+            onFechar={fecharConfig}
+          />
+        </Suspense>
       )}
     </div>
   )

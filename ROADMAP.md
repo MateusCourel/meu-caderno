@@ -30,7 +30,11 @@
 - [ ] Chaves: a proteção depende do arquivo "Local State" em %APPDATA%\meu-caderno (também na versão portátil). Apagar essa pasta, trocar de PC ou de usuário do Windows pede a chave de novo
 - [ ] Chaves: se a proteção do Windows estiver indisponível na hora de salvar, a chave vale só até fechar o app (não é gravada em texto puro); avaliar se precisa de outra saída
 - [ ] Chaves: a versão antiga do arquivo (com a chave em texto puro) pode continuar em versões anteriores do OneDrive/lixeira, se a pasta portátil estiver sincronizada; trocar a chave no site (Google AI Studio / Pixabay) resolve
-- [ ] 14. Abertura mais rápida
+- [x] 14. Abertura mais rápida: medido antes (mediana de 7 aberturas, do processo criado até dar para digitar) e depois. Cofre pequeno 439 → 396 ms; cofre de 200 páginas abrindo uma de 600 blocos com imagens e código: editor na tela 553 → 512 ms, digitar 870 → 835 ms. A tela agora é minificada (JS inicial 3,9 MB → 1,5 MB; CSS 351 → 290 KB) e Assistente, Configurações (com a importação do Notion), exportar (com o gerador de Word, ~250 KB) e o seletor de capa só são carregados na primeira vez que são abertos. Linguagens do destaque e dados de emoji já eram sob demanda (só ao aparecer um bloco daquela linguagem / ao abrir o ":"). Processo principal: ~2 ms de trabalho antes da janela (chaves decifradas em < 0,1 ms; backup só a cada 30 min e ao sair), nada para adiar; a janela já só aparecia com a página desenhada (sem tela branca)
+- [ ] Abertura: o destaque de código trava a tela ~250–300 ms na primeira vez que aparece C++ (e um pouco menos com outras linguagens), porque o motor do Shiki compila a gramática. Só resolveria destacando num Worker (mudança na biblioteca e na CSP)
+- [ ] Abertura: o motor do Shiki (~130 KB) ainda vai no JS inicial; tirar exige usar os pacotes @shikijs/* direto (são internos do @blocknote/code-block). Ganho estimado ~10 ms
+- [ ] Abertura: o cache de código do V8 não vale para file://; servir a tela por um protocolo próprio com codeCache pouparia a compilação do JS a cada abertura (mexe na CSP, no remetente do IPC e na proteção da janela). Ganho estimado de dezenas de ms; avaliar
+- [ ] Abertura: com a tela minificada, erros no Console mostram nomes curtos (sem mapa de fontes no app)
 
 ## ✨ Assistente de IA
 

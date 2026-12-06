@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -45,12 +47,15 @@ import { registrarEditor } from './moverBlocos'
 import { enviarArquivo } from './anexos'
 import CapaPagina from './Capa'
 import { capaAleatoria } from './capas'
-import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
 import BotoesDesfazer from './BotoesDesfazer'
 import { atualizarBusca } from './busca'
 import { gravarPagina, pendentes, rascunhos } from './salvamento'
 import type { Documento } from './salvamento'
+
+/* o Assistente de IA só é carregado na primeira vez que é aberto (botão ou Ctrl+J): não pesa na
+   abertura do app */
+const Assistente = lazy(() => import('./Assistente'))
 
 export interface AcoesEditor {
   renomear: (id: string, titulo: string) => void
@@ -297,11 +302,13 @@ function EditorPagina({
         </button>
       </div>
       {assistente && (
-        <Assistente
-          editor={editor as unknown as BlockNoteEditor}
-          titulo={meta.titulo}
-          onFechar={() => setAssistente(false)}
-        />
+        <Suspense fallback={null}>
+          <Assistente
+            editor={editor as unknown as BlockNoteEditor}
+            titulo={meta.titulo}
+            onFechar={() => setAssistente(false)}
+          />
+        </Suspense>
       )}
       {meta.capa && (
         <CapaPagina
