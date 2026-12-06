@@ -20,7 +20,8 @@ const api = {
   definirTema: (tema: string) => ipcRenderer.invoke('tema:definir', tema),
   baixarImagem: (url: string) => ipcRenderer.invoke('web:baixarImagem', url),
   listarGaleria: (pagina: number) => ipcRenderer.invoke('galeria:listar', pagina),
-  buscarImagens: (termo: string, pagina: number) => ipcRenderer.invoke('imagens:buscar', termo, pagina),
+  buscarImagens: (termo: string, pagina: number) =>
+    ipcRenderer.invoke('imagens:buscar', termo, pagina),
   bancoConectado: () => ipcRenderer.invoke('banco:status'),
   salvarChaveBanco: (chave: string) => ipcRenderer.invoke('banco:salvarChave', chave),
   notionAbrir: () => ipcRenderer.invoke('notion:abrir'),
@@ -31,7 +32,8 @@ const api = {
   iaStatus: () => ipcRenderer.invoke('ia:status'),
   iaModelos: () => ipcRenderer.invoke('ia:modelos'),
   iaSalvar: (novo: unknown) => ipcRenderer.invoke('ia:salvar', novo),
-  iaGerar: (sistema: string, pedido: string, json: boolean) => ipcRenderer.invoke('ia:gerar', sistema, pedido, json),
+  iaGerar: (sistema: string, pedido: string, json: boolean) =>
+    ipcRenderer.invoke('ia:gerar', sistema, pedido, json),
   exportarSalvar: (nome: string, formato: string, conteudo: string | Uint8Array) =>
     ipcRenderer.invoke('exportar:salvar', nome, formato, conteudo),
   exportarAbrir: (caminho: string) => ipcRenderer.invoke('exportar:abrir', caminho),
@@ -55,7 +57,12 @@ const api = {
         ipcRenderer.send('app:resultado-salvar', n, true)
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
-        ipcRenderer.send('app:resultado-salvar', n, false, msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+        ipcRenderer.send(
+          'app:resultado-salvar',
+          n,
+          false,
+          msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+        )
       }
     })
   }

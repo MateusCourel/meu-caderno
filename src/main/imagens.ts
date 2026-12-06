@@ -45,7 +45,12 @@ function gravar(): void {
 const cache = new Map<string, { quando: number; resultado: ResultadoBusca }>()
 const UM_DIA = 24 * 60 * 60 * 1000
 
-async function buscarPixabay(termo: string, pagina: number, chave: string, porPagina = 24): Promise<ResultadoBusca> {
+async function buscarPixabay(
+  termo: string,
+  pagina: number,
+  chave: string,
+  porPagina = 24
+): Promise<ResultadoBusca> {
   const u =
     'https://pixabay.com/api/?key=' +
     encodeURIComponent(chave) +
@@ -55,14 +60,21 @@ async function buscarPixabay(termo: string, pagina: number, chave: string, porPa
   const r = await net.fetch(u)
   if (r.status === 400 || r.status === 401 || r.status === 403) {
     const texto = await r.text()
-    if (/key/i.test(texto)) throw new Error('A chave do Pixabay não foi aceita. Confira se copiou inteira.')
+    if (/key/i.test(texto))
+      throw new Error('A chave do Pixabay não foi aceita. Confira se copiou inteira.')
     throw new Error('O Pixabay recusou a busca (' + texto.slice(0, 80) + ').')
   }
   if (r.status === 429) throw new Error('Muitas buscas seguidas. Espere um minuto.')
   if (!r.ok) throw new Error('Pixabay indisponível (erro ' + r.status + ').')
   const j = (await r.json()) as {
     totalHits: number
-    hits: { id: number; user: string; pageURL: string; webformatURL: string; largeImageURL: string }[]
+    hits: {
+      id: number
+      user: string
+      pageURL: string
+      webformatURL: string
+      largeImageURL: string
+    }[]
   }
   return {
     fonte: 'pixabay',
@@ -83,11 +95,18 @@ async function buscarOpenverse(termo: string, pagina: number): Promise<Resultado
     encodeURIComponent(termo) +
     `&page=${pagina}&page_size=20&aspect_ratio=wide`
   const r = await net.fetch(u, { headers: { 'User-Agent': 'MeuCaderno/1.0 (app pessoal)' } })
-  if (r.status === 429) throw new Error('Muitas buscas seguidas. Espere um pouco ou conecte o Pixabay.')
+  if (r.status === 429)
+    throw new Error('Muitas buscas seguidas. Espere um pouco ou conecte o Pixabay.')
   if (!r.ok) throw new Error('Busca indisponível (erro ' + r.status + ').')
   const j = (await r.json()) as {
     page_count?: number
-    results: { id: string; url: string; thumbnail?: string; creator?: string; foreign_landing_url?: string }[]
+    results: {
+      id: string
+      url: string
+      thumbnail?: string
+      creator?: string
+      foreign_landing_url?: string
+    }[]
   }
   return {
     fonte: 'openverse',
@@ -137,7 +156,7 @@ export function registrarImagens(): void {
       return resultado
     } catch (e) {
       if (e instanceof Error && /chave|Pixabay|Muitas|\(erro/.test(e.message)) throw e
-      throw new Error('Não consegui buscar imagens. Confira sua internet.')
+      throw new Error('Não consegui buscar imagens. Confira sua internet.', { cause: e })
     }
   })
 

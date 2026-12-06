@@ -102,7 +102,8 @@ const semEscapes = (s: string): string => s.replace(/\\([\\`*_{}[\]()#+\-.!|~<>]
 /* "<a b.txt>" → "a b.txt" (endereço entre < >) */
 const semSinais = (u: string): string => u.trim().replace(/^<(.*)>$/, '$1')
 
-const decodificar = (u8: Uint8Array): string => new TextDecoder('utf-8').decode(u8).replace(/^\uFEFF/, '')
+const decodificar = (u8: Uint8Array): string =>
+  new TextDecoder('utf-8').decode(u8).replace(/^\uFEFF/, '')
 
 /* "Minha Página 1a2b3c...(32 caracteres)" → "Minha Página" */
 const semId = (nome: string): string => nome.replace(/\s+[0-9a-f]{32}$/i, '').trim() || 'Sem título'
@@ -128,7 +129,10 @@ function registrarImagem(img: ImagemImport): string {
   return PREFIXO_IMG + i
 }
 
-function ajustarMarkdown(md: string, pastaDoArquivo: string): { titulo: string | null; md: string } {
+function ajustarMarkdown(
+  md: string,
+  pastaDoArquivo: string
+): { titulo: string | null; md: string } {
   let titulo: string | null = null
   const linhas = md.replace(/\r\n/g, '\n').split('\n')
   if (linhas[0]?.startsWith('# ')) {
@@ -155,7 +159,8 @@ function ajustarMarkdown(md: string, pastaDoArquivo: string): { titulo: string |
       return URL.canParse(link) ? `![${alt}](${registrarImagem({ web: link })})` : m
     }
     const caminho = posix.normalize(posix.join(pastaDoArquivo, decodificarUrl(semSinais(url))))
-    if (arquivos?.has(caminho) && ehImagem(caminho)) return `![${alt}](${registrarImagem({ zip: caminho })})`
+    if (arquivos?.has(caminho) && ehImagem(caminho))
+      return `![${alt}](${registrarImagem({ zip: caminho })})`
     return alt ? `*${alt}*` : ''
   })
 
@@ -226,9 +231,18 @@ function csvParaTabela(texto: string): string {
   const linhas = lerCsv(texto)
   if (!linhas.length) return ''
   const colunas = Math.min(12, Math.max(...linhas.map((l) => l.length)))
-  const celula = (s: string | undefined): string => (s || ' ').replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ').trim() || ' '
-  const fmt = (l: string[]): string => '| ' + Array.from({ length: colunas }, (_, i) => celula(l[i])).join(' | ') + ' |'
-  return [fmt(linhas[0]), '| ' + Array(colunas).fill('---').join(' | ') + ' |', ...linhas.slice(1).map(fmt)].join('\n')
+  const celula = (s: string | undefined): string =>
+    (s || ' ')
+      .replace(/\|/g, '/')
+      .replace(/\s*\n\s*/g, ' ')
+      .trim() || ' '
+  const fmt = (l: string[]): string =>
+    '| ' + Array.from({ length: colunas }, (_, i) => celula(l[i])).join(' | ') + ' |'
+  return [
+    fmt(linhas[0]),
+    '| ' + Array(colunas).fill('---').join(' | ') + ' |',
+    ...linhas.slice(1).map(fmt)
+  ].join('\n')
 }
 
 async function montarPaginas(): Promise<PaginaImport[]> {
@@ -242,7 +256,10 @@ async function montarPaginas(): Promise<PaginaImport[]> {
     const lower = nome.toLowerCase()
     if (lower.endsWith('.md')) {
       const chave = nome.slice(0, -3)
-      const { titulo, md } = ajustarMarkdown(decodificar(await readFile(arquivos.get(nome)!)), posix.dirname(nome))
+      const { titulo, md } = ajustarMarkdown(
+        decodificar(await readFile(arquivos.get(nome)!)),
+        posix.dirname(nome)
+      )
       paginas.set(chave, { chave, titulo: titulo || semId(posix.basename(chave)), pai: null, md })
     } else if (ehBancoDeDados(nome)) {
       // .csv sem o id do Notion no nome é um arquivo anexado, não um banco de dados
@@ -271,7 +288,9 @@ async function montarPaginas(): Promise<PaginaImport[]> {
     for (let atual = p; atual.pai && n < 50; atual = paginas.get(atual.pai)!) n++
     return n
   }
-  return [...paginas.values()].sort((a, b) => profundidade(a) - profundidade(b) || a.chave.localeCompare(b.chave))
+  return [...paginas.values()].sort(
+    (a, b) => profundidade(a) - profundidade(b) || a.chave.localeCompare(b.chave)
+  )
 }
 
 /* baixa (no máximo 4 ao mesmo tempo, ver download.ts) as imagens da internet para a pasta
@@ -289,7 +308,10 @@ function iniciarDownloads(): void {
           await writeFile(arquivo, dados)
           return { ok: true, arquivo, tipo }
         })
-        .catch((e: Error): Baixada => ({ ok: false, motivo: sinal.aborted ? 'importação cancelada' : e.message }))
+        .catch((e: Error): Baixada => ({
+          ok: false,
+          motivo: sinal.aborted ? 'importação cancelada' : e.message
+        }))
     )
   })
 }
@@ -338,7 +360,9 @@ export function registrarNotion(
     }
     if (!paginas.length) {
       await limparImportacao()
-      throw new Error('Não achei páginas nesse .zip. Exporte do Notion no formato "Markdown & CSV".')
+      throw new Error(
+        'Não achei páginas nesse .zip. Exporte do Notion no formato "Markdown & CSV".'
+      )
     }
     iniciarDownloads()
     return {
@@ -356,7 +380,8 @@ export function registrarNotion(
     if (!img) return null
     if ('web' in img) {
       const r = await downloads.get(i)
-      if (!r || !r.ok) return { falhou: true, url: img.web, motivo: r?.motivo ?? 'importação cancelada' }
+      if (!r || !r.ok)
+        return { falhou: true, url: img.web, motivo: r?.motivo ?? 'importação cancelada' }
       const ext = extensaoDoTipo(r.tipo)
       return { dados: await readFile(r.arquivo), tipo: r.tipo, nome: 'imagem-' + i + '.' + ext }
     }

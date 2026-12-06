@@ -123,16 +123,28 @@ declare global {
       /** imagem do zip ou baixada da internet; `falhou` = download não deu certo (fica o link original) */
       notionImagem: (
         indice: number
-      ) => Promise<{ dados: Uint8Array; tipo: string; nome: string } | { falhou: true; url: string; motivo: string } | null>
+      ) => Promise<
+        | { dados: Uint8Array; tipo: string; nome: string }
+        | { falhou: true; url: string; motivo: string }
+        | null
+      >
       /** arquivo anexado (bloco de arquivo): gravado no cofre; null se não deu */
       notionAnexo: (indice: number) => Promise<{ url: string; nome: string } | null>
       notionCancelar: () => Promise<void>
       notionFechar: () => Promise<void>
       iaStatus: () => Promise<StatusIA>
       iaModelos: () => Promise<string[]>
-      iaSalvar: (novo: { provedor?: 'manual' | 'gemini'; chave?: string; modelo?: string }) => Promise<StatusIA>
+      iaSalvar: (novo: {
+        provedor?: 'manual' | 'gemini'
+        chave?: string
+        modelo?: string
+      }) => Promise<StatusIA>
       iaGerar: (sistema: string, pedido: string, json: boolean) => Promise<string>
-      exportarSalvar: (nome: string, formato: string, conteudo: string | Uint8Array) => Promise<string | null>
+      exportarSalvar: (
+        nome: string,
+        formato: string,
+        conteudo: string | Uint8Array
+      ) => Promise<string | null>
       exportarAbrir: (caminho: string) => Promise<string>
       exportarMostrar: (caminho: string) => Promise<void>
       anexoLer: (url: string) => Promise<{ dados: Uint8Array; tipo: string } | null>

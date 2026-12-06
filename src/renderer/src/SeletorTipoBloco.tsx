@@ -56,7 +56,11 @@ export default function SeletorTipoBloco(): React.JSX.Element | null {
     })
     // tipo com texto que não está na lista (título 5 ou 6 de páginas antigas): aparece
     // marcado no fim, só para mostrar o que é; escolher outro tipo troca normalmente
-    if (!lista.some((i) => i.isSelected) && primeiro.type === 'heading' && textoDoBloco(primeiro) !== null)
+    if (
+      !lista.some((i) => i.isSelected) &&
+      primeiro.type === 'heading' &&
+      textoDoBloco(primeiro) !== null
+    )
       lista.push({
         text: `Título ${primeiro.props.level}`,
         icon: <span />,

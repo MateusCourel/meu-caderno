@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import type { BlockNoteEditor } from '@blocknote/core'
 import { pt } from '@blocknote/core/locales'
 import {
@@ -28,10 +35,16 @@ import BotaoSalvarComo from './BotaoSalvarComo'
 import MenuBloco from './MenuBloco'
 import BarraSelecao from './BarraSelecao'
 import { duplicarBlocos } from './acoesBloco'
-import { assinarSelecao, haSelecaoDeBlocos, restaurarRecorte, selecaoDeBlocos } from './selecaoBlocos'
+import {
+  assinarSelecao,
+  haSelecaoDeBlocos,
+  restaurarRecorte,
+  selecaoDeBlocos
+} from './selecaoBlocos'
 import { registrarEditor } from './moverBlocos'
 import { enviarArquivo } from './anexos'
-import CapaPagina, { capaAleatoria } from './Capa'
+import CapaPagina from './Capa'
+import { capaAleatoria } from './capas'
 import Assistente from './Assistente'
 import MenuExportar from './MenuExportar'
 import BotoesDesfazer from './BotoesDesfazer'
@@ -54,9 +67,11 @@ interface Props {
   acoes: AcoesEditor
 }
 
-export default function Editor(props: Props) {
+export default function Editor(props: Props): React.JSX.Element {
   // se a última versão desta página ainda não foi gravada, abre ela (não a antiga do disco)
-  const [blocos, setBlocos] = useState<Documento | null | undefined>(() => rascunhos.get(props.meta.id))
+  const [blocos, setBlocos] = useState<Documento | null | undefined>(() =>
+    rascunhos.get(props.meta.id)
+  )
   const [erro, setErro] = useState('')
 
   useEffect(() => {
@@ -77,7 +92,13 @@ export default function Editor(props: Props) {
   return <EditorPagina {...props} inicial={blocos ?? undefined} />
 }
 
-function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inicial?: Documento }) {
+function EditorPagina({
+  meta,
+  caminho,
+  escuro,
+  acoes,
+  inicial
+}: Props & { inicial?: Documento }): React.JSX.Element {
   const id = meta.id
   const editor = useCreateBlockNote({
     schema, // bloco de código com seletor de linguagem
@@ -110,6 +131,7 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   const timer = useRef<number | undefined>(undefined)
   const sujo = useRef(rascunhos.has(id)) // aberta de um rascunho = ainda precisa gravar
   const acoesRef = useRef(acoes)
+  // eslint-disable-next-line react-hooks/refs -- guarda as ações mais novas para os ouvintes (ver ROADMAP, item 12)
   acoesRef.current = acoes
   const [assistente, setAssistente] = useState(false)
 
@@ -174,7 +196,10 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
       if (e.key.toLowerCase() !== 'd' || !editor.isFocused()) return
       e.preventDefault()
-      duplicarBlocos(editor, editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block])
+      duplicarBlocos(
+        editor,
+        editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block]
+      )
     }
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
@@ -233,7 +258,13 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
   const aoMudar = (): void => {
     sujo.current = true
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => pendentes.get(id)?.().catch(() => {}), 600)
+    timer.current = window.setTimeout(
+      () =>
+        pendentes
+          .get(id)?.()
+          .catch(() => {}),
+      600
+    )
   }
 
   const irParaTexto = (): void => {
@@ -257,17 +288,35 @@ function EditorPagina({ meta, caminho, escuro, acoes, inicial }: Props & { inici
         </div>
         <BotoesDesfazer editor={editor} pagina={id} />
         <MenuExportar editor={editor} titulo={meta.titulo} icone={meta.icone} />
-        <button className="botao-ia" title="Assistente de IA (Ctrl+J)" onClick={() => setAssistente(true)}>
+        <button
+          className="botao-ia"
+          title="Assistente de IA (Ctrl+J)"
+          onClick={() => setAssistente(true)}
+        >
           ✨ Assistente
         </button>
       </div>
-      {assistente && <Assistente editor={editor as unknown as BlockNoteEditor} titulo={meta.titulo} onFechar={() => setAssistente(false)} />}
-      {meta.capa && <CapaPagina capa={meta.capa} titulo={meta.titulo} onMudar={(c) => acoes.definirCapa(id, c)} />}
+      {assistente && (
+        <Assistente
+          editor={editor as unknown as BlockNoteEditor}
+          titulo={meta.titulo}
+          onFechar={() => setAssistente(false)}
+        />
+      )}
+      {meta.capa && (
+        <CapaPagina
+          capa={meta.capa}
+          titulo={meta.titulo}
+          onMudar={(c) => acoes.definirCapa(id, c)}
+        />
+      )}
       <div className={'pagina' + (meta.capa ? ' com-capa' : '')}>
         <div className="cabecalho">
           {!meta.capa && (
             <div className="cabecalho-acoes">
-              <button onClick={() => acoes.definirCapa(id, capaAleatoria())}>🖼 Adicionar capa</button>
+              <button onClick={() => acoes.definirCapa(id, capaAleatoria())}>
+                🖼 Adicionar capa
+              </button>
             </div>
           )}
           <SeletorIcone icone={meta.icone} onEscolher={(i) => acoes.definirIcone(id, i)} />
@@ -336,7 +385,13 @@ function BarraFormatacao(): React.JSX.Element | null {
   return <FormattingToolbar>{itens}</FormattingToolbar>
 }
 
-function SeletorIcone({ icone, onEscolher }: { icone: string; onEscolher: (i: string) => void }) {
+function SeletorIcone({
+  icone,
+  onEscolher
+}: {
+  icone: string
+  onEscolher: (i: string) => void
+}): React.JSX.Element {
   const [aberto, setAberto] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
 

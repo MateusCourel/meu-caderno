@@ -30,7 +30,8 @@ type Inline = any
 type Block = BlockPadrao<any, any, any>
 type BlockNoteEditor = EditorPadrao<any, any, any>
 
-const escHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+const escHtml = (s: string): string =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 /* U+FFFC ("object replacement", aparece como "OBJ"): marca o lugar de um objeto que não é
    texto (o Chrome põe um por imagem no texto simples que copia). Não é texto de verdade:
@@ -57,7 +58,9 @@ function textoInline(conteudo: Inline): string {
 
 function celulas(bloco: Block): Inline[][] {
   const rows = (bloco.content as Inline)?.rows ?? []
-  return rows.map((r: Inline) => (r.cells ?? []).map((c: Inline) => (c?.type === 'tableCell' ? c.content : c)))
+  return rows.map((r: Inline) =>
+    (r.cells ?? []).map((c: Inline) => (c?.type === 'tableCell' ? c.content : c))
+  )
 }
 
 /** bloco "Página" fora do app: "📄 Título" (página excluída de vez: "📄 Página excluída") */
@@ -99,9 +102,16 @@ const CSS = `
   li input[type=checkbox] { margin-right: 6px; }
 `
 
-async function documentoHtml(editor: BlockNoteEditor, titulo: string, icone: string): Promise<string> {
+async function documentoHtml(
+  editor: BlockNoteEditor,
+  titulo: string,
+  icone: string
+): Promise<string> {
   // blocos "Página" (blocoPagina.tsx) saem com link para "Título.md": no HTML, "Título.html"
-  const dom = new DOMParser().parseFromString(await editor.blocksToHTMLLossy(editor.document), 'text/html')
+  const dom = new DOMParser().parseFromString(
+    await editor.blocksToHTMLLossy(editor.document),
+    'text/html'
+  )
   // o exportador do BlockNote põe um U+FFFC ("OBJ") em todo bloco de texto VAZIO (linha em
   // branco, título ou destaque sem texto), para o bloco não sumir ao colar em outro programa.
   // Aqui a linha vazia vira <br> (continua ocupando uma linha); U+FFFC no meio do texto
@@ -181,7 +191,12 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
       saida.push(recuo + '-'.repeat(40))
     } else if (b.type === 'pagina') {
       saida.push(recuo + textoDaSubpagina(b))
-    } else if (b.type === 'image' || b.type === 'file' || b.type === 'video' || b.type === 'audio') {
+    } else if (
+      b.type === 'image' ||
+      b.type === 'file' ||
+      b.type === 'video' ||
+      b.type === 'audio'
+    ) {
       const nome = b.type === 'image' ? '' : String(props?.name ?? '')
       const legenda = [nome, String(props?.caption ?? '')].filter(Boolean).join(' — ')
       const tipo = b.type === 'image' ? 'imagem' : 'arquivo'
@@ -194,7 +209,9 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
           : b.type === 'numberedListItem'
             ? numero + '. '
             : b.type === 'checkListItem'
-              ? (props?.checked ? '[x] ' : '[ ] ')
+              ? props?.checked
+                ? '[x] '
+                : '[ ] '
               : b.type === 'quote'
                 ? '> '
                 : b.type === 'callout'
@@ -210,9 +227,13 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
 }
 
 /* ================= WORD (.docx) ================= */
-async function imagemParaPng(url: string): Promise<{ dados: Uint8Array; w: number; h: number } | null> {
+async function imagemParaPng(
+  url: string
+): Promise<{ dados: Uint8Array; w: number; h: number } | null> {
   try {
-    const r = url.startsWith('cofre://') ? await window.api.anexoLer(url) : await window.api.baixarImagem(url)
+    const r = url.startsWith('cofre://')
+      ? await window.api.anexoLer(url)
+      : await window.api.baixarImagem(url)
     if (!r) return null
     const bmp = await createImageBitmap(new Blob([new Uint8Array(r.dados)], { type: r.tipo }))
     const canvas = document.createElement('canvas')
@@ -222,13 +243,20 @@ async function imagemParaPng(url: string): Promise<{ dados: Uint8Array; w: numbe
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'))
     if (!blob) return null
     const largura = Math.min(600, bmp.width)
-    return { dados: new Uint8Array(await blob.arrayBuffer()), w: largura, h: Math.round((bmp.height * largura) / bmp.width) }
+    return {
+      dados: new Uint8Array(await blob.arrayBuffer()),
+      w: largura,
+      h: Math.round((bmp.height * largura) / bmp.width)
+    }
   } catch {
     return null
   }
 }
 
-function runs(conteudo: Inline, extra: { code?: boolean; cor?: string } = {}): (TextRun | ExternalHyperlink)[] {
+function runs(
+  conteudo: Inline,
+  extra: { code?: boolean; cor?: string } = {}
+): (TextRun | ExternalHyperlink)[] {
   if (!conteudo) return []
   if (typeof conteudo === 'string')
     return [new TextRun({ text: semObjeto(conteudo), color: extra.cor })]
@@ -273,9 +301,18 @@ const NIVEIS_TITULO = [
 ]
 
 /** estilos de título do .docx (tamanho em meios-pontos; espaço em twips: 20 = 1pt) */
-const titulo = (pt: number, antes: number, depois: number, nivel: number): IBaseParagraphStyleOptions => ({
+const titulo = (
+  pt: number,
+  antes: number,
+  depois: number,
+  nivel: number
+): IBaseParagraphStyleOptions => ({
   run: { size: pt * 2, bold: true, italics: false, color: 'auto' },
-  paragraph: { spacing: { before: antes * 20, after: depois * 20 }, keepNext: true, outlineLevel: nivel }
+  paragraph: {
+    spacing: { before: antes * 20, after: depois * 20 },
+    keepNext: true,
+    outlineLevel: nivel
+  }
 })
 export const ESTILOS_TITULO = {
   heading1: titulo(24, 24, 8, 0),
@@ -317,11 +354,18 @@ async function paragrafosDocx(
     switch (b.type) {
       case 'heading': {
         const n = Math.min(6, Math.max(1, Number(props?.level) || 1))
-        saida.push(new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content, { cor }) }))
+        saida.push(
+          new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content, { cor }) })
+        )
         break
       }
       case 'bulletListItem':
-        saida.push(new Paragraph({ bullet: { level: Math.min(nivel, 8) }, children: runs(b.content, { cor }) }))
+        saida.push(
+          new Paragraph({
+            bullet: { level: Math.min(nivel, 8) },
+            children: runs(b.content, { cor })
+          })
+        )
         break
       case 'numberedListItem':
         saida.push(
@@ -335,7 +379,10 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             indent: recuo,
-            children: [new TextRun({ text: props?.checked ? '☑ ' : '☐ ', color: cor }), ...runs(b.content, { cor })]
+            children: [
+              new TextRun({ text: props?.checked ? '☑ ' : '☐ ', color: cor }),
+              ...runs(b.content, { cor })
+            ]
           })
         )
         break
@@ -364,7 +411,9 @@ async function paragrafosDocx(
         // visíveis, com o destaque e os FILHOS dentro. Parágrafos separados com fundo/borda só
         // formam uma caixa contínua no Word se tiverem o mesmo recuo — e os filhos são
         // recuados; a célula mantém o fundo contínuo com qualquer recuo, lista ou tabela dentro.
-        const fundo = (FUNDOS_DESTAQUE[props?.backgroundColor] ?? FUNDOS_DESTAQUE.default).slice(1).toUpperCase()
+        const fundo = (FUNDOS_DESTAQUE[props?.backgroundColor] ?? FUNDOS_DESTAQUE.default)
+          .slice(1)
+          .toUpperCase()
         // a cor do texto do destaque vale para os filhos (como no app)
         const corDestaque = corDoTextoExterna(props?.textColor)?.slice(1) ?? cor
         const dentro: (Paragraph | Table)[] = [
@@ -426,7 +475,14 @@ async function paragrafosDocx(
                     children: linha.map(
                       (cel) =>
                         new TableCell({
-                          children: [new Paragraph({ children: i === 0 ? [new TextRun({ text: textoInline(cel), bold: true })] : runs(cel) })]
+                          children: [
+                            new Paragraph({
+                              children:
+                                i === 0
+                                  ? [new TextRun({ text: textoInline(cel), bold: true })]
+                                  : runs(cel)
+                            })
+                          ]
                         })
                     )
                   })
@@ -443,7 +499,13 @@ async function paragrafosDocx(
           saida.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [new ImageRun({ type: 'png', data: img.dados, transformation: { width: img.w, height: img.h } })]
+              children: [
+                new ImageRun({
+                  type: 'png',
+                  data: img.dados,
+                  transformation: { width: img.w, height: img.h }
+                })
+              ]
             })
           )
         }
@@ -469,18 +531,30 @@ async function paragrafosDocx(
       case 'file':
       case 'video':
       case 'audio':
-        saida.push(new Paragraph({ indent: recuo, children: [new TextRun({ text: `[arquivo: ${props?.name || props?.url || ''}]`, italics: true })] }))
+        saida.push(
+          new Paragraph({
+            indent: recuo,
+            children: [
+              new TextRun({ text: `[arquivo: ${props?.name || props?.url || ''}]`, italics: true })
+            ]
+          })
+        )
         break
       default:
         saida.push(new Paragraph({ indent: recuo, children: runs(b.content, { cor }) }))
     }
 
-    if (b.children?.length) saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado, cor)))
+    if (b.children?.length)
+      saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado, cor)))
   }
   return saida
 }
 
-async function documentoDocx(editor: BlockNoteEditor, titulo: string, icone: string): Promise<Uint8Array> {
+async function documentoDocx(
+  editor: BlockNoteEditor,
+  titulo: string,
+  icone: string
+): Promise<Uint8Array> {
   const corpo = await paragrafosDocx(editor.document, 0, { lista: 0 })
   const doc = new Document({
     creator: 'Meu Caderno',
@@ -511,7 +585,10 @@ async function documentoDocx(editor: BlockNoteEditor, titulo: string, icone: str
     sections: [
       {
         children: [
-          new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: (icone ? icone + ' ' : '') + (titulo || 'Sem título') })] }),
+          new Paragraph({
+            heading: HeadingLevel.TITLE,
+            children: [new TextRun({ text: (icone ? icone + ' ' : '') + (titulo || 'Sem título') })]
+          }),
           ...corpo
         ]
       }
@@ -549,13 +626,20 @@ export async function exportarPagina(
   const titulo = meta.titulo || 'Sem título'
   let conteudo: string | Uint8Array
 
-  if (formato === 'pdf' || formato === 'html') conteudo = await documentoHtml(editor, titulo, meta.icone)
+  if (formato === 'pdf' || formato === 'html')
+    conteudo = await documentoHtml(editor, titulo, meta.icone)
   else if (formato === 'md')
     // o Markdown do BlockNote já sai sem U+FFFC; semObjeto garante (título e páginas antigas)
     conteudo = semObjeto(
       `# ${titulo}\n\n` + divisoresComTracos(await editor.blocksToMarkdownLossy(editor.document))
     )
-  else if (formato === 'txt') conteudo = [titulo, '='.repeat(Math.min(60, titulo.length)), '', ...textoSimples(editor.document)].join('\r\n')
+  else if (formato === 'txt')
+    conteudo = [
+      titulo,
+      '='.repeat(Math.min(60, titulo.length)),
+      '',
+      ...textoSimples(editor.document)
+    ].join('\r\n')
   else conteudo = await documentoDocx(editor, titulo, meta.icone)
 
   return window.api.exportarSalvar(titulo, formato, conteudo)

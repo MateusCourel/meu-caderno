@@ -39,7 +39,7 @@ import {
   tirarDaLixeira
 } from './util'
 
-export default function App() {
+export default function App(): React.JSX.Element {
   const [indice, setIndice] = useState<Indice | null>(null)
   const [atual, setAtual] = useState<string | null>(null)
   const [vendoLixeira, setVendoLixeira] = useState(false)
@@ -48,7 +48,9 @@ export default function App() {
   const [expandidos, setExpandidos] = useState<Set<string>>(
     () => new Set<string>(JSON.parse(localStorage.getItem('expandidos') || '[]'))
   )
-  const [sistemaEscuro, setSistemaEscuro] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const [sistemaEscuro, setSistemaEscuro] = useState(
+    () => matchMedia('(prefers-color-scheme: dark)').matches
+  )
   const indiceRef = useRef<Indice | null>(null)
   const timerIndice = useRef<number | undefined>(undefined)
 
@@ -133,7 +135,9 @@ export default function App() {
         setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
-        setProblemaIndice({ erroLeitura: msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+        setProblemaIndice({
+          erroLeitura: msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+        })
       }
     })()
   }, [salvarTudo])
@@ -351,7 +355,8 @@ export default function App() {
 
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
 
-  if (problemaIndice) return <Recuperacao problema={problemaIndice} onTentarDeNovo={() => location.reload()} />
+  if (problemaIndice)
+    return <Recuperacao problema={problemaIndice} onTentarDeNovo={() => location.reload()} />
   if (!indice) return <div className="carregando">Carregando…</div>
 
   const meta = atual ? indice.paginas[atual] : undefined
@@ -410,7 +415,10 @@ export default function App() {
               <>
                 <button
                   className="botao perigo"
-                  onClick={() => confirm('Apagar para sempre tudo que está na lixeira?') && excluirDeVez(lixo.map((p) => p.id))}
+                  onClick={() =>
+                    confirm('Apagar para sempre tudo que está na lixeira?') &&
+                    excluirDeVez(lixo.map((p) => p.id))
+                  }
                 >
                   Esvaziar lixeira
                 </button>
@@ -419,13 +427,19 @@ export default function App() {
                     <span className="nome">
                       {p.icone} {p.titulo || 'Sem título'}
                     </span>
-                    <span className="sutil">{new Date(p.lixeira ?? 0).toLocaleString('pt-BR')}</span>
+                    <span className="sutil">
+                      {new Date(p.lixeira ?? 0).toLocaleString('pt-BR')}
+                    </span>
                     <button className="botao" onClick={() => restaurar(p.id)}>
                       Restaurar
                     </button>
                     <button
                       className="botao perigo"
-                      onClick={() => confirm(`Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`) && excluirDeVez([p.id])}
+                      onClick={() =>
+                        confirm(
+                          `Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`
+                        ) && excluirDeVez([p.id])
+                      }
                     >
                       Excluir
                     </button>
@@ -435,7 +449,13 @@ export default function App() {
             )}
           </div>
         ) : meta && !naLixeira(indice, meta.id) ? (
-          <Editor key={meta.id} meta={meta} caminho={caminhoAte(indice, meta.id)} escuro={escuro} acoes={acoesEditor} />
+          <Editor
+            key={meta.id}
+            meta={meta}
+            caminho={caminhoAte(indice, meta.id)}
+            escuro={escuro}
+            acoes={acoesEditor}
+          />
         ) : (
           <div className="pagina vazio">
             <p className="sutil">Nenhuma página aberta.</p>

@@ -119,7 +119,10 @@ export const linhaDepoisDoDivisor = createExtension(() => ({
         const bloco = achado?.no
         // a regra primeiro põe o 3º "-" no texto (transação própria: é ela que o Ctrl+Z
         // desfaz depois, voltando a "---") e só então troca a linha pelo divisor: espera a troca
-        if (bloco?.firstChild?.type.name === 'paragraph' && /^-{2,3}$/.test(bloco.firstChild.textContent))
+        if (
+          bloco?.firstChild?.type.name === 'paragraph' &&
+          /^-{2,3}$/.test(bloco.firstChild.textContent)
+        )
           return null
         criadoAgora = null
         if (!achado || bloco?.firstChild?.type.name !== 'divider') return null

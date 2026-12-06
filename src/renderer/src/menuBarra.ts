@@ -87,7 +87,9 @@ export function itensDoMenuBarra(editor: Editor): DefaultReactSuggestionItem[] {
   } as DefaultReactSuggestionItem
 
   // Página (subpágina): logo antes dos títulos, no mesmo grupo
-  const pagina = editorHasBlockWithType(editor, 'pagina') ? itemMenuPagina(editor, primeiro.group) : null
+  const pagina = editorHasBlockWithType(editor, 'pagina')
+    ? itemMenuPagina(editor, primeiro.group)
+    : null
 
   // os nossos entram onde estava o "Título 1"; os outros títulos padrão saem
   const saida: DefaultReactSuggestionItem[] = []

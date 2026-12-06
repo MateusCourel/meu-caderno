@@ -25,13 +25,20 @@ interface Props {
   acoes: AcoesBarra
 }
 
-export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, acoes }: Props) {
+export default function BarraLateral({
+  indice,
+  atual,
+  expandidos,
+  vendoLixeira,
+  acoes
+}: Props): React.JSX.Element {
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [alvo, setAlvo] = useState<{ id: string; pos: PosicaoSoltar } | null>(null)
   // subpáginas recortadas (Ctrl+X) e ainda não coladas: tracejado sutil, como no editor
   const recortadas = useRecortadas()
 
-  const vivas = (ids: string[]): string[] => ids.filter((id) => indice.paginas[id] && !indice.paginas[id].lixeira)
+  const vivas = (ids: string[]): string[] =>
+    ids.filter((id) => indice.paginas[id] && !indice.paginas[id].lixeira)
   const paginas = Object.values(indice.paginas)
   const favoritos = paginas.filter((p) => p.favorito && !naLixeira(indice, p.id))
   const qtdLixeira = paginas.filter((p) => p.lixeira).length
@@ -55,7 +62,8 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
     e.preventDefault()
     const r = e.currentTarget.getBoundingClientRect()
     const y = e.clientY - r.top
-    const pos: PosicaoSoltar = y < r.height * 0.28 ? 'antes' : y > r.height * 0.72 ? 'depois' : 'dentro'
+    const pos: PosicaoSoltar =
+      y < r.height * 0.28 ? 'antes' : y > r.height * 0.72 ? 'depois' : 'dentro'
     if (alvo?.id !== id || alvo.pos !== pos) setAlvo({ id, pos })
   }
 
@@ -75,7 +83,13 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
     return (
       <div key={prefixo + id}>
         <div
-          className={'item' + (id === atual && !vendoLixeira ? ' ativo' : '') + (arrastando === id ? ' arrastando' : '') + (recortada ? ' recortada' : '') + marcado}
+          className={
+            'item' +
+            (id === atual && !vendoLixeira ? ' ativo' : '') +
+            (arrastando === id ? ' arrastando' : '') +
+            (recortada ? ' recortada' : '') +
+            marcado
+          }
           title={recortada ? 'Recortada — cole para mover' : undefined}
           style={{ paddingLeft: 6 + nivel * 14 }}
           onClick={() => acoes.abrir(id)}
@@ -90,19 +104,28 @@ export default function BarraLateral({ indice, atual, expandidos, vendoLixeira, 
           onDragLeave={() => alvo?.id === id && setAlvo(null)}
           onDrop={arvore ? soltar : undefined}
         >
-          <button className="seta" onClick={(e) => parar(e, () => filhos.length && acoes.alternarExpandido(id))}>
+          <button
+            className="seta"
+            onClick={(e) => parar(e, () => filhos.length && acoes.alternarExpandido(id))}
+          >
             {filhos.length ? (aberto ? '▾' : '▸') : ''}
           </button>
           <span className="ic">{p.icone}</span>
           <span className="tt">{p.titulo || 'Sem título'}</span>
           <span className="acoes">
-            <button title={p.favorito ? 'Tirar dos favoritos' : 'Favoritar'} onClick={(e) => parar(e, () => acoes.alternarFavorito(id))}>
+            <button
+              title={p.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
+              onClick={(e) => parar(e, () => acoes.alternarFavorito(id))}
+            >
               {p.favorito ? '★' : '☆'}
             </button>
             <button title="Nova subpágina" onClick={(e) => parar(e, () => acoes.novaPagina(id))}>
               ＋
             </button>
-            <button title="Mover para a lixeira" onClick={(e) => parar(e, () => acoes.paraLixeira(id))}>
+            <button
+              title="Mover para a lixeira"
+              onClick={(e) => parar(e, () => acoes.paraLixeira(id))}
+            >
               🗑
             </button>
           </span>

@@ -2,27 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as MouseEventReact } from 'react'
 import { enviarArquivo } from './anexos'
 import { CaixaAviso } from './CaixaAviso'
-
-/* Capas prontas que não ocupam espaço nenhum (são só CSS) */
-export const GRADIENTES = [
-  'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-  'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-  'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-  'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-  'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
-  'linear-gradient(135deg, #30cfd0 0%, #330867 100%)',
-  'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)',
-  'linear-gradient(135deg, #f6d365 0%, #fda085 100%)',
-  'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)',
-  'linear-gradient(135deg, #232526 0%, #414345 100%)',
-  'linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%)',
-  'linear-gradient(135deg, #ff512f 0%, #dd2476 100%)'
-]
-
-export const capaAleatoria = (): Capa => ({
-  tipo: 'gradiente',
-  valor: GRADIENTES[Math.floor(Math.random() * GRADIENTES.length)]
-})
+import { GRADIENTES } from './capas'
 
 function estiloCapa(c: Capa, posY: number): CSSProperties {
   if (c.tipo === 'gradiente') return { background: c.valor }
@@ -39,12 +19,13 @@ interface Props {
   onMudar: (c: Capa | undefined) => void
 }
 
-export default function CapaPagina({ capa, titulo, onMudar }: Props) {
+export default function CapaPagina({ capa, titulo, onMudar }: Props): React.JSX.Element {
   const [seletor, setSeletor] = useState(false)
   const [reposicionando, setReposicionando] = useState(false)
   const [posY, setPosY] = useState(capa.posY ?? 50)
   const caixa = useRef<HTMLDivElement>(null)
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- acompanha a capa vinda de fora (ver ROADMAP, item 12)
   useEffect(() => setPosY(capa.posY ?? 50), [capa])
 
   // arrastar para cima/baixo para escolher qual parte da imagem aparece
@@ -97,7 +78,9 @@ export default function CapaPagina({ capa, titulo, onMudar }: Props) {
         ) : (
           <>
             <button onClick={() => setSeletor(!seletor)}>Trocar capa</button>
-            {capa.tipo === 'imagem' && <button onClick={() => setReposicionando(true)}>Reposicionar</button>}
+            {capa.tipo === 'imagem' && (
+              <button onClick={() => setReposicionando(true)}>Reposicionar</button>
+            )}
             <button onClick={() => onMudar(undefined)}>Remover</button>
           </>
         )}
@@ -136,7 +119,7 @@ function SeletorCapa({
   titulo: string
   onEscolher: (c: Capa) => void
   onFechar: () => void
-}) {
+}): React.JSX.Element {
   const sugestao = limparTermo(titulo)
   const [aba, setAba] = useState<Aba>('galeria')
   const [termo, setTermo] = useState(sugestao)
@@ -181,6 +164,7 @@ function SeletorCapa({
 
   // ao abrir: já busca pelo título da página
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial ao abrir (ver ROADMAP, item 12)
     void buscar(sugestao, 1)
     void window.api.bancoConectado().then(setConectado)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -266,7 +250,9 @@ function SeletorCapa({
             {buscado && buscado === sugestao ? ' — sugestão pelo título' : ''}
           </div>
           {fotos.length === 0 && !ocupado && !erro && (
-            <p className="sutil">Nenhuma imagem encontrada. Tente outra palavra (às vezes em inglês funciona melhor).</p>
+            <p className="sutil">
+              Nenhuma imagem encontrada. Tente outra palavra (às vezes em inglês funciona melhor).
+            </p>
           )}
           <div className="grade-capas">
             {fotos.map((f) => (
@@ -279,7 +265,11 @@ function SeletorCapa({
             ))}
           </div>
           {temMais && (
-            <button className="botao mais" disabled={!!ocupado} onClick={() => buscar(buscado, pagina + 1)}>
+            <button
+              className="botao mais"
+              disabled={!!ocupado}
+              onClick={() => buscar(buscado, pagina + 1)}
+            >
               Carregar mais
             </button>
           )}
@@ -297,7 +287,9 @@ function SeletorCapa({
             </p>
           )}
           {fonte === 'openverse' && (
-            <p className="credito">Imagens Creative Commons via Openverse — confira a licença antes de publicar.</p>
+            <p className="credito">
+              Imagens Creative Commons via Openverse — confira a licença antes de publicar.
+            </p>
           )}
 
           {!conectado && (
@@ -314,7 +306,11 @@ function SeletorCapa({
                   value={chave}
                   onChange={(e) => setChave(e.target.value)}
                 />
-                <button className="botao" disabled={!chave.trim() || !!ocupado} onClick={conectarBanco}>
+                <button
+                  className="botao"
+                  disabled={!chave.trim() || !!ocupado}
+                  onClick={conectarBanco}
+                >
                   Conectar
                 </button>
               </div>
@@ -324,7 +320,11 @@ function SeletorCapa({
           <div className="rotulo">Cores e gradientes</div>
           <div className="grade-capas">
             {GRADIENTES.map((g) => (
-              <button key={g} style={{ background: g }} onClick={() => onEscolher({ tipo: 'gradiente', valor: g })} />
+              <button
+                key={g}
+                style={{ background: g }}
+                onClick={() => onEscolher({ tipo: 'gradiente', valor: g })}
+              />
             ))}
           </div>
         </>
@@ -334,9 +334,16 @@ function SeletorCapa({
         <div className="area-enviar">
           <label className="botao primario">
             Escolher imagem…
-            <input type="file" accept="image/*" hidden onChange={(e) => usarArquivo(e.target.files?.[0])} />
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => usarArquivo(e.target.files?.[0])}
+            />
           </label>
-          <p className="sutil">A imagem é reduzida e comprimida automaticamente antes de ir para o cofre.</p>
+          <p className="sutil">
+            A imagem é reduzida e comprimida automaticamente antes de ir para o cofre.
+          </p>
         </div>
       )}
 
@@ -349,10 +356,16 @@ function SeletorCapa({
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && link.trim() && usarImagemDaWeb(link.trim())}
           />
-          <button className="botao primario" disabled={!link.trim() || !!ocupado} onClick={() => usarImagemDaWeb(link.trim())}>
+          <button
+            className="botao primario"
+            disabled={!link.trim() || !!ocupado}
+            onClick={() => usarImagemDaWeb(link.trim())}
+          >
             Usar imagem
           </button>
-          <p className="sutil">A imagem é baixada e guardada no cofre — continua aparecendo mesmo sem internet.</p>
+          <p className="sutil">
+            A imagem é baixada e guardada no cofre — continua aparecendo mesmo sem internet.
+          </p>
         </div>
       )}
 

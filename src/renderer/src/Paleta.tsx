@@ -18,7 +18,14 @@ type Item =
   | { tipo: 'pagina'; id: string; caminho: string; trecho: [string, string, string] | null }
   | { tipo: 'acao'; icone: string; nome: string; executar: () => void }
 
-export default function Paleta({ indice, onAbrir, onNova, onConfig, onAlternarTema, onFechar }: Props) {
+export default function Paleta({
+  indice,
+  onAbrir,
+  onNova,
+  onConfig,
+  onAlternarTema,
+  onFechar
+}: Props): React.JSX.Element {
   const [consulta, setConsulta] = useState('')
   const [sel, setSel] = useState(0)
   const [pronto, setPronto] = useState(false)
@@ -32,15 +39,25 @@ export default function Paleta({ indice, onAbrir, onNova, onConfig, onAlternarTe
     const paginas: Item[] = buscar(indice, consulta).map((r) => ({ tipo: 'pagina', ...r }))
     const q = consulta.trim()
     const acoes: Item[] = [
-      { tipo: 'acao', icone: '＋', nome: q ? `Criar página "${q}"` : 'Nova página', executar: () => onNova(q) },
+      {
+        tipo: 'acao',
+        icone: '＋',
+        nome: q ? `Criar página "${q}"` : 'Nova página',
+        executar: () => onNova(q)
+      },
       { tipo: 'acao', icone: '🌓', nome: 'Alternar tema claro/escuro', executar: onAlternarTema },
       { tipo: 'acao', icone: '⚙', nome: 'Abrir configurações', executar: onConfig }
     ]
-    const acoesFiltradas = q ? acoes.filter((a, i) => i === 0 || (a.tipo === 'acao' && a.nome.toLowerCase().includes(q.toLowerCase()))) : acoes
+    const acoesFiltradas = q
+      ? acoes.filter(
+          (a, i) => i === 0 || (a.tipo === 'acao' && a.nome.toLowerCase().includes(q.toLowerCase()))
+        )
+      : acoes
     return [...paginas, ...acoesFiltradas]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indice, consulta, pronto])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- volta a seleção ao topo quando a busca muda (ver ROADMAP, item 12)
   useEffect(() => setSel(0), [consulta])
   useEffect(() => {
     lista.current?.querySelector('.resultado.sel')?.scrollIntoView({ block: 'nearest' })
@@ -83,7 +100,9 @@ export default function Paleta({ indice, onAbrir, onNova, onConfig, onAlternarTe
           onKeyDown={teclas}
         />
         <div className="paleta-lista" ref={lista}>
-          {!consulta.trim() && primeiraAcao !== 0 && <div className="secao">Editadas recentemente</div>}
+          {!consulta.trim() && primeiraAcao !== 0 && (
+            <div className="secao">Editadas recentemente</div>
+          )}
           {consulta.trim() && primeiraAcao === 0 && (
             <div className="sutil pad">{pronto ? 'Nenhuma página encontrada.' : 'Carregando…'}</div>
           )}
@@ -93,7 +112,11 @@ export default function Paleta({ indice, onAbrir, onNova, onConfig, onAlternarTe
               return (
                 <div key={'a' + n}>
                   {cabecalho}
-                  <div className={'resultado' + (n === sel ? ' sel' : '')} onMouseMove={() => setSel(n)} onClick={() => escolher(item)}>
+                  <div
+                    className={'resultado' + (n === sel ? ' sel' : '')}
+                    onMouseMove={() => setSel(n)}
+                    onClick={() => escolher(item)}
+                  >
                     <span className="res-icone">{item.icone}</span>
                     <span className="res-titulo">{item.nome}</span>
                   </div>

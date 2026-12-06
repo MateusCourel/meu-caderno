@@ -17,7 +17,8 @@ interface ConfigIA {
 
 let cfg: ConfigIA = { provedor: 'manual', chave: '', modelo: '' }
 const API = 'https://generativelanguage.googleapis.com/v1beta'
-const arq = (): string => join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-ia.json')
+const arq = (): string =>
+  join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-ia.json')
 
 function carregar(): void {
   try {
@@ -35,11 +36,15 @@ function gravar(): void {
 }
 
 function erroGemini(status: number, texto: string): Error {
-  if (status === 400 && /API_KEY|api key/i.test(texto)) return new Error('A chave do Gemini não foi aceita.')
+  if (status === 400 && /API_KEY|api key/i.test(texto))
+    return new Error('A chave do Gemini não foi aceita.')
   if (status === 403) return new Error('Essa chave não tem permissão para usar o Gemini.')
-  if (status === 404) return new Error('Modelo não encontrado. Escolha outro modelo nas Configurações.')
-  if (status === 429) return new Error('Limite grátis do Gemini atingido. Espere um pouco e tente de novo.')
-  if (status >= 500) return new Error('O Gemini está ocupado agora. Tente de novo em alguns segundos.')
+  if (status === 404)
+    return new Error('Modelo não encontrado. Escolha outro modelo nas Configurações.')
+  if (status === 429)
+    return new Error('Limite grátis do Gemini atingido. Espere um pouco e tente de novo.')
+  if (status >= 500)
+    return new Error('O Gemini está ocupado agora. Tente de novo em alguns segundos.')
   return new Error('Erro do Gemini (' + status + '): ' + texto.slice(0, 150))
 }
 
@@ -47,7 +52,9 @@ function erroGemini(status: number, texto: string): Error {
 async function listarModelos(chave: string): Promise<string[]> {
   const r = await net.fetch(API + '/models?pageSize=200', { headers: { 'x-goog-api-key': chave } })
   if (!r.ok) throw erroGemini(r.status, await r.text())
-  const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] }
+  const j = (await r.json()) as {
+    models?: { name: string; supportedGenerationMethods?: string[] }[]
+  }
   const nomes = (j.models || [])
     .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
     .map((m) => m.name.replace(/^models\//, ''))
@@ -59,7 +66,8 @@ async function listarModelos(chave: string): Promise<string[]> {
 }
 
 async function gerar(sistema: string, pedido: string, json: boolean): Promise<string> {
-  if (!cfg.chave || !cfg.modelo) throw new Error('Configure o Gemini em Configurações → Assistente de IA.')
+  if (!cfg.chave || !cfg.modelo)
+    throw new Error('Configure o Gemini em Configurações → Assistente de IA.')
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 120_000)
   try {
@@ -69,13 +77,19 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sistema }] },
         contents: [{ role: 'user', parts: [{ text: pedido }] }],
-        generationConfig: { temperature: 0.3, ...(json ? { responseMimeType: 'application/json' } : {}) }
+        generationConfig: {
+          temperature: 0.3,
+          ...(json ? { responseMimeType: 'application/json' } : {})
+        }
       }),
       signal: controle.signal
     })
     if (!r.ok) throw erroGemini(r.status, await r.text())
     const j = (await r.json()) as {
-      candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]
+      candidates?: {
+        finishReason?: string
+        content?: { parts?: { text?: string; thought?: boolean }[] }
+      }[]
     }
     const c = j.candidates?.[0]
     const texto = (c?.content?.parts || [])
@@ -83,10 +97,12 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
       .map((p) => p.text || '')
       .join('')
       .trim()
-    if (!texto) throw new Error('O Gemini não devolveu resposta (' + (c?.finishReason || 'vazio') + ').')
+    if (!texto)
+      throw new Error('O Gemini não devolveu resposta (' + (c?.finishReason || 'vazio') + ').')
     return texto
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw new Error('O Gemini demorou demais para responder.')
+    if ((e as Error).name === 'AbortError')
+      throw new Error('O Gemini demorou demais para responder.', { cause: e })
     throw e
   } finally {
     clearTimeout(limite)

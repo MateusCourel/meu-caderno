@@ -29,7 +29,8 @@ export function textoDosBlocos(blocos: any[]): string {
         else if (typeof x?.text === 'string') partes.push(x.text)
       }
     } else if (c.type === 'tableContent') {
-      for (const r of c.rows ?? []) for (const cel of r.cells ?? []) inline(cel?.type === 'tableCell' ? cel.content : cel)
+      for (const r of c.rows ?? [])
+        for (const cel of r.cells ?? []) inline(cel?.type === 'tableCell' ? cel.content : cel)
     }
   }
   const percorrer = (bs: any[]): void => {
@@ -42,7 +43,10 @@ export function textoDosBlocos(blocos: any[]): string {
     }
   }
   percorrer(blocos)
-  return partes.join(' ').replace(/[ \t]+/g, ' ').trim()
+  return partes
+    .join(' ')
+    .replace(/[ \t]+/g, ' ')
+    .trim()
 }
 
 /** chamado sempre que uma página é salva, para a busca ficar em dia */
@@ -54,7 +58,10 @@ export function atualizarBusca(id: string, blocos: unknown[]): void {
 function normalizar(s: string): string {
   let r = ''
   for (const ch of s) {
-    const n = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const n = ch
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
     const um = n.length === 1 ? n : (ch.toLowerCase()[0] ?? ch)
     r += ch.length === 2 ? um + um : um // emojis ocupam 2 posições
   }

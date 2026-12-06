@@ -42,9 +42,18 @@ function caminhoExportado(caminho: unknown): string {
   return caminho
 }
 
-const nomeSeguro =(n: string): string => n.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Sem título'
+const nomeSeguro = (n: string): string =>
+  n
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120) || 'Sem título'
 
-async function escolherDestino(janela: BrowserWindow | null, nome: string, ext: string): Promise<string | null> {
+async function escolherDestino(
+  janela: BrowserWindow | null,
+  nome: string,
+  ext: string
+): Promise<string | null> {
   const r = await dialog.showSaveDialog(janela!, {
     title: 'Exportar página',
     defaultPath: join(app.getPath('documents'), nomeSeguro(nome) + '.' + ext),
@@ -83,7 +92,10 @@ async function copiarImagensMarkdown(md: string, destino: string): Promise<strin
     const origem = join(pastaAnexos, basename(nome))
     if (existsSync(origem)) await fs.copyFile(origem, join(pasta, basename(nome)))
   }
-  return md.replace(RE_ANEXO, (_m, nome: string) => `./${encodeURIComponent(base + '-imagens')}/${nome}`)
+  return md.replace(
+    RE_ANEXO,
+    (_m, nome: string) => `./${encodeURIComponent(base + '-imagens')}/${nome}`
+  )
 }
 
 async function gerarPdf(html: string, destino: string): Promise<void> {
@@ -115,26 +127,33 @@ async function gerarPdf(html: string, destino: string): Promise<void> {
 }
 
 export function registrarExportar(dirAnexos: () => string): void {
-  tratar('exportar:salvar', async (e, nome: string, formato: string, conteudo: string | Uint8Array) => {
-    if (!FILTROS[formato]) throw new Error('Formato desconhecido: ' + formato)
-    pastaAnexos = dirAnexos()
-    const destino = await escolherDestino(BrowserWindow.fromWebContents(e.sender), String(nome), formato)
-    if (!destino) return null
+  tratar(
+    'exportar:salvar',
+    async (e, nome: string, formato: string, conteudo: string | Uint8Array) => {
+      if (!FILTROS[formato]) throw new Error('Formato desconhecido: ' + formato)
+      pastaAnexos = dirAnexos()
+      const destino = await escolherDestino(
+        BrowserWindow.fromWebContents(e.sender),
+        String(nome),
+        formato
+      )
+      if (!destino) return null
 
-    if (formato === 'docx') {
-      await fs.writeFile(destino, Buffer.from(conteudo as Uint8Array))
-    } else if (formato === 'pdf') {
-      await gerarPdf(await embutirImagens(String(conteudo)), destino)
-    } else if (formato === 'html') {
-      await fs.writeFile(destino, await embutirImagens(String(conteudo)), 'utf8')
-    } else if (formato === 'md') {
-      await fs.writeFile(destino, await copiarImagensMarkdown(String(conteudo), destino), 'utf8')
-    } else {
-      await fs.writeFile(destino, String(conteudo), 'utf8')
+      if (formato === 'docx') {
+        await fs.writeFile(destino, Buffer.from(conteudo as Uint8Array))
+      } else if (formato === 'pdf') {
+        await gerarPdf(await embutirImagens(String(conteudo)), destino)
+      } else if (formato === 'html') {
+        await fs.writeFile(destino, await embutirImagens(String(conteudo)), 'utf8')
+      } else if (formato === 'md') {
+        await fs.writeFile(destino, await copiarImagensMarkdown(String(conteudo), destino), 'utf8')
+      } else {
+        await fs.writeFile(destino, String(conteudo), 'utf8')
+      }
+      exportados.add(chaveCaminho(destino)) // só depois de gravar com sucesso
+      return destino
     }
-    exportados.add(chaveCaminho(destino)) // só depois de gravar com sucesso
-    return destino
-  })
+  )
 
   // lê uma imagem do cofre (usado para colocar imagens no Word)
   tratar('anexo:ler', async (_e, url: unknown) => {
@@ -142,12 +161,17 @@ export function registrarExportar(dirAnexos: () => string): void {
     if (!m) return null
     try {
       const dados = new Uint8Array(await fs.readFile(join(dirAnexos(), basename(m[1]))))
-      return { dados, tipo: MIME[extname(m[1]).slice(1).toLowerCase()] || 'application/octet-stream' }
+      return {
+        dados,
+        tipo: MIME[extname(m[1]).slice(1).toLowerCase()] || 'application/octet-stream'
+      }
     } catch {
       return null
     }
   })
 
   tratar('exportar:abrir', (_e, caminho: unknown) => shell.openPath(caminhoExportado(caminho)))
-  tratar('exportar:mostrar', (_e, caminho: unknown) => shell.showItemInFolder(caminhoExportado(caminho)))
+  tratar('exportar:mostrar', (_e, caminho: unknown) =>
+    shell.showItemInFolder(caminhoExportado(caminho))
+  )
 }

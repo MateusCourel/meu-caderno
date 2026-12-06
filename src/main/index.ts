@@ -141,7 +141,12 @@ async function executarBackup(): Promise<ResultadoBackup> {
       /* ausente ou ilegível: cai na checagem abaixo */
     }
     const motivoIndice = validarIndice(indice)
-    if (motivoIndice) throw new Error('Backup não foi feito: o indice.json do cofre está ausente ou inválido (' + motivoIndice + ')')
+    if (motivoIndice)
+      throw new Error(
+        'Backup não foi feito: o indice.json do cofre está ausente ou inválido (' +
+          motivoIndice +
+          ')'
+      )
     const paginas: Record<string, unknown> = {}
     for (const f of await fs.readdir(dirPaginas())) {
       if (!f.endsWith('.json')) continue
@@ -212,7 +217,8 @@ function validarIndice(indice: unknown): string | null {
     return 'a lista de páginas principais do índice está com formato errado.'
   if (!ehObjeto(indice.paginas)) return 'a lista de páginas do índice está com formato errado.'
   for (const [id, meta] of Object.entries(indice.paginas)) {
-    if (!idValido(id)) return `o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`
+    if (!idValido(id))
+      return `o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`
     if (
       !ehObjeto(meta) ||
       meta.id !== id ||
@@ -272,7 +278,10 @@ function tituloDaPagina(blocos: unknown): string {
     }
   }
   const titulo =
-    todos.filter((b) => b.type === 'heading').map(texto).find(Boolean) ?? todos.map(texto).find(Boolean)
+    todos
+      .filter((b) => b.type === 'heading')
+      .map(texto)
+      .find(Boolean) ?? todos.map(texto).find(Boolean)
   return titulo ? titulo.slice(0, 120) : 'Página recuperada'
 }
 
@@ -323,14 +332,18 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   try {
     const gz = await fs.readFile(arquivo)
     // limite para um arquivo malicioso não "explodir" na memória ao descompactar
-    const texto = (await gunzipP(gz, { maxOutputLength: LIMITE_BACKUP_DESCOMPACTADO })).toString('utf8')
+    const texto = (await gunzipP(gz, { maxOutputLength: LIMITE_BACKUP_DESCOMPACTADO })).toString(
+      'utf8'
+    )
     pacote = JSON.parse(texto)
   } catch {
     throw invalido('o arquivo está corrompido, não é um .gz do Meu Caderno ou é grande demais.')
   }
 
   if (!ehObjeto(pacote) || pacote.formato !== 'meu-caderno-backup')
-    throw new Error('Esse arquivo não é um backup do Meu Caderno. Nada foi alterado no seu caderno.')
+    throw new Error(
+      'Esse arquivo não é um backup do Meu Caderno. Nada foi alterado no seu caderno.'
+    )
 
   // índice: { raiz: string[], paginas: { [id]: { id, pai, filhos, ... } } }
   const indice = pacote.indice
@@ -342,7 +355,8 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   if (!ehObjeto(pacote.paginas)) throw invalido('o conteúdo das páginas está ausente.')
   const paginas: [string, string][] = []
   for (const [id, conteudo] of Object.entries(pacote.paginas)) {
-    if (!idValido(id)) throw invalido(`há uma página com id inválido ("${String(id).slice(0, 40)}").`)
+    if (!idValido(id))
+      throw invalido(`há uma página com id inválido ("${String(id).slice(0, 40)}").`)
     if (!ehObjeto(conteudo) || !Array.isArray(conteudo.blocos))
       throw invalido(`o conteúdo da página "${id}" está com formato errado.`)
     paginas.push([id, JSON.stringify(conteudo)])
@@ -372,7 +386,9 @@ async function restaurarBackup(arquivo: string): Promise<void> {
   } catch (e) {
     await fs.rm(dirNovo, { recursive: true, force: true }).catch(() => undefined)
     throw new Error(
-      'Não consegui preparar a restauração (' + (e as Error).message + '). Nada foi alterado no seu caderno.',
+      'Não consegui preparar a restauração (' +
+        (e as Error).message +
+        '). Nada foi alterado no seu caderno.',
       { cause: e }
     )
   }
@@ -398,13 +414,16 @@ async function restaurarBackup(arquivo: string): Promise<void> {
     await fs.rename(dirAntigo, dirPaginas()).catch(() => undefined)
     await fs.rm(dirNovo, { recursive: true, force: true }).catch(() => undefined)
     throw new Error(
-      'A restauração falhou no meio (' + (e as Error).message + ') e foi desfeita. Suas páginas atuais continuam como estavam.',
+      'A restauração falhou no meio (' +
+        (e as Error).message +
+        ') e foi desfeita. Suas páginas atuais continuam como estavam.',
       { cause: e }
     )
   }
   // deu certo: descarta as páginas antigas (elas estão no backup feito no passo 2);
   // se não houve backup de segurança, guarda a pasta antiga com um nome legível
-  if (fezBackupSeguranca) await fs.rm(dirAntigo, { recursive: true, force: true }).catch(() => undefined)
+  if (fezBackupSeguranca)
+    await fs.rm(dirAntigo, { recursive: true, force: true }).catch(() => undefined)
   else
     await fs
       .rename(dirAntigo, join(cofre(), 'paginas.antes-da-restauracao-' + carimbo()))
@@ -418,7 +437,9 @@ async function restaurarBackup(arquivo: string): Promise<void> {
     for (const f of await fs.readdir(anexosBk).catch(() => [] as string[])) {
       const d = join(dirAnexos(), basename(f))
       if (!existsSync(d))
-        await fs.copyFile(join(anexosBk, f), d).catch((e) => console.error('Anexo não restaurado', f, e))
+        await fs
+          .copyFile(join(anexosBk, f), d)
+          .catch((e) => console.error('Anexo não restaurado', f, e))
     }
   }
 }
@@ -501,9 +522,12 @@ function registrarIPC(): void {
       texto = await fs.readFile(arqIndice(), 'utf8')
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
-        throw new Error('Não consegui ler o indice.json (' + (e as Error).message + ')', { cause: e })
+        throw new Error('Não consegui ler o indice.json (' + (e as Error).message + ')', {
+          cause: e
+        })
       // sem índice: cofre novo... ou um índice que sumiu/foi renomeado e ainda há páginas na pasta
-      if ((await listarArquivosPaginas()).length === 0) return { estado: 'novo' } satisfies EstadoIndiceMain
+      if ((await listarArquivosPaginas()).length === 0)
+        return { estado: 'novo' } satisfies EstadoIndiceMain
       return problema('o arquivo indice.json não existe, mas a pasta do cofre tem páginas.')
     }
 
@@ -522,7 +546,11 @@ function registrarIPC(): void {
       await fs.rename(arqIndice(), join(cofre(), copia))
     } catch (e) {
       throw new Error(
-        'O indice.json está inválido (' + motivo + ') e não consegui renomeá-lo (' + (e as Error).message + ').',
+        'O indice.json está inválido (' +
+          motivo +
+          ') e não consegui renomeá-lo (' +
+          (e as Error).message +
+          ').',
         { cause: e }
       )
     }
@@ -629,16 +657,19 @@ function registrarIPC(): void {
       await restaurarBackup(arq)
       return { arquivo: basename(arq), data: dataDoBackup(arq) }
     }
-    throw new Error('Nenhum dos ' + backups.length + ' backups encontrados está válido. Nada foi alterado.')
+    throw new Error(
+      'Nenhum dos ' + backups.length + ' backups encontrados está válido. Nada foi alterado.'
+    )
   })
 
   tratar('tema:definir', (_e, tema: string) => {
     nativeTheme.themeSource = tema === 'escuro' ? 'dark' : tema === 'claro' ? 'light' : 'system'
-  })  
+  })
   // ===== imagens da internet (capas) =====
   // timeout, tamanho, endereços internos, assinatura dos bytes e SVG: ver download.ts
   tratar('web:baixarImagem', async (_e, url: unknown) => {
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) throw new Error('Use um link que comece com https:// ou http://')
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url))
+      throw new Error('Use um link que comece com https:// ou http://')
     try {
       const { dados, tipo } = await baixarImagemSegura(url)
       return { dados: new Uint8Array(dados), tipo }
@@ -670,7 +701,10 @@ function pedirSalvarAntesDeFechar(): void {
   const n = ++pedidoSalvar
   clearTimeout(timerSalvar)
   timerSalvar = setTimeout(() => {
-    void respostaSalvar(n, { ok: false, motivo: 'o app não respondeu a tempo ao pedido de salvar.' })
+    void respostaSalvar(n, {
+      ok: false,
+      motivo: 'o app não respondeu a tempo ao pedido de salvar.'
+    })
   }, ESPERA_SALVAR)
   win?.webContents.send('app:salvar-tudo', n)
 }
@@ -748,7 +782,10 @@ function criarJanela(): void {
 
 ouvir('app:resultado-salvar', (_e, n, ok, motivo) => {
   if (typeof n !== 'number') return
-  void respostaSalvar(n, { ok: ok === true, motivo: typeof motivo === 'string' ? motivo.slice(0, 500) : undefined })
+  void respostaSalvar(n, {
+    ok: ok === true,
+    motivo: typeof motivo === 'string' ? motivo.slice(0, 500) : undefined
+  })
 })
 
 /* =========================================================

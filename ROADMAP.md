@@ -1,6 +1,7 @@
 # 🗺️ Roadmap — Meu Caderno
 
 ## ✅ Feito
+
 - Editor de blocos (BlockNote) com temas claro/escuro
 - Cofre local, gravação atômica e backup automático com rotação
 - Capas (Pixabay), ícones, busca Ctrl+K, arrastar páginas
@@ -11,6 +12,7 @@
 - Auditoria de segurança (itens 1–4)
 
 ## 🔒 Auditoria (em andamento)
+
 - [x] 5. Aviso visível quando o salvamento falha
 - [x] 6. indice.json corrompido não trava o app
 - [x] 7. Fila de gravação + fsync
@@ -21,16 +23,19 @@
 - [ ] Vídeo e áudio por link http/https não tocam no app (a política só deixa tocar do cofre, como já era); avaliar guardar no cofre ou liberar
 - [ ] Avisos do ProseMirror "TextSelection endpoint…" / "Position N is not within a blockContainer": a causa achada foi o soltar (arrastar) com bloco selecionado; pelo colar não se reproduziram nos testes. Se voltarem a aparecer, anotar o passo exato
 - [ ] Negar por padrão as permissões do navegador que o app não usa (câmera, microfone, notificações, localização...)
-- [ ] 12. Lint e fim de linha
+- [x] 12. Lint e fim de linha: .gitattributes com LF em todo texto (binários marcados), .editorconfig e Prettier (endOfLine: lf) concordando; projeto inteiro formatado pelo Prettier e `npm run lint` com 0 problemas (tipos de retorno nos componentes, `cause` nos erros relançados de ia.ts/imagens.ts, constantes das capas em capas.ts)
+- [ ] Regras novas do React (eslint-plugin-react-hooks 7) silenciadas linha a linha com comentário, porque corrigir muda a lógica: `set-state-in-effect` em Capa.tsx (posY da capa e busca inicial), Configuracoes.tsx (leitura do cofre ao abrir) e Paleta.tsx (seleção volta ao topo); `refs` em Editor.tsx (acoesRef.current = acoes durante a renderização). Reescrever com calma (estado derivado, key, useEffectEvent) e testar
 - [ ] 13. Chaves de API com safeStorage (opcional)
 - [ ] 14. Abertura mais rápida
 
 ## 📦 Distribuição
+
 - [ ] Gerar instalador e portátil pelo GitHub Actions (no PC, o Smart App Control bloqueia o NSIS e o portátil sem assinatura)
 - [ ] Avaliar assinatura digital do .exe (passa a ser importante se o app for distribuído para outras pessoas: sem ela, o Windows SmartScreen e o Smart App Control avisam ou bloqueiam)
 - [ ] Atualização automática (electron-updater) pelo instalador, com Releases no GitHub: baixa só o que mudou e pergunta para reiniciar; o portátil continua manual
 
 ## 📥 Importação e anexos
+
 - [x] Importação do Notion com segurança: limites do zip, botão Cancelar e resumo do que falhou ou foi ignorado
 - [x] Imagens da internet do Notion baixadas para o cofre (funcionam sem internet)
 - [x] Anexos do Notion (xlsx, txt, csv, pdf…) viram blocos de arquivo no cofre; .csv sem id não vira página; programas e scripts são ignorados
@@ -55,6 +60,7 @@
 - [ ] Exportar HTML/PDF: anexos saem só com o nome ("📎 nome"); avaliar copiar os arquivos para uma pasta ao lado, como no Markdown
 
 ## ✏️ Editor estilo Notion
+
 - [x] Menu dos 6 pontinhos: Transformar em, Duplicar, Mover para, Copiar, Recortar, Copiar texto, Cores, Excluir
 - [x] Seleção de bloco: Ctrl+C, Ctrl+X (recortar estilo Windows: marca e move ao colar), Ctrl+D, Del, Esc
 - [x] Seleção múltipla: Ctrl+clique nos ⠿ marca blocos espalhados (Shift+clique marca um intervalo, Esc limpa); barra de ações para todos: mover para outra página, duplicar, copiar, recortar, cor, transformar em, excluir
@@ -91,6 +97,7 @@
 - [ ] Colunas (avaliar licença)
 
 ## 🗂️ Organização
+
 - [ ] Links [[ ]] entre páginas e backlinks
 - [ ] Templates e nota do dia
 - [x] Favoritos na barra lateral

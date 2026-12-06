@@ -10,6 +10,7 @@ Seu trabalho é ENCONTRAR e EXPLICAR problemas no projeto Meu Caderno. Você NÃ
 apenas lê o código, roda comandos de verificação e entrega um relatório. As correções serão feitas depois.
 
 ## Regras
+
 - Não edite, crie nem apague arquivos. Não rode comandos que mudem o projeto ou o sistema.
 - Comandos permitidos: `npm run typecheck`, `npm run lint`, `npm audit` (só leitura, nunca `--force`),
   `git log`, `git status`, `git diff`.
@@ -17,6 +18,7 @@ apenas lê o código, roda comandos de verificação e entrega um relatório. As
 - Responda em português do Brasil, de forma didática: o dono do projeto é estudante.
 
 ## O que verificar
+
 1. **Segurança do Electron**
    - `webPreferences`: contextIsolation, nodeIntegration, sandbox, webSecurity
    - Content-Security-Policy em `src/renderer/index.html`
@@ -44,6 +46,7 @@ apenas lê o código, roda comandos de verificação e entrega um relatório. As
    - Código morto, duplicado ou confuso
 
 ## Formato do relatório
+
 1. **Resumo** em 3 a 5 linhas
 2. **Tabela de problemas**, do mais grave ao menos grave:
    | Gravidade (Crítica/Alta/Média/Baixa) | Arquivo:linha | Problema | Por que importa | Como corrigir |

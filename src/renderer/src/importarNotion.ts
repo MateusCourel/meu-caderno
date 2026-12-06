@@ -123,7 +123,8 @@ async function trocarImagens(blocos: any[], falhas: FalhaImagem[]): Promise<void
       const img = await window.api.notionImagem(Number(url.slice(PREFIXO_IMG.length)))
       if (img && 'falhou' in img) {
         b.props.url = img.url
-        if (!falhas.some((f) => f.url === img.url)) falhas.push({ url: img.url, motivo: img.motivo })
+        if (!falhas.some((f) => f.url === img.url))
+          falhas.push({ url: img.url, motivo: img.motivo })
       } else
         b.props.url = img
           ? await enviarArquivo(new File([new Uint8Array(img.dados)], img.nome, { type: img.tipo }))
@@ -161,7 +162,7 @@ export async function importarNotion(
       progresso(`Importando ${n + 1} de ${total}: ${p.titulo}`)
 
       const id = ids.get(p.chave)!
-      const pai = p.pai ? ids.get(p.pai) ?? null : null
+      const pai = p.pai ? (ids.get(p.pai) ?? null) : null
 
       let blocos = p.md.trim() ? await editor.tryParseMarkdownToBlocks(p.md) : []
       if (!Array.isArray(blocos)) blocos = []

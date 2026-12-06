@@ -69,7 +69,8 @@ const PROTOCOLOS_EXTERNOS = new Set(['https:', 'http:', 'mailto:'])
 /* abre fora do app, mas só links https://, http:// e mailto: */
 function abrirNoNavegador(url: string): void {
   try {
-    if (PROTOCOLOS_EXTERNOS.has(new URL(url).protocol)) shell.openExternal(url).catch(() => undefined)
+    if (PROTOCOLOS_EXTERNOS.has(new URL(url).protocol))
+      shell.openExternal(url).catch(() => undefined)
   } catch {
     /* URL inválida: ignora */
   }

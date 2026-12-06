@@ -25,7 +25,13 @@ interface Props {
 
 const dataHora = (ts?: number): string => (ts ? new Date(ts).toLocaleString('pt-BR') : 'nunca')
 
-export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice, onFechar }: Props) {
+export default function Configuracoes({
+  tema,
+  onTema,
+  salvarTudo,
+  alterarIndice,
+  onFechar
+}: Props): React.JSX.Element | null {
   const [info, setInfo] = useState<InfoCofre | null>(null)
   const [msg, setMensagem] = useState<Mensagem | null>(null)
   const mostrar = (texto: string, tipo: Mensagem['tipo']): void =>
@@ -38,6 +44,7 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
 
   const atualizar = async (): Promise<void> => setInfo(await window.api.info())
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o cofre ao abrir (ver ROADMAP, item 12)
     void atualizar()
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onFechar()
@@ -76,7 +83,12 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
 
   const restaurar = (): Promise<void> =>
     tarefa(async () => {
-      if (!confirm('Restaurar um backup substitui as páginas atuais.\nAntes disso, o estado atual é guardado num backup novo.\n\nContinuar?')) return
+      if (
+        !confirm(
+          'Restaurar um backup substitui as páginas atuais.\nAntes disso, o estado atual é guardado num backup novo.\n\nContinuar?'
+        )
+      )
+        return
       esquecerMover() // nada de colar no caderno restaurado blocos recortados antes
       await salvarTudo()
       if (await window.api.restaurarBackup()) location.reload()
@@ -84,7 +96,12 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
 
   const trocarCofre = (): Promise<void> =>
     tarefa(async () => {
-      if (!confirm('Escolha a pasta do cofre.\n\n• Pasta vazia = começa um caderno novo.\n• Para levar suas páginas junto, copie antes o conteúdo da pasta atual para lá.\n\nContinuar?')) return
+      if (
+        !confirm(
+          'Escolha a pasta do cofre.\n\n• Pasta vazia = começa um caderno novo.\n• Para levar suas páginas junto, copie antes o conteúdo da pasta atual para lá.\n\nContinuar?'
+        )
+      )
+        return
       esquecerMover() // nada de colar no cofre novo blocos recortados neste
       await salvarTudo()
       if (await window.api.escolherCofre()) location.reload()
@@ -111,13 +128,17 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
       if (r.falhas.length)
         lista.push(
           `${r.falhas.length} imagem(ns) não puderam ser baixadas (ficaram com o link original):`,
-          ...r.falhas.map((f) => `• ${f.url.length > 80 ? f.url.slice(0, 77) + '…' : f.url} — ${f.motivo}`)
+          ...r.falhas.map(
+            (f) => `• ${f.url.length > 80 ? f.url.slice(0, 77) + '…' : f.url} — ${f.motivo}`
+          )
         )
       if (r.recusadas)
         lista.push(
           `${r.recusadas} item(ns) do .zip ignorados por segurança:`,
           ...r.exemplosRecusadas.map((x) => `• ${x.nome.slice(0, 80)} — ${x.motivo}`),
-          ...(r.recusadas > r.exemplosRecusadas.length ? [`• … e mais ${r.recusadas - r.exemplosRecusadas.length}`] : [])
+          ...(r.recusadas > r.exemplosRecusadas.length
+            ? [`• … e mais ${r.recusadas - r.exemplosRecusadas.length}`]
+            : [])
         )
       setDetalhes(lista)
       // com a lista do que falhou (ou foi ignorado), fica até a pessoa fechar
@@ -192,17 +213,20 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
               Trocar pasta…
             </button>
           </div>
-          <p className="sutil">{info.portatil ? 'Versão portátil: o cofre fica ao lado do .exe.' : 'Versão instalada.'}</p>
+          <p className="sutil">
+            {info.portatil ? 'Versão portátil: o cofre fica ao lado do .exe.' : 'Versão instalada.'}
+          </p>
         </section>
 
         <SecaoIA />
-        
+
         <section>
           <h3>Importar do Notion</h3>
           <p className="sutil">
-            No Notion: <b>Configurações → Exportar todo o conteúdo do espaço de trabalho</b> (ou ⋯ → Exportar numa
-            página), formato <b>Markdown &amp; CSV</b>, com <b>subpáginas</b> e <b>pastas para subpáginas</b> ativadas.
-            Depois escolha o <b>.zip</b> aqui. Suas páginas atuais não são alteradas.
+            No Notion: <b>Configurações → Exportar todo o conteúdo do espaço de trabalho</b> (ou ⋯ →
+            Exportar numa página), formato <b>Markdown &amp; CSV</b>, com <b>subpáginas</b> e{' '}
+            <b>pastas para subpáginas</b> ativadas. Depois escolha o <b>.zip</b> aqui. Suas páginas
+            atuais não são alteradas.
           </p>
           <div className="botoes">
             <button className="botao primario" disabled={ocupado} onClick={importar}>

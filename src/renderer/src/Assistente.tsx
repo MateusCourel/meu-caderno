@@ -43,7 +43,12 @@ const MODOS: { id: Modo; icone: string; nome: string; desc: string }[] = [
     nome: 'Melhorar texto',
     desc: 'Corrige, reescreve e formata a página (títulos, listas, negrito). Pode mudar as palavras.'
   },
-  { id: 'resumir', icone: '📝', nome: 'Resumir', desc: 'Coloca um resumo com as ideias principais no topo da página.' }
+  {
+    id: 'resumir',
+    icone: '📝',
+    nome: 'Resumir',
+    desc: 'Coloca um resumo com as ideias principais no topo da página.'
+  }
 ]
 
 const SISTEMA_ORGANIZAR = `Você organiza anotações pessoais em português do Brasil.
@@ -90,7 +95,8 @@ function semIds(b: Block): PartialBlock {
 function extrairJson(t: string): unknown {
   const i = t.indexOf('{')
   const f = t.lastIndexOf('}')
-  if (i < 0 || f < i) throw new Error('A resposta não veio no formato esperado (JSON). Tente de novo.')
+  if (i < 0 || f < i)
+    throw new Error('A resposta não veio no formato esperado (JSON). Tente de novo.')
   return JSON.parse(t.slice(i, f + 1))
 }
 
@@ -105,7 +111,7 @@ interface Props {
   onFechar: () => void
 }
 
-export default function Assistente({ editor, titulo, onFechar }: Props) {
+export default function Assistente({ editor, titulo, onFechar }: Props): React.JSX.Element {
   const [etapa, setEtapa] = useState<Etapa>('escolher')
   const [provedor, setProvedor] = useState<'manual' | 'gemini'>('manual')
   const [pedido, setPedido] = useState<Pedido | null>(null)
@@ -115,7 +121,9 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
   const [copiado, setCopiado] = useState(false)
 
   useEffect(() => {
-    void window.api.iaStatus().then((s) => setProvedor(s.provedor === 'gemini' && s.temChave ? 'gemini' : 'manual'))
+    void window.api
+      .iaStatus()
+      .then((s) => setProvedor(s.provedor === 'gemini' && s.temChave ? 'gemini' : 'manual'))
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onFechar()
     }
@@ -147,13 +155,19 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
     } else {
       texto = `Título da página: ${titulo || 'Sem título'}\n\nConteúdo:\n${markdownOriginal}`
     }
-    if (texto.length > 80_000) throw new Error('A página é grande demais para o assistente. Divida em subpáginas.')
+    if (texto.length > 80_000)
+      throw new Error('A página é grande demais para o assistente. Divida em subpáginas.')
 
     return {
       modo,
       texto,
       json: modo === 'organizar',
-      sistema: modo === 'organizar' ? SISTEMA_ORGANIZAR : modo === 'melhorar' ? SISTEMA_MELHORAR : SISTEMA_RESUMIR,
+      sistema:
+        modo === 'organizar'
+          ? SISTEMA_ORGANIZAR
+          : modo === 'melhorar'
+            ? SISTEMA_MELHORAR
+            : SISTEMA_RESUMIR,
       blocosPorId,
       resumoPorId,
       markdownOriginal
@@ -163,7 +177,9 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
   /* ---------- 2. transforma a resposta em proposta ---------- */
   const processar = async (p: Pedido, resp: string): Promise<Proposta> => {
     if (p.modo === 'organizar') {
-      const plano = extrairJson(resp) as { secoes?: { titulo?: string | null; nivel?: number; blocos?: string[] }[] }
+      const plano = extrairJson(resp) as {
+        secoes?: { titulo?: string | null; nivel?: number; blocos?: string[] }[]
+      }
       const usados = new Set<string>()
       const novos: PartialBlock[] = []
       const depois: string[] = []
@@ -211,7 +227,13 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
         md += '\n\n' + perdidas.join('\n\n')
         aviso = `${perdidas.length} imagem(ns) que a IA tirou foram colocadas de volta no fim.`
       }
-      return { modo: p.modo, blocos: await editor.tryParseMarkdownToBlocks(md), antes: p.markdownOriginal, depois: md, aviso }
+      return {
+        modo: p.modo,
+        blocos: await editor.tryParseMarkdownToBlocks(md),
+        antes: p.markdownOriginal,
+        depois: md,
+        aviso
+      }
     }
 
     const comTitulo = '### 📝 Resumo\n\n' + md + '\n\n---'
@@ -257,7 +279,8 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
 
   const aplicar = (): void => {
     if (!proposta) return
-    if (proposta.modo === 'resumir') editor.insertBlocks(proposta.blocos, editor.document[0], 'before')
+    if (proposta.modo === 'resumir')
+      editor.insertBlocks(proposta.blocos, editor.document[0], 'before')
     else editor.replaceBlocks(editor.document, proposta.blocos)
     onFechar()
   }
@@ -282,7 +305,9 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
           </button>
         </div>
         <p className="sutil">
-          {provedor === 'gemini' ? 'Usando o Gemini (automático).' : 'Modo manual: você cola o pedido no Claude e traz a resposta.'}{' '}
+          {provedor === 'gemini'
+            ? 'Usando o Gemini (automático).'
+            : 'Modo manual: você cola o pedido no Claude e traz a resposta.'}{' '}
           Troque em Configurações → Assistente de IA.
         </p>
 
@@ -298,7 +323,9 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
           </div>
         )}
 
-        {etapa === 'gerando' && <p className="mensagem">Pensando… isso pode levar alguns segundos.</p>}
+        {etapa === 'gerando' && (
+          <p className="mensagem">Pensando… isso pode levar alguns segundos.</p>
+        )}
 
         {etapa === 'manual' && (
           <div className="manual-ia">
@@ -318,14 +345,23 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
             <p>
               <b>2.</b> Copie a resposta inteira do Claude e cole aqui:
             </p>
-            <textarea value={resposta} onChange={(e) => setResposta(e.target.value)} rows={6} placeholder="Cole a resposta aqui…" />
+            <textarea
+              value={resposta}
+              onChange={(e) => setResposta(e.target.value)}
+              rows={6}
+              placeholder="Cole a resposta aqui…"
+            />
             {erro && (
               <CaixaAviso como="p" className="erro" papel="alert" onFechar={() => setErro('')}>
                 <span className="aviso-texto">{erro}</span>
               </CaixaAviso>
             )}
             <div className="botoes">
-              <button className="botao primario" disabled={!resposta.trim()} onClick={aplicarRespostaManual}>
+              <button
+                className="botao primario"
+                disabled={!resposta.trim()}
+                onClick={aplicarRespostaManual}
+              >
                 Ver prévia
               </button>
               <button className="botao" onClick={() => setEtapa('escolher')}>
@@ -383,7 +419,7 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
 /* =========================================================
    SEÇÃO DAS CONFIGURAÇÕES
    ========================================================= */
-export function SecaoIA() {
+export function SecaoIA(): React.JSX.Element | null {
   const [status, setStatus] = useState<StatusIA | null>(null)
   const [escolha, setEscolha] = useState<'manual' | 'gemini'>('manual')
   const [chave, setChave] = useState('')
@@ -395,11 +431,19 @@ export function SecaoIA() {
     void window.api.iaStatus().then((s) => {
       setStatus(s)
       setEscolha(s.provedor)
-      if (s.temChave) void window.api.iaModelos().then(setModelos).catch(() => undefined)
+      if (s.temChave)
+        void window.api
+          .iaModelos()
+          .then(setModelos)
+          .catch(() => undefined)
     })
   }, [])
 
-  const salvar = async (novo: { provedor?: 'manual' | 'gemini'; chave?: string; modelo?: string }): Promise<void> => {
+  const salvar = async (novo: {
+    provedor?: 'manual' | 'gemini'
+    chave?: string
+    modelo?: string
+  }): Promise<void> => {
     setOcupado(true)
     setMsg(novo.chave ? 'Testando a chave…' : '')
     try {
@@ -445,8 +489,8 @@ export function SecaoIA() {
 
       {escolha === 'manual' && (
         <p className="sutil">
-          Grátis e sem chave: o app monta o pedido, você cola no Claude e cola a resposta de volta. Seus textos só vão
-          para onde você colar.
+          Grátis e sem chave: o app monta o pedido, você cola no Claude e cola a resposta de volta.
+          Seus textos só vão para onde você colar.
         </p>
       )}
 
@@ -457,13 +501,17 @@ export function SecaoIA() {
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
               aistudio.google.com/apikey
             </a>
-            . Atenção: na camada grátis, o Google pode usar os textos enviados para melhorar os produtos dele — para
-            páginas muito pessoais, prefira o modo manual.
+            . Atenção: na camada grátis, o Google pode usar os textos enviados para melhorar os
+            produtos dele — para páginas muito pessoais, prefira o modo manual.
           </p>
           <div className="busca-capa">
             <input
               className="campo"
-              placeholder={status.temChave ? 'Chave salva ✓ (cole outra para trocar)' : 'Cole a chave do Gemini'}
+              placeholder={
+                status.temChave
+                  ? 'Chave salva ✓ (cole outra para trocar)'
+                  : 'Cole a chave do Gemini'
+              }
               value={chave}
               onChange={(e) => setChave(e.target.value)}
             />

@@ -7,8 +7,18 @@ import { avisar, TEMPO_ERRO, TEMPO_MOVIDO } from './moverBlocos'
 const FORMATOS: { id: Formato; icone: string; nome: string; desc: string }[] = [
   { id: 'pdf', icone: '📕', nome: 'PDF', desc: 'Para imprimir ou enviar' },
   { id: 'docx', icone: '📘', nome: 'Word (.docx)', desc: 'Para editar no Word ou Google Docs' },
-  { id: 'md', icone: '📝', nome: 'Markdown (.md)', desc: 'Obsidian, GitHub, VS Code (imagens numa pasta ao lado)' },
-  { id: 'html', icone: '🌐', nome: 'HTML (.html)', desc: 'Página web num arquivo só, com as imagens' },
+  {
+    id: 'md',
+    icone: '📝',
+    nome: 'Markdown (.md)',
+    desc: 'Obsidian, GitHub, VS Code (imagens numa pasta ao lado)'
+  },
+  {
+    id: 'html',
+    icone: '🌐',
+    nome: 'HTML (.html)',
+    desc: 'Página web num arquivo só, com as imagens'
+  },
   { id: 'txt', icone: '📄', nome: 'Texto (.txt)', desc: 'Só o texto, sem formatação' }
 ]
 
@@ -18,7 +28,7 @@ interface Props {
   icone: string
 }
 
-export default function MenuExportar({ editor, titulo, icone }: Props) {
+export default function MenuExportar({ editor, titulo, icone }: Props): React.JSX.Element {
   const [aberto, setAberto] = useState(false)
   const [ocupado, setOcupado] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
@@ -53,7 +63,12 @@ export default function MenuExportar({ editor, titulo, icone }: Props) {
 
   return (
     <div className="menu-exportar" ref={caixa}>
-      <button className="botao-ia" disabled={!!ocupado} onClick={() => setAberto(!aberto)} title="Exportar esta página">
+      <button
+        className="botao-ia"
+        disabled={!!ocupado}
+        onClick={() => setAberto(!aberto)}
+        title="Exportar esta página"
+      >
         {ocupado || '⬇ Exportar'}
       </button>
 

@@ -1,0 +1,31 @@
+# Fim de linha: LF em todos os arquivos de texto, no repositório e na pasta de trabalho
+# (vale mesmo com core.autocrlf=true no Windows). Combina com o .editorconfig e o Prettier.
+* text=auto eol=lf
+
+# Binários: o git nunca converte fim de linha nem tenta mostrar diff de texto
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.avif binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.exe binary
+*.dll binary
+*.node binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.mp3 binary
+*.mp4 binary
+*.wav binary
