@@ -52,6 +52,14 @@ declare global {
     provedor: 'manual' | 'gemini'
     modelo: string
     temChave: boolean
+    /** chave salva que não pôde ser lida (outro PC/usuário do Windows); '' se tudo certo */
+    aviso: string
+  }
+
+  /** Pixabay: só SE há chave (a chave nunca vem para a página) */
+  interface StatusBanco {
+    conectado: boolean
+    aviso: string
   }
 
   interface Indice {
@@ -109,8 +117,8 @@ declare global {
       baixarImagem: (url: string) => Promise<{ dados: Uint8Array; tipo: string }>
       listarGaleria: (pagina: number) => Promise<FotoGaleria[]>
       buscarImagens: (termo: string, pagina: number) => Promise<ResultadoBusca>
-      bancoConectado: () => Promise<boolean>
-      salvarChaveBanco: (chave: string) => Promise<boolean>
+      bancoConectado: () => Promise<StatusBanco>
+      salvarChaveBanco: (chave: string) => Promise<StatusBanco>
       notionAbrir: () => Promise<{
         paginas: PaginaNotion[]
         totalImagens: number

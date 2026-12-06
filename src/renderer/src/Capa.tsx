@@ -129,6 +129,7 @@ function SeletorCapa({
   const [temMais, setTemMais] = useState(false)
   const [fonte, setFonte] = useState('')
   const [conectado, setConectado] = useState(true)
+  const [avisoChave, setAvisoChave] = useState('') // chave salva que não pôde ser lida
   const [chave, setChave] = useState('')
   const [link, setLink] = useState('')
   const [ocupado, setOcupado] = useState('')
@@ -166,7 +167,10 @@ function SeletorCapa({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial ao abrir (ver ROADMAP, item 12)
     void buscar(sugestao, 1)
-    void window.api.bancoConectado().then(setConectado)
+    void window.api.bancoConectado().then((s) => {
+      setConectado(s.conectado)
+      setAvisoChave(s.aviso)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -174,8 +178,9 @@ function SeletorCapa({
     setOcupado('Testando a chave…')
     setErro('')
     try {
-      await window.api.salvarChaveBanco(chave.trim())
-      setConectado(true)
+      const s = await window.api.salvarChaveBanco(chave.trim())
+      setConectado(s.conectado)
+      setAvisoChave(s.aviso)
       setChave('')
       await buscar(termo.trim(), 1)
     } catch (e) {
@@ -185,8 +190,9 @@ function SeletorCapa({
   }
 
   const desconectarBanco = async (): Promise<void> => {
-    await window.api.salvarChaveBanco('')
-    setConectado(false)
+    const s = await window.api.salvarChaveBanco('')
+    setConectado(s.conectado)
+    setAvisoChave(s.aviso)
     await buscar(termo.trim(), 1)
   }
 
@@ -299,6 +305,7 @@ function SeletorCapa({
                 pixabay.com/api/docs
               </a>{' '}
               e copie a chave que aparece em “Parameters → key”.
+              {avisoChave && <p className="aviso-chave">⚠ {avisoChave}</p>}
               <div className="busca-capa">
                 <input
                   className="campo"

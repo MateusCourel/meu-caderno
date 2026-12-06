@@ -741,6 +741,16 @@ button.link {
 .aviso-pexels a {
   color: var(--destaque);
 }
+/* chave salva que não pôde ser lida (outro PC/usuário do Windows): pede para colar de novo */
+.aviso-chave {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border-left: 3px solid var(--perigo);
+  background: var(--hover);
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 /* ===== assistente de IA ===== */
 .barra-topo {

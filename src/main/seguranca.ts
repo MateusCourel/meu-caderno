@@ -1,5 +1,5 @@
 import { app, ipcMain, shell } from 'electron'
-import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent } from 'electron'
+import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
 import { join, resolve } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -99,4 +99,46 @@ export function protegerJanela(win: BrowserWindow, abrirAnexo?: (url: string) =>
     if (urlDoApp(e.url)) return
     e.preventDefault()
   })
+}
+
+/* =========================================================
+   PERMISSÕES DO NAVEGADOR (câmera, microfone, notificações...)
+   O Electron libera quase tudo por padrão. Aqui é o contrário: tudo negado, menos o que o app
+   usa de verdade, e só para a própria interface do app:
+   - clipboard-sanitized-write: copiar (botão "Copiar" do código, "Copiar texto" do menu ⠿,
+     Assistente). Colar não precisa de permissão (é o Ctrl+V normal, evento "paste");
+     LER a área de transferência por código (clipboard-read) continua negado
+   - fullscreen: tela cheia do player de vídeo
+   Vale para a sessão inteira: a janela principal e a janela invisível do PDF.
+   ========================================================= */
+const PERMISSOES_LIBERADAS = new Set(['clipboard-sanitized-write', 'fullscreen'])
+
+const liberada = (permissao: string, url: string | undefined): boolean =>
+  PERMISSOES_LIBERADAS.has(permissao) && !!url && urlDoApp(url)
+
+export function protegerPermissoes(sessao: Session): void {
+  // pedidos (getUserMedia, Notification.requestPermission, geolocalização, MIDI, tela cheia...)
+  sessao.setPermissionRequestHandler((wc, permissao, responder, detalhes) => {
+    responder(liberada(permissao, detalhes.requestingUrl || wc?.getURL()))
+  })
+  // consultas (navigator.permissions.query e as checagens internas do Chromium)
+  sessao.setPermissionCheckHandler((wc, permissao, _origem, detalhes) =>
+    liberada(permissao, detalhes.requestingUrl || wc?.getURL())
+  )
+  // USB, serial e HID: nenhum aparelho
+  sessao.setDevicePermissionHandler(() => false)
+  sessao.on('select-usb-device', (e, _d, responder) => {
+    e.preventDefault()
+    responder()
+  })
+  sessao.on('select-serial-port', (e, _portas, _wc, responder) => {
+    e.preventDefault()
+    responder('')
+  })
+  sessao.on('select-hid-device', (e, _d, responder) => {
+    e.preventDefault()
+    responder()
+  })
+  // captura de tela (getDisplayMedia): sempre recusada
+  sessao.setDisplayMediaRequestHandler((_pedido, responder) => responder({}))
 }

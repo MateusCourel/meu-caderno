@@ -119,11 +119,13 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
   const [proposta, setProposta] = useState<Proposta | null>(null)
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
+  const [avisoChave, setAvisoChave] = useState('') // chave do Gemini salva que não pôde ser lida
 
   useEffect(() => {
-    void window.api
-      .iaStatus()
-      .then((s) => setProvedor(s.provedor === 'gemini' && s.temChave ? 'gemini' : 'manual'))
+    void window.api.iaStatus().then((s) => {
+      setProvedor(s.provedor === 'gemini' && s.temChave ? 'gemini' : 'manual')
+      setAvisoChave(s.provedor === 'gemini' && !s.temChave ? s.aviso : '')
+    })
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onFechar()
     }
@@ -310,6 +312,11 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
             : 'Modo manual: você cola o pedido no Claude e traz a resposta.'}{' '}
           Troque em Configurações → Assistente de IA.
         </p>
+        {avisoChave && (
+          <p className="aviso-chave" role="status">
+            ⚠ {avisoChave} Até lá, o Assistente usa o modo manual.
+          </p>
+        )}
 
         {etapa === 'escolher' && (
           <div className="modos-ia">
@@ -496,6 +503,7 @@ export function SecaoIA(): React.JSX.Element | null {
 
       {escolha === 'gemini' && (
         <>
+          {status.aviso && !status.temChave && <p className="aviso-chave">⚠ {status.aviso}</p>}
           <p className="sutil">
             Crie uma chave grátis em{' '}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">

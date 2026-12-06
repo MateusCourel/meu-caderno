@@ -1,13 +1,25 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { join } from 'path'
-import { readFileSync, writeFileSync } from 'fs'
+import { readFileSync } from 'fs'
+import { gravarAtomico } from './gravacao'
+import {
+  camposDaChave,
+  lerChave,
+  migrarChave,
+  novaChave,
+  quandoProtecaoGravada,
+  SEM_CHAVE,
+  semChave
+} from './chaves'
+import type { Chave } from './chaves'
 
 /* =========================================================
    BUSCA DE IMAGENS PARA CAPAS
    - Pixabay (fotos boas, busca em português) → chave grátis
    - Openverse (Creative Commons) → funciona sem chave, qualidade variada
    - Picsum (fotos aleatórias) → quando não há termo de busca
+   A chave do Pixabay fica criptografada pelo safeStorage (chaves.ts) e nunca vai para a página.
    ========================================================= */
 interface FotoBusca {
   id: string
@@ -22,22 +34,41 @@ interface ResultadoBusca {
   fonte: 'pixabay' | 'openverse' | 'picsum'
 }
 
-let chavePixabay = ''
+let chavePixabay: Chave = SEM_CHAVE
+const NOME = 'Pixabay'
 const arqConfig = (): string =>
   join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-imagens.json')
 
+/* lê o arquivo; chave antiga em texto puro é criptografada e regravada sem o texto puro
+   (se a migração falhar, a chave antiga continua valendo como estava) */
 function carregar(): void {
+  let lido: Record<string, unknown> = {}
   try {
-    chavePixabay = JSON.parse(readFileSync(arqConfig(), 'utf8')).pixabay || ''
+    const j = JSON.parse(readFileSync(arqConfig(), 'utf8'))
+    if (j && typeof j === 'object') lido = j
   } catch {
-    chavePixabay = ''
+    /* primeira vez (ou arquivo ilegível): sem chave */
   }
+  chavePixabay = lerChave(lido.pixabayCifrada, lido.pixabay, NOME)
+  // a chave antiga continua valendo; o texto puro só sai do arquivo quando a proteção
+  // do Windows já está gravada no disco (ver chaves.ts)
+  if (chavePixabay.textoPuro)
+    quandoProtecaoGravada(() => {
+      const migrada = migrarChave(chavePixabay) // null se, nesse meio-tempo, uma chave nova foi salva
+      if (migrada) {
+        chavePixabay = migrada
+        void gravar()
+      }
+    })
 }
-function gravar(): void {
+async function gravar(): Promise<void> {
   try {
-    writeFileSync(arqConfig(), JSON.stringify({ pixabay: chavePixabay }, null, 2))
+    await gravarAtomico(
+      arqConfig(),
+      JSON.stringify(camposDaChave(chavePixabay, 'pixabayCifrada', 'pixabay'), null, 2)
+    )
   } catch (e) {
-    console.error('Não consegui salvar a chave do Pixabay', e)
+    console.error('Não consegui salvar a chave do Pixabay:', (e as Error)?.message ?? 'erro')
   }
 }
 
@@ -57,9 +88,15 @@ async function buscarPixabay(
     '&q=' +
     encodeURIComponent(termo) +
     `&lang=pt&image_type=photo&orientation=horizontal&safesearch=true&per_page=${porPagina}&page=${pagina}`
-  const r = await net.fetch(u)
+  let r: Response
+  try {
+    r = await net.fetch(u)
+  } catch {
+    // o erro de rede pode trazer o endereço (que tem a chave): troca por um erro limpo, sem "cause"
+    throw new Error('sem conexão com o servidor de imagens')
+  }
   if (r.status === 400 || r.status === 401 || r.status === 403) {
-    const texto = await r.text()
+    const texto = semChave(await r.text().catch(() => ''), chave)
     if (/key/i.test(texto))
       throw new Error('A chave do Pixabay não foi aceita. Confira se copiou inteira.')
     throw new Error('O Pixabay recusou a busca (' + texto.slice(0, 80) + ').')
@@ -144,13 +181,13 @@ export function registrarImagens(): void {
   tratar('imagens:buscar', async (_e, termo: unknown, pagina: unknown) => {
     const t = typeof termo === 'string' ? termo.trim().slice(0, 100) : ''
     const p = Math.max(1, Math.min(20, Number(pagina) || 1))
-    const chaveCache = (chavePixabay ? 'pb' : 'ov') + '|' + t.toLowerCase() + '|' + p
+    const chaveCache = (chavePixabay.valor ? 'pb' : 'ov') + '|' + t.toLowerCase() + '|' + p
     const guardado = cache.get(chaveCache)
     if (guardado && Date.now() - guardado.quando < UM_DIA) return guardado.resultado
     try {
       let resultado: ResultadoBusca
       if (!t) resultado = await buscarPicsum(p)
-      else if (chavePixabay) resultado = await buscarPixabay(t, p, chavePixabay)
+      else if (chavePixabay.valor) resultado = await buscarPixabay(t, p, chavePixabay.valor)
       else resultado = await buscarOpenverse(t, p)
       cache.set(chaveCache, { quando: Date.now(), resultado })
       return resultado
@@ -160,14 +197,22 @@ export function registrarImagens(): void {
     }
   })
 
-  tratar('banco:status', () => !!chavePixabay)
+  // a página só fica sabendo SE há chave (e o aviso, se a chave salva não pôde ser lida)
+  tratar('banco:status', () => ({ conectado: !!chavePixabay.valor, aviso: chavePixabay.aviso }))
 
   tratar('banco:salvarChave', async (_e, chave: unknown) => {
     const c = typeof chave === 'string' ? chave.trim() : ''
-    if (c) await buscarPixabay('natureza', 1, c, 3) // testa a chave antes de salvar
-    chavePixabay = c
+    if (c) {
+      try {
+        await buscarPixabay('natureza', 1, c, 3) // testa a chave antes de salvar
+      } catch (e) {
+        if (e instanceof Error && /chave|Pixabay|Muitas|\(erro/.test(e.message)) throw e
+        throw new Error('Não consegui testar a chave. Confira sua internet.', { cause: e })
+      }
+    }
+    chavePixabay = novaChave(c, NOME)
     cache.clear()
-    gravar()
-    return !!c
+    await gravar()
+    return { conectado: !!chavePixabay.valor, aviso: chavePixabay.aviso }
   })
 }

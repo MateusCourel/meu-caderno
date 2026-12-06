@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, protocol, net, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, dialog, protocol, net, shell, nativeTheme, session } from 'electron'
 import { join, basename, dirname } from 'path'
 import { promises as fs, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { pathToFileURL } from 'url'
@@ -11,7 +11,14 @@ import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
-import { tratar, ouvir, protegerJanela, urlDev, caminhoIndexHtml } from './seguranca'
+import {
+  tratar,
+  ouvir,
+  protegerJanela,
+  protegerPermissoes,
+  urlDev,
+  caminhoIndexHtml
+} from './seguranca'
 import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
 import {
@@ -803,6 +810,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId('com.mateus.meucaderno')
+    // câmera, microfone, notificações, localização...: negados (só copiar e tela cheia do vídeo)
+    protegerPermissoes(session.defaultSession)
     carregarConfig()
 
     protocol.handle('cofre', (req) => {

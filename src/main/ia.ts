@@ -1,39 +1,86 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { join } from 'path'
-import { readFileSync, writeFileSync } from 'fs'
+import { readFileSync } from 'fs'
+import { gravarAtomico } from './gravacao'
+import {
+  camposDaChave,
+  lerChave,
+  migrarChave,
+  novaChave,
+  quandoProtecaoGravada,
+  SEM_CHAVE,
+  semChave
+} from './chaves'
+import type { Chave } from './chaves'
 
 /* =========================================================
    ASSISTENTE DE IA
    - "gemini": chama a API do Google (chave grátis do AI Studio)
    - "manual": o app só monta o pedido; você cola no Claude e cola a resposta de volta
-   A chave fica nos dados do Windows, fora do cofre e fora do projeto.
+   A chave fica nos dados do Windows, fora do cofre e fora do projeto, criptografada
+   pelo safeStorage (chaves.ts); a página só fica sabendo SE há chave, nunca qual é.
    ========================================================= */
 interface ConfigIA {
   provedor: 'manual' | 'gemini'
-  chave: string
   modelo: string
 }
 
-let cfg: ConfigIA = { provedor: 'manual', chave: '', modelo: '' }
+let cfg: ConfigIA = { provedor: 'manual', modelo: '' }
+let chave: Chave = SEM_CHAVE
 const API = 'https://generativelanguage.googleapis.com/v1beta'
+const NOME = 'Gemini'
 const arq = (): string =>
   join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-ia.json')
 
+/* lê o arquivo; uma chave antiga em texto puro é criptografada e o arquivo é regravado sem ela
+   (se a migração falhar, a chave antiga continua valendo como estava) */
 function carregar(): void {
+  let lido: Record<string, unknown> = {}
   try {
-    cfg = { ...cfg, ...JSON.parse(readFileSync(arq(), 'utf8')) }
+    const j = JSON.parse(readFileSync(arq(), 'utf8'))
+    if (j && typeof j === 'object') lido = j
   } catch {
-    /* primeira vez */
+    /* primeira vez (ou arquivo ilegível): começa sem chave */
   }
+  cfg = {
+    provedor: lido.provedor === 'gemini' ? 'gemini' : 'manual',
+    modelo: typeof lido.modelo === 'string' ? lido.modelo : ''
+  }
+  chave = lerChave(lido.chaveCifrada, lido.chave, NOME)
+  // a chave antiga continua valendo; o texto puro só sai do arquivo quando a proteção
+  // do Windows já está gravada no disco (ver chaves.ts)
+  if (chave.textoPuro)
+    quandoProtecaoGravada(() => {
+      const migrada = migrarChave(chave) // null se, nesse meio-tempo, uma chave nova foi salva
+      if (migrada) {
+        chave = migrada
+        void gravar()
+      }
+    })
 }
-function gravar(): void {
+
+async function gravar(): Promise<void> {
+  const dados = { ...cfg, ...camposDaChave(chave, 'chaveCifrada', 'chave') }
   try {
-    writeFileSync(arq(), JSON.stringify(cfg, null, 2))
+    await gravarAtomico(arq(), JSON.stringify(dados, null, 2))
   } catch (e) {
-    console.error('Não consegui salvar a configuração da IA', e)
+    console.error('Não consegui salvar a configuração da IA:', (e as Error)?.message ?? 'erro')
   }
 }
+
+/* o que a página pode saber: provedor, modelo, SE há chave e o aviso (nunca a chave) */
+const status = (): {
+  provedor: ConfigIA['provedor']
+  modelo: string
+  temChave: boolean
+  aviso: string
+} => ({
+  provedor: cfg.provedor,
+  modelo: cfg.modelo,
+  temChave: !!chave.valor,
+  aviso: chave.aviso
+})
 
 function erroGemini(status: number, texto: string): Error {
   if (status === 400 && /API_KEY|api key/i.test(texto))
@@ -48,10 +95,18 @@ function erroGemini(status: number, texto: string): Error {
   return new Error('Erro do Gemini (' + status + '): ' + texto.slice(0, 150))
 }
 
+/* resposta de erro do Gemini sem a chave (por garantia: o texto vira mensagem na página) */
+async function erroDaResposta(r: Response, chaveUsada: string): Promise<Error> {
+  const texto = await r.text().catch(() => '')
+  return erroGemini(r.status, semChave(texto, chaveUsada))
+}
+
 /* lista os modelos de texto disponíveis para a chave e coloca os "Flash" mais novos primeiro */
-async function listarModelos(chave: string): Promise<string[]> {
-  const r = await net.fetch(API + '/models?pageSize=200', { headers: { 'x-goog-api-key': chave } })
-  if (!r.ok) throw erroGemini(r.status, await r.text())
+async function listarModelos(chaveUsada: string): Promise<string[]> {
+  const r = await net.fetch(API + '/models?pageSize=200', {
+    headers: { 'x-goog-api-key': chaveUsada }
+  })
+  if (!r.ok) throw await erroDaResposta(r, chaveUsada)
   const j = (await r.json()) as {
     models?: { name: string; supportedGenerationMethods?: string[] }[]
   }
@@ -66,14 +121,15 @@ async function listarModelos(chave: string): Promise<string[]> {
 }
 
 async function gerar(sistema: string, pedido: string, json: boolean): Promise<string> {
-  if (!cfg.chave || !cfg.modelo)
-    throw new Error('Configure o Gemini em Configurações → Assistente de IA.')
+  if (!chave.valor || !cfg.modelo)
+    throw new Error(chave.aviso || 'Configure o Gemini em Configurações → Assistente de IA.')
+  const chaveUsada = chave.valor
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 120_000)
   try {
     const r = await net.fetch(`${API}/models/${encodeURIComponent(cfg.modelo)}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.chave },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveUsada },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sistema }] },
         contents: [{ role: 'user', parts: [{ text: pedido }] }],
@@ -84,7 +140,7 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
       }),
       signal: controle.signal
     })
-    if (!r.ok) throw erroGemini(r.status, await r.text())
+    if (!r.ok) throw await erroDaResposta(r, chaveUsada)
     const j = (await r.json()) as {
       candidates?: {
         finishReason?: string
@@ -112,25 +168,30 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
 export function registrarIA(): void {
   carregar()
 
-  tratar('ia:status', () => ({
-    provedor: cfg.provedor,
-    modelo: cfg.modelo,
-    temChave: !!cfg.chave
-  }))
+  tratar('ia:status', () => status())
 
-  tratar('ia:modelos', async () => (cfg.chave ? listarModelos(cfg.chave) : []))
+  tratar('ia:modelos', async () => (chave.valor ? listarModelos(chave.valor) : []))
 
-  tratar('ia:salvar', async (_e, novo: Partial<ConfigIA>) => {
-    const prox: ConfigIA = { ...cfg, ...novo }
+  tratar('ia:salvar', async (_e, novo: unknown) => {
+    const n = (novo && typeof novo === 'object' ? novo : {}) as Record<string, unknown>
+    const prox: ConfigIA = {
+      provedor: n.provedor === 'gemini' || n.provedor === 'manual' ? n.provedor : cfg.provedor,
+      modelo: typeof n.modelo === 'string' ? n.modelo : cfg.modelo
+    }
+    const chaveColada = typeof n.chave === 'string' ? n.chave.trim() : ''
+    let proxChave = chave
     if (prox.provedor === 'gemini') {
-      if (!prox.chave) throw new Error('Cole a chave do Gemini.')
-      const modelos = await listarModelos(prox.chave) // também serve de teste da chave
+      const valor = chaveColada || chave.valor
+      if (!valor) throw new Error(chave.aviso || 'Cole a chave do Gemini.')
+      const modelos = await listarModelos(valor) // também serve de teste da chave
       if (!modelos.length) throw new Error('Nenhum modelo Gemini disponível para essa chave.')
       if (!prox.modelo || !modelos.includes(prox.modelo)) prox.modelo = modelos[0]
+      if (chaveColada && chaveColada !== chave.valor) proxChave = novaChave(chaveColada, NOME)
     }
     cfg = prox
-    gravar()
-    return { provedor: cfg.provedor, modelo: cfg.modelo, temChave: !!cfg.chave }
+    chave = proxChave
+    await gravar()
+    return status()
   })
 
   tratar('ia:gerar', (_e, sistema: string, pedido: string, json: boolean) =>
