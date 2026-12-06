@@ -496,6 +496,26 @@ input {
   color: var(--sutil);
   overflow-wrap: anywhere;
 }
+/* Configurações: a mensagem (e a lista de detalhes da importação) fica presa no topo da área
+   visível do painel, qualquer que seja a rolagem; fundo opaco para o texto rolado por baixo não
+   aparecer (a mesma cor de antes, por cima do fundo do painel) */
+.modal .avisos-painel {
+  position: sticky;
+  top: -22px; /* o painel tem 22px de respiro em cima: cola na borda de cima da área visível */
+  z-index: 2;
+  margin: 0 -26px;
+  padding: 0 26px 6px;
+  background: var(--modal);
+}
+.modal .avisos-painel .mensagem-detalhes { max-height: min(180px, 28vh); }
+.modal .mensagem { background: linear-gradient(var(--hover), var(--hover)), var(--modal); }
+/* mensagem da seção Assistente de IA: fica junto dos botões dela e nunca abaixo da área visível */
+.modal section > .mensagem {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  box-shadow: 0 0 0 6px var(--modal);
+}
 
 /* ===== barra do topo (trilha) ===== */
 .barra-topo {
@@ -672,7 +692,7 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
   padding: 2px 6px; border-radius: 5px; cursor: pointer; flex-shrink: 0;
 }
 .aviso-mover button:hover { background: var(--hover); }
-:is(.aviso-mover, .aviso-mover-fantasma) .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
+:is(.aviso-mover, .aviso-mover-fantasma) .aviso-mover-fechar { color: var(--cor-fechar-aviso); font-weight: 400; font-size: 16px; line-height: 1; }
 .aviso-mover-sep { color: var(--sutil); margin: 0 -6px; }
 .aviso-mover .aviso-mover-pasta { white-space: nowrap; }
 /* "✓ Exportado!" no aviso do canto: o caminho numa segunda linha, mais discreto */
@@ -681,11 +701,14 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 :is(.aviso-mover, .aviso-mover-fantasma) .aviso-exportado-abrir { white-space: nowrap; }
 
 /* botão × dos avisos (CaixaAviso.tsx). No aviso do canto ele usa o estilo de lá (aviso-mover-fechar);
+   a cor é o cinza do app puxado para a cor do texto: o cinza puro ficava com pouco contraste sobre o
+   fundo das mensagens (2,7:1 no tema claro); assim passa de 3:1 nos dois temas
    nos avisos dos painéis (mensagem, erro) fica à direita do texto; na faixa vermelha, em branco */
+:root { --cor-fechar-aviso: color-mix(in srgb, var(--sutil) 55%, var(--texto)); }
 .aviso-com-x:not(.aviso-mover):not(.faixa-erro-salvar) { display: flex; align-items: flex-start; gap: 8px; }
 .aviso-com-x > .aviso-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .aviso-fechar:not(.aviso-mover-fechar) {
-  flex-shrink: 0; border: 0; background: transparent; color: var(--sutil); font: inherit;
+  flex-shrink: 0; border: 0; background: transparent; color: var(--cor-fechar-aviso); font: inherit;
   font-size: 16px; line-height: 1; padding: 1px 5px; border-radius: 5px; cursor: pointer;
 }
 .aviso-fechar:not(.aviso-mover-fechar):hover { background: var(--hover); color: var(--texto); }

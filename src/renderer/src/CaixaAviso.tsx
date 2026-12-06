@@ -7,8 +7,9 @@ import type { ReactNode, RefObject } from 'react'
    - Esc com o foco no aviso fecha SÓ o aviso (não chega ao menu, ao painel nem ao editor);
      o foco volta para onde estava antes de entrar no aviso
    - some sozinho depois de `tempo` ms (null = fica até fechar: erros que pedem atenção);
-     o tempo para enquanto o mouse está em cima ou o foco do TECLADO está dentro (Tab);
-     o foco que fica num botão clicado com o mouse não segura o aviso para sempre
+     o tempo é fixo: o mouse em cima NÃO o para; só o foco do TECLADO dentro do aviso
+     (Tab, :focus-visible) o segura, para dar tempo de chegar ao × e aos botões;
+     o foco que fica num botão clicado com o mouse não segura o aviso
    - o tempo pode ser de quem mostra o aviso (aviso do canto, moverBlocos.ts): aí o componente
      só avisa quando pausar e retomar (onPausar/onRetomar)
    O visual é o de quem usa (className): aviso do canto, mensagem do painel, erro, faixa vermelha.
@@ -23,7 +24,7 @@ interface Props {
   /** some sozinho depois disso (ms); null/omitido = fica até a pessoa fechar */
   tempo?: number | null
   onFechar: () => void
-  /** tempo controlado por quem mostra: chamados quando o mouse/foco entra e sai */
+  /** tempo controlado por quem mostra: chamados quando o foco do teclado entra e sai */
   onPausar?: () => void
   onRetomar?: () => void
   /** "p" para avisos que eram um parágrafo (mesmas margens) */
@@ -53,7 +54,7 @@ export function CaixaAviso({
   const ref = refCaixa ?? interno
   // sempre as funções mais novas (o tempo e os ouvintes não precisam recomeçar a cada render)
   const fns = useRef({ onFechar, onPausar, onRetomar, fechar: (): void => undefined })
-  const estado = useRef({ mouse: false, foco: false, pausado: false })
+  const estado = useRef({ foco: false, pausado: false })
   const voltarFoco = useRef<HTMLElement | null>(null)
   const relogio = useRef({ timer: 0, restante: tempo ?? 0, inicio: 0 })
 
@@ -85,7 +86,7 @@ export function CaixaAviso({
 
   const atualizarPausa = (): void => {
     const e = estado.current
-    const pausar = e.mouse || e.foco
+    const pausar = e.foco
     if (pausar === e.pausado) return
     e.pausado = pausar
     const r = relogio.current
@@ -124,19 +125,11 @@ export function CaixaAviso({
       ref={ref as RefObject<HTMLDivElement & HTMLParagraphElement>}
       className={className + ' aviso-com-x'}
       role={papel}
-      onMouseEnter={() => {
-        estado.current.mouse = true
-        atualizarPausa()
-      }}
-      onMouseLeave={() => {
-        estado.current.mouse = false
-        atualizarPausa()
-      }}
       onFocus={(e) => {
         const de = e.relatedTarget
         if (!(de instanceof Node && e.currentTarget.contains(de)))
           voltarFoco.current = de instanceof HTMLElement ? de : null
-        // só o foco do teclado segura o aviso (o clique com o mouse já pausa pelo mouse em cima)
+        // só o foco do teclado segura o aviso (o clique com o mouse não)
         estado.current.foco = e.target.matches(':focus-visible')
         atualizarPausa()
       }}

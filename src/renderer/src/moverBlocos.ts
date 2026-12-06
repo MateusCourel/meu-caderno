@@ -185,7 +185,8 @@ export interface AvisoMover {
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)
 let nAviso = 0
-// tempo do aviso: some sozinho; pausa com o mouse em cima; trocar de página não reinicia
+// tempo do aviso: some sozinho no tempo fixo (o mouse em cima não para); só o foco do
+// teclado dentro do aviso o pausa (CaixaAviso); trocar de página não reinicia
 let timerAviso: number | undefined
 let restanteAviso = 0
 let inicioAviso = 0
@@ -209,14 +210,14 @@ export function fecharAviso(): void {
   pausado = false
   lojaAviso.mudar(null)
 }
-/** mouse em cima do aviso: o tempo para */
+/** foco do teclado entrou no aviso: o tempo para */
 export function pausarAviso(): void {
   if (pausado || !lojaAviso.ler()) return
   pausado = true
   window.clearTimeout(timerAviso)
   restanteAviso = Math.max(0, restanteAviso - (performance.now() - inicioAviso))
 }
-/** mouse saiu: o tempo volta a correr de onde parou */
+/** foco do teclado saiu: o tempo volta a correr de onde parou */
 export function retomarAviso(): void {
   if (!pausado || !lojaAviso.ler()) return
   pausado = false

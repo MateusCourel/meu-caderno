@@ -141,27 +141,33 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
             ✕
           </button>
         </div>
-        {msg && (
-          <CaixaAviso
-            key={msg.n}
-            como="p"
-            className="mensagem"
-            papel={msg.tipo === 'erro' ? 'alert' : 'status'}
-            tempo={msg.tipo === 'ok' ? TEMPO_AVISO_PAINEL : null}
-            onFechar={() => {
-              setMensagem(null)
-              setDetalhes([])
-            }}
-          >
-            <span className="aviso-texto">{msg.texto}</span>
-          </CaixaAviso>
-        )}
-        {detalhes.length > 0 && (
-          <ul className="mensagem-detalhes">
-            {detalhes.map((d, i) => (
-              <li key={i}>{d}</li>
-            ))}
-          </ul>
+        {/* mensagem + detalhes: presos no topo da área visível do painel (estilo.css), para
+            aparecer mesmo com o painel rolado até a seção do botão que a gerou */}
+        {(msg || detalhes.length > 0) && (
+          <div className="avisos-painel">
+            {msg && (
+              <CaixaAviso
+                key={msg.n}
+                como="p"
+                className="mensagem"
+                papel={msg.tipo === 'erro' ? 'alert' : 'status'}
+                tempo={msg.tipo === 'ok' ? TEMPO_AVISO_PAINEL : null}
+                onFechar={() => {
+                  setMensagem(null)
+                  setDetalhes([])
+                }}
+              >
+                <span className="aviso-texto">{msg.texto}</span>
+              </CaixaAviso>
+            )}
+            {detalhes.length > 0 && (
+              <ul className="mensagem-detalhes">
+                {detalhes.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
 
         <section>

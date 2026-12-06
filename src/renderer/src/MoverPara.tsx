@@ -152,7 +152,8 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
 }
 
 /** aviso discreto no canto: "Movido para <página> — Desfazer · Abrir ×" (ou o erro).
- *  O tempo para com o mouse em cima; trocar de página não o fecha nem reinicia.
+ *  Some no tempo fixo (o mouse em cima não para; só o foco do teclado no aviso);
+ *  trocar de página não o fecha nem reinicia.
  *  Aparece e some com animação suave (animacao.ts e estilo.css). */
 export function AvisoMovido({
   indice,
@@ -190,7 +191,7 @@ function Aviso({
   const salvo = aviso.mostrarSalvo
   const exportado = aviso.exportado
   const temAcoes = desfaz || !!abrir || !!salvo
-  // o tempo é do aviso do canto (moverBlocos.ts): o componente só pausa/retoma (mouse ou foco)
+  // o tempo é do aviso do canto (moverBlocos.ts): o componente só pausa/retoma (foco do teclado)
   return (
     <CaixaAviso
       refCaixa={ref}
