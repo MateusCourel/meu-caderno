@@ -1,6 +1,6 @@
 {
   "name": "meu-caderno",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Editor de anotações estilo Notion, 100% local",
   "main": "./out/main/index.js",
   "author": "Mateus Antonio Courel",
