@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { BlockNoteEditor } from '@blocknote/core'
 import { exportarPagina } from './exportar'
 import type { Formato } from './exportar'
+import { avisar, TEMPO_ERRO, TEMPO_MOVIDO } from './moverBlocos'
 
 const FORMATOS: { id: Formato; icone: string; nome: string; desc: string }[] = [
   { id: 'pdf', icone: '📕', nome: 'PDF', desc: 'Para imprimir ou enviar' },
@@ -20,33 +21,31 @@ interface Props {
 export default function MenuExportar({ editor, titulo, icone }: Props) {
   const [aberto, setAberto] = useState(false)
   const [ocupado, setOcupado] = useState('')
-  const [salvo, setSalvo] = useState('')
-  const [erro, setErro] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!aberto && !salvo && !erro) return
+    if (!aberto) return
     const fora = (e: MouseEvent): void => {
-      if (caixa.current && !caixa.current.contains(e.target as Node)) {
-        setAberto(false)
-        setSalvo('')
-        setErro('')
-      }
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false)
     }
     document.addEventListener('mousedown', fora)
     return () => document.removeEventListener('mousedown', fora)
-  }, [aberto, salvo, erro])
+  }, [aberto])
 
+  // o resultado ("✓ Exportado!" ou o erro) vai para o aviso do canto, como os outros avisos:
+  // some sozinho (o tempo para com o mouse em cima), tem o × e não fica preso a este menu
   const exportar = async (f: Formato): Promise<void> => {
     setAberto(false)
-    setErro('')
-    setSalvo('')
     setOcupado('Exportando…')
     try {
       const caminho = await exportarPagina(editor, { titulo, icone }, f)
-      if (caminho) setSalvo(caminho)
+      if (caminho) avisar({ tipo: 'ok', texto: '✓ Exportado!', exportado: caminho }, TEMPO_MOVIDO)
     } catch (e) {
-      setErro((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      const erro = (e as Error).message.replace(
+        /^Error invoking remote method '[^']+': (Error: )?/,
+        ''
+      )
+      avisar({ tipo: 'erro', texto: '⚠ ' + erro }, TEMPO_ERRO)
     } finally {
       setOcupado('')
     }
@@ -69,27 +68,6 @@ export default function MenuExportar({ editor, titulo, icone }: Props) {
               </span>
             </button>
           ))}
-        </div>
-      )}
-
-      {salvo && (
-        <div className="popover-exportar aviso-salvo">
-          <p>✓ Exportado!</p>
-          <p className="caminho">{salvo}</p>
-          <div className="botoes">
-            <button className="botao primario" onClick={() => window.api.exportarAbrir(salvo)}>
-              Abrir
-            </button>
-            <button className="botao" onClick={() => window.api.exportarMostrar(salvo)}>
-              Mostrar na pasta
-            </button>
-          </div>
-        </div>
-      )}
-
-      {erro && (
-        <div className="popover-exportar aviso-salvo">
-          <p className="erro">⚠ {erro}</p>
         </div>
       )}
     </div>

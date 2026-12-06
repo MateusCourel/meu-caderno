@@ -178,6 +178,9 @@ export interface AvisoMover {
   recorte?: boolean
   /** aviso "Salvo em …" do botão ⬇: caminho do arquivo salvo (botão "Mostrar na pasta") */
   mostrarSalvo?: string
+  /** aviso "✓ Exportado!" do Exportar: caminho do arquivo exportado (botões "Abrir" e
+   *  "Mostrar na pasta", que só valem para arquivos exportados nesta sessão) */
+  exportado?: string
 }
 
 const lojaAviso = criarLoja<AvisoMover | null>(null)

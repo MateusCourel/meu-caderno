@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { caminhoAte, naLixeira } from './util'
 import { useSaidaAnimada } from './animacao'
+import { CaixaAviso } from './CaixaAviso'
 import type { AvisoMover } from './moverBlocos'
 import {
   desfazerDoAviso,
@@ -179,7 +180,7 @@ function Aviso({
   atual: string | null
   onAbrir: (id: string) => void
 }): React.JSX.Element {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement | HTMLParagraphElement>(null)
   useSaidaAnimada(ref, 'aviso-mover')
   const pagina = aviso.pagina ? indice.paginas[aviso.pagina] : undefined
   const abrir =
@@ -187,26 +188,51 @@ function Aviso({
   // "Desfazer" do mover ou de outra ação (ex.: bloco "Página" excluído → Lixeira)
   const desfaz = !!aviso.movimento || !!aviso.desfazer
   const salvo = aviso.mostrarSalvo
+  const exportado = aviso.exportado
   const temAcoes = desfaz || !!abrir || !!salvo
+  // o tempo é do aviso do canto (moverBlocos.ts): o componente só pausa/retoma (mouse ou foco)
   return (
-    <div
-      ref={ref}
+    <CaixaAviso
+      refCaixa={ref}
       className={'aviso-mover' + (aviso.tipo === 'erro' ? ' erro' : '')}
-      role="status"
-      onMouseEnter={pausarAviso}
-      onMouseLeave={retomarAviso}
+      classeFechar="aviso-mover-fechar"
+      onFechar={fecharAviso}
+      onPausar={pausarAviso}
+      onRetomar={retomarAviso}
     >
-      <span>
-        {aviso.texto}
-        {pagina && (
-          <strong>
-            {' '}
-            {pagina.icone} {pagina.titulo || 'Sem título'}
-          </strong>
-        )}
-        {aviso.depois && ' ' + aviso.depois}
-        {temAcoes && ' —'}
-      </span>
+      {exportado && (
+        <>
+          <span className="aviso-exportado">
+            {aviso.texto}
+            <span className="aviso-exportado-caminho">{exportado}</span>
+          </span>
+          <button
+            className="aviso-exportado-abrir"
+            onClick={() => void window.api.exportarAbrir(exportado)}
+          >
+            Abrir
+          </button>
+          <button
+            className="aviso-mover-pasta"
+            onClick={() => void window.api.exportarMostrar(exportado)}
+          >
+            Mostrar na pasta
+          </button>
+        </>
+      )}
+      {!exportado && (
+        <span>
+          {aviso.texto}
+          {pagina && (
+            <strong>
+              {' '}
+              {pagina.icone} {pagina.titulo || 'Sem título'}
+            </strong>
+          )}
+          {aviso.depois && ' ' + aviso.depois}
+          {temAcoes && ' —'}
+        </span>
+      )}
       {desfaz && (
         <button className="aviso-mover-desfazer" onClick={() => void desfazerDoAviso(aviso)}>
           Desfazer
@@ -235,9 +261,6 @@ function Aviso({
           Mostrar na pasta
         </button>
       )}
-      <button className="aviso-mover-fechar" title="Fechar" onClick={fecharAviso}>
-        ×
-      </button>
-    </div>
+    </CaixaAviso>
   )
 }

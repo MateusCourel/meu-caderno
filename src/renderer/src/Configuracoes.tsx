@@ -4,6 +4,16 @@ import { importarNotion } from './importarNotion'
 import type { AlterarIndice } from './importarNotion'
 import { SecaoIA } from './Assistente'
 import { esquecerMover } from './moverBlocos'
+import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
+
+/** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
+ *  (fica até fechar). `n` muda a cada mensagem (o tempo recomeça). */
+interface Mensagem {
+  texto: string
+  tipo: 'andamento' | 'ok' | 'erro'
+  n: number
+}
+let nMensagem = 0
 
 interface Props {
   tema: Tema
@@ -17,7 +27,10 @@ const dataHora = (ts?: number): string => (ts ? new Date(ts).toLocaleString('pt-
 
 export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice, onFechar }: Props) {
   const [info, setInfo] = useState<InfoCofre | null>(null)
-  const [msg, setMsg] = useState('')
+  const [msg, setMensagem] = useState<Mensagem | null>(null)
+  const mostrar = (texto: string, tipo: Mensagem['tipo']): void =>
+    setMensagem(texto ? { texto, tipo, n: ++nMensagem } : null)
+  const setMsg = (texto: string): void => mostrar(texto, 'andamento')
   const [ocupado, setOcupado] = useState(false)
   const [detalhes, setDetalhes] = useState<string[]>([]) // lista embaixo da mensagem (resumo da importação)
   const [importando, setImportando] = useState(false)
@@ -39,7 +52,11 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
     try {
       await f()
     } catch (e) {
-      setMsg('⚠ ' + (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      mostrar(
+        '⚠ ' +
+          (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''),
+        'erro'
+      )
     } finally {
       setOcupado(false)
       void atualizar()
@@ -51,7 +68,10 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
       setMsg('Fazendo backup…')
       await salvarTudo()
       const r = await window.api.backupAgora()
-      setMsg(`✓ Backup feito: ${r.arquivo} (${tamanhoLegivel(r.tamanho)}${r.novosAnexos ? `, +${r.novosAnexos} anexo(s)` : ''})`)
+      mostrar(
+        `✓ Backup feito: ${r.arquivo} (${tamanhoLegivel(r.tamanho)}${r.novosAnexos ? `, +${r.novosAnexos} anexo(s)` : ''})`,
+        'ok'
+      )
     })
 
   const restaurar = (): Promise<void> =>
@@ -82,7 +102,7 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
         setImportando(false)
       }
       if (!r) {
-        setMsg(cancelarImportacao.current ? 'Importação cancelada. Nada foi importado.' : '')
+        mostrar(cancelarImportacao.current ? 'Importação cancelada. Nada foi importado.' : '', 'ok')
         return
       }
       setMsg('Salvando…')
@@ -100,10 +120,12 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
           ...(r.recusadas > r.exemplosRecusadas.length ? [`• … e mais ${r.recusadas - r.exemplosRecusadas.length}`] : [])
         )
       setDetalhes(lista)
-      setMsg(
+      // com a lista do que falhou (ou foi ignorado), fica até a pessoa fechar
+      mostrar(
         r.cancelada
           ? `Importação cancelada: ${r.paginas} de ${r.total} página(s) já tinham sido importadas e ficaram na barra lateral.`
-          : `✓ ${r.paginas} página(s) importada(s)! Elas já estão na barra lateral.`
+          : `✓ ${r.paginas} página(s) importada(s)! Elas já estão na barra lateral.`,
+        lista.length ? 'erro' : 'ok'
       )
     })
 
@@ -119,7 +141,21 @@ export default function Configuracoes({ tema, onTema, salvarTudo, alterarIndice,
             ✕
           </button>
         </div>
-        {msg && <p className="mensagem">{msg}</p>}
+        {msg && (
+          <CaixaAviso
+            key={msg.n}
+            como="p"
+            className="mensagem"
+            papel={msg.tipo === 'erro' ? 'alert' : 'status'}
+            tempo={msg.tipo === 'ok' ? TEMPO_AVISO_PAINEL : null}
+            onFechar={() => {
+              setMensagem(null)
+              setDetalhes([])
+            }}
+          >
+            <span className="aviso-texto">{msg.texto}</span>
+          </CaixaAviso>
+        )}
         {detalhes.length > 0 && (
           <ul className="mensagem-detalhes">
             {detalhes.map((d, i) => (

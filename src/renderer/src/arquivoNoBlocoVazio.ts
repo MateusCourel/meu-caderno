@@ -115,6 +115,18 @@ function cursorValidoAntesDeSoltar(view: EditorView, e: DragEvent): void {
   if (texto) view.dispatch(view.state.tr.setSelection(texto))
 }
 
+/** A linha que mostra onde o que está sendo arrastado vai cair (drop cursor do BlockNote) some
+ *  quando o "drop" chega ao editor, ou num "dragleave" para fora dele. Quando um tratador antes
+ *  do editor fica com o soltar (o `soltar` abaixo, que preenche a imagem vazia, para o evento
+ *  ali), o editor nunca recebe o "drop" e a linha ficava parada na posição antiga, atravessando
+ *  a imagem que acabou de crescer. Depois de QUALQUER soltar: avisa o editor que o arraste saiu
+ *  ("dragleave" sem destino, o sinal de "saiu do editor" que o drop cursor já trata). Não muda
+ *  onde o arquivo vai parar: roda depois que o soltar já foi tratado. */
+function apagarLinhaDeSoltar(view: EditorView): void {
+  if (view.isDestroyed) return
+  view.dom.dispatchEvent(new DragEvent('dragleave', { bubbles: false, relatedTarget: null }))
+}
+
 function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
   return new Plugin({
     key: new PluginKey('arquivoNoBlocoVazio'),
@@ -134,6 +146,8 @@ function pluginArquivoNoBlocoVazio(editor: Editor): Plugin {
       // numa posição de texto antes de o BlockNote usá-lo
       const antesDeSoltar = (e: DragEvent): void => {
         if (!alvoDoSoltar(e)) cursorValidoAntesDeSoltar(view, e)
+        // depois de o soltar terminar (quem quer que o trate): a linha do arrastar sai da tela
+        window.setTimeout(() => apagarLinhaDeSoltar(view), 0)
       }
       // fase de captura no documento: antes do soltar/colar do BlockNote (no editor)
       const soltar = (e: DragEvent): void => {

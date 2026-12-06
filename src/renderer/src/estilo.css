@@ -621,8 +621,6 @@ button.link { padding: 0; color: var(--sutil); text-decoration: underline; font-
 .popover-exportar b { display: block; font-size: 14px; }
 .popover-exportar small { color: var(--sutil); }
 .fmt-icone { font-size: 20px; }
-.aviso-salvo { padding: 12px; }
-.aviso-salvo p { margin: 0 0 6px; }
 
 /* ===== busca rápida (Ctrl+K) ===== */
 .botao-busca { display: flex; align-items: center; justify-content: space-between; text-align: left; color: var(--sutil); cursor: pointer; }
@@ -677,6 +675,24 @@ mark { background: rgba(255, 200, 0, 0.4); color: inherit; border-radius: 2px; p
 :is(.aviso-mover, .aviso-mover-fantasma) .aviso-mover-fechar { color: var(--sutil); font-weight: 400; font-size: 16px; line-height: 1; }
 .aviso-mover-sep { color: var(--sutil); margin: 0 -6px; }
 .aviso-mover .aviso-mover-pasta { white-space: nowrap; }
+/* "✓ Exportado!" no aviso do canto: o caminho numa segunda linha, mais discreto */
+.aviso-exportado { display: flex; flex-direction: column; gap: 2px; }
+.aviso-exportado-caminho { color: var(--sutil); font-size: 12px; }
+:is(.aviso-mover, .aviso-mover-fantasma) .aviso-exportado-abrir { white-space: nowrap; }
+
+/* botão × dos avisos (CaixaAviso.tsx). No aviso do canto ele usa o estilo de lá (aviso-mover-fechar);
+   nos avisos dos painéis (mensagem, erro) fica à direita do texto; na faixa vermelha, em branco */
+.aviso-com-x:not(.aviso-mover):not(.faixa-erro-salvar) { display: flex; align-items: flex-start; gap: 8px; }
+.aviso-com-x > .aviso-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.aviso-fechar:not(.aviso-mover-fechar) {
+  flex-shrink: 0; border: 0; background: transparent; color: var(--sutil); font: inherit;
+  font-size: 16px; line-height: 1; padding: 1px 5px; border-radius: 5px; cursor: pointer;
+}
+.aviso-fechar:not(.aviso-mover-fechar):hover { background: var(--hover); color: var(--texto); }
+.aviso-fechar:focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; }
+.faixa-erro-salvar .aviso-fechar { margin-left: auto; color: #fff; align-self: center; }
+.faixa-erro-salvar .aviso-fechar:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.faixa-erro-salvar .aviso-fechar:focus-visible { outline-color: #fff; }
 /* menu "Salvar imagem como" do ⬇: PNG (o padrão) em destaque */
 .menu-formato-imagem .formato-padrao { font-weight: 600; }
 .menu-formato-imagem .mantine-Menu-item b { font-weight: 700; }

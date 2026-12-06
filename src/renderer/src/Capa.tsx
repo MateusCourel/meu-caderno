@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as MouseEventReact } from 'react'
 import { enviarArquivo } from './anexos'
+import { CaixaAviso } from './CaixaAviso'
 
 /* Capas prontas que não ocupam espaço nenhum (são só CSS) */
 export const GRADIENTES = [
@@ -356,7 +357,11 @@ function SeletorCapa({
       )}
 
       {ocupado && <p className="sutil">{ocupado}</p>}
-      {erro && <p className="erro">{erro}</p>}
+      {erro && (
+        <CaixaAviso como="p" className="erro" papel="alert" onFechar={() => setErro('')}>
+          <span className="aviso-texto">{erro}</span>
+        </CaixaAviso>
+      )}
     </div>
   )
 }

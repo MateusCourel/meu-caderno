@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { esquecerMover } from './moverBlocos'
+import { CaixaAviso } from './CaixaAviso'
 
 /* =========================================================
    TELA DE RECUPERAÇÃO
@@ -56,7 +57,16 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
               Abrir a pasta do cofre
             </button>
           </div>
-          {erro && <p className="recuperacao-erro">{erro}</p>}
+          {erro && (
+            <CaixaAviso
+              como="p"
+              className="recuperacao-erro"
+              papel="alert"
+              onFechar={() => setErro('')}
+            >
+              <span className="aviso-texto">{erro}</span>
+            </CaixaAviso>
+          )}
         </div>
       </div>
     )
@@ -148,7 +158,16 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
         </div>
 
         {ocupado && <p className="sutil">Trabalhando…</p>}
-        {erro && <p className="recuperacao-erro">{erro}</p>}
+        {erro && (
+          <CaixaAviso
+            como="p"
+            className="recuperacao-erro"
+            papel="alert"
+            onFechar={() => setErro('')}
+          >
+            <span className="aviso-texto">{erro}</span>
+          </CaixaAviso>
+        )}
       </div>
     </div>
   )

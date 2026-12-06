@@ -23,6 +23,7 @@ import {
   TEMPO_MOVIDO
 } from './moverBlocos'
 import Recuperacao from './Recuperacao'
+import { CaixaAviso } from './CaixaAviso'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
@@ -88,6 +89,13 @@ export default function App() {
     if (ind.status === 'rejected') throw ind.reason
   }, [salvarIndiceAgora])
   const falhasSalvar = useFalhasSalvar()
+  // faixa de falha ao salvar: o × esconde a faixa até aparecer um motivo novo (nunca some sozinha)
+  const motivosSalvar = [...new Set(falhasSalvar)].join(' · ')
+  const [faixaFechada, setFaixaFechada] = useState('')
+  const semFalhas = falhasSalvar.length === 0
+  useEffect(() => {
+    if (semFalhas) setFaixaFechada('') // voltou a salvar: a próxima falha aparece de novo
+  }, [semFalhas])
 
   /* ---------- carregar ---------- */
   // índice com problema: mostra a tela de recuperação (o main já renomeou o arquivo ruim)
@@ -353,13 +361,17 @@ export default function App() {
 
   return (
     <div className="app">
-      {falhasSalvar.length > 0 && (
-        <div className="faixa-erro-salvar" role="alert">
-          <strong>⚠ Não foi possível salvar — suas últimas alterações podem não estar no disco.</strong>
-          <span>
-            Motivo: {[...new Set(falhasSalvar)].join(' · ')}. Tentando de novo a cada poucos segundos…
-          </span>
-        </div>
+      {falhasSalvar.length > 0 && faixaFechada !== motivosSalvar && (
+        <CaixaAviso
+          className="faixa-erro-salvar"
+          papel="alert"
+          onFechar={() => setFaixaFechada(motivosSalvar)}
+        >
+          <strong>
+            ⚠ Não foi possível salvar — suas últimas alterações podem não estar no disco.
+          </strong>
+          <span>Motivo: {motivosSalvar}. Tentando de novo a cada poucos segundos…</span>
+        </CaixaAviso>
       )}
       <BarraLateral
         indice={indice}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
+import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 
 /* =========================================================
    ASSISTENTE DE IA DA PÁGINA
@@ -318,7 +319,11 @@ export default function Assistente({ editor, titulo, onFechar }: Props) {
               <b>2.</b> Copie a resposta inteira do Claude e cole aqui:
             </p>
             <textarea value={resposta} onChange={(e) => setResposta(e.target.value)} rows={6} placeholder="Cole a resposta aqui…" />
-            {erro && <p className="erro">{erro}</p>}
+            {erro && (
+              <CaixaAviso como="p" className="erro" papel="alert" onFechar={() => setErro('')}>
+                <span className="aviso-texto">{erro}</span>
+              </CaixaAviso>
+            )}
             <div className="botoes">
               <button className="botao primario" disabled={!resposta.trim()} onClick={aplicarRespostaManual}>
                 Ver prévia
@@ -488,7 +493,19 @@ export function SecaoIA() {
           )}
         </>
       )}
-      {msg && <p className="mensagem">{msg}</p>}
+      {msg && (
+        // "Testando a chave…" fica enquanto testa; "✓ …" some sozinho; "⚠ …" fica até fechar
+        <CaixaAviso
+          key={msg}
+          como="p"
+          className="mensagem"
+          papel={msg.startsWith('⚠') ? 'alert' : 'status'}
+          tempo={msg.startsWith('✓') ? TEMPO_AVISO_PAINEL : null}
+          onFechar={() => setMsg('')}
+        >
+          <span className="aviso-texto">{msg}</span>
+        </CaixaAviso>
+      )}
     </section>
   )
 }

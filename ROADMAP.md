@@ -83,6 +83,10 @@
 - [ ] Transformar em → Imagem: endereço que não é imagem (uma página da web) vira o cartão "Imagem indisponível" com o aviso; avaliar checar o tipo antes de transformar
 - [ ] "Imagem" também no seletor "Parágrafo ▾" da barra de formatação (hoje só no ⠿)
 - [x] Nenhum "OBJ" (U+FFFC) nos arquivos exportados: linha vazia sai como linha vazia no HTML/PDF, e o que é colado (texto do Chrome com imagens) entra sem esse caractere
+- [x] A linha azul do arrastar some ao soltar um arquivo do Explorer em todos os casos (imagem vazia, imagem já inserida, parágrafo, fora do editor, Esc ou saindo da janela); o lugar onde o arquivo vai parar não mudou
+- [x] "✓ Exportado!" virou o aviso do canto (com o caminho, "Abrir" e "Mostrar na pasta"): some sozinho em ~10 s, fica enquanto o mouse está em cima e não prende mais o menu Exportar; erro do exportar vai para o mesmo lugar
+- [x] Todos os avisos do app com o × "Fechar aviso" (um componente só): aviso do canto, Exportar, faixa vermelha de salvamento, Configurações (backup, Notion, Assistente de IA), Assistente, Capa e tela de recuperação. Tab chega ao ×; Esc com o foco no aviso fecha só o aviso e o foco volta para onde estava; avisos de sucesso somem sozinhos (canto ~10 s, painéis ~8 s) e o tempo para com o mouse em cima ou com o foco do teclado dentro; erros que pedem ação ficam até fechar. A faixa de salvamento fechada só volta se o motivo da falha mudar
+- [ ] Aviso do canto que aparece já embaixo do mouse só pausa depois que o mouse se mexer (sai e entra de novo)
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 
