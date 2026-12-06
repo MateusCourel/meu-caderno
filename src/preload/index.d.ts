@@ -148,6 +148,8 @@ declare global {
         modelo?: string
       }) => Promise<StatusIA>
       iaGerar: (sistema: string, pedido: string, json: boolean) => Promise<string>
+      /** aborta a chamada ao Gemini em andamento (true se havia uma) */
+      iaCancelar: () => Promise<boolean>
       exportarSalvar: (
         nome: string,
         formato: string,

@@ -34,6 +34,7 @@ const api = {
   iaSalvar: (novo: unknown) => ipcRenderer.invoke('ia:salvar', novo),
   iaGerar: (sistema: string, pedido: string, json: boolean) =>
     ipcRenderer.invoke('ia:gerar', sistema, pedido, json),
+  iaCancelar: () => ipcRenderer.invoke('ia:cancelar'),
   exportarSalvar: (nome: string, formato: string, conteudo: string | Uint8Array) =>
     ipcRenderer.invoke('exportar:salvar', nome, formato, conteudo),
   exportarAbrir: (caminho: string) => ipcRenderer.invoke('exportar:abrir', caminho),

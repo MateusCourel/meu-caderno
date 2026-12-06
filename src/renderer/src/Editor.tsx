@@ -280,7 +280,7 @@ function EditorPagina({
           {caminho.map((p, n) => (
             <span key={p.id}>
               {n > 0 && <span className="sep">/</span>}
-              <button onClick={() => acoes.abrir(p.id)}>
+              <button onClick={() => acoes.abrir(p.id)} title={p.titulo || 'Sem título'}>
                 {p.icone} {p.titulo || 'Sem título'}
               </button>
             </span>
@@ -320,14 +320,34 @@ function EditorPagina({
             </div>
           )}
           <SeletorIcone icone={meta.icone} onEscolher={(i) => acoes.definirIcone(id, i)} />
-          <input
+          {/* título de UMA linha lógica que quebra na tela (como no Notion): textarea que cresce
+              com o texto (field-sizing no CSS); Enter vai para o editor, quebras coladas viram espaço */}
+          <textarea
             className="titulo"
+            rows={1}
             value={meta.titulo}
             placeholder="Sem título"
             autoFocus={!meta.titulo}
-            onChange={(e) => acoes.renomear(id, e.target.value)}
+            spellCheck={false}
+            onChange={(e) => {
+              const campo = e.target
+              const valor = campo.value
+              if (!TEM_QUEBRA.test(valor)) return acoes.renomear(id, valor)
+              // quebra que não veio pelo colar (ex.: texto solto com o mouse): vira espaço,
+              // e o cursor fica no mesmo ponto do texto
+              const pos = semQuebras(valor.slice(0, campo.selectionEnd)).length
+              acoes.renomear(id, semQuebras(valor))
+              requestAnimationFrame(() => campo.setSelectionRange(pos, pos))
+            }}
+            onPaste={(e) => {
+              const texto = e.clipboardData.getData('text/plain')
+              if (!TEM_QUEBRA.test(texto)) return
+              e.preventDefault()
+              // insertText mantém o Ctrl+Z do próprio campo (um passo só para o colar)
+              document.execCommand('insertText', false, semQuebras(texto))
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === 'ArrowDown') {
+              if (e.key === 'Enter' || (e.key === 'ArrowDown' && naUltimaLinha(e.currentTarget))) {
                 e.preventDefault()
                 irParaTexto()
               }
@@ -356,6 +376,49 @@ function EditorPagina({
       </div>
     </>
   )
+}
+
+/* título: uma linha lógica só (o que vai para o índice nunca tem quebra de linha) */
+const TEM_QUEBRA = /[\r\n]/
+const semQuebras = (t: string): string => t.replace(/[ \t]*(?:\r\n|\r|\n)+[ \t]*/g, ' ')
+
+/* o cursor está na última linha VISUAL do título? (só aí a seta ↓ vai para o editor; nas
+   outras ela anda entre as linhas do título, como no Notion). Mede com uma cópia escondida
+   do campo, com a mesma largura e fonte: compara a altura do cursor com a do fim do texto */
+function naUltimaLinha(campo: HTMLTextAreaElement): boolean {
+  const estilo = getComputedStyle(campo)
+  const copia = document.createElement('div')
+  for (const p of [
+    'fontFamily',
+    'fontSize',
+    'fontWeight',
+    'letterSpacing',
+    'lineHeight',
+    'paddingLeft',
+    'paddingRight',
+    'borderLeftWidth',
+    'borderRightWidth',
+    'boxSizing'
+  ] as const)
+    copia.style[p] = estilo[p]
+  Object.assign(copia.style, {
+    position: 'absolute',
+    visibility: 'hidden',
+    left: '-9999px',
+    top: '0',
+    width: campo.getBoundingClientRect().width + 'px',
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word'
+  })
+  const pos = campo.selectionEnd
+  const cursor = document.createElement('span')
+  const fim = document.createElement('span')
+  cursor.textContent = fim.textContent = '​'
+  copia.append(campo.value.slice(0, pos), cursor, campo.value.slice(pos), fim)
+  document.body.appendChild(copia)
+  const ultima = cursor.offsetTop >= fim.offsetTop - 1
+  copia.remove()
+  return ultima
 }
 
 /* + e ⠿ à esquerda do bloco; o ⠿ continua arrastando, só o menu dele é o nosso */

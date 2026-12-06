@@ -32,6 +32,14 @@
 - [ ] Chaves: a versão antiga do arquivo (com a chave em texto puro) pode continuar em versões anteriores do OneDrive/lixeira, se a pasta portátil estiver sincronizada; trocar a chave no site (Google AI Studio / Pixabay) resolve
 - [ ] 14. Abertura mais rápida
 
+## ✨ Assistente de IA
+
+- [x] Tempo de cada parte medido: na tela (Console: preparar, Gemini ida e volta, processar, aplicar) e no processo principal (terminal: preparar, chamada, processar a resposta, total; sem texto da página nem chave)
+- [x] "Pensando… N s" enquanto espera e botão Cancelar que aborta a chamada de verdade (fechar o Assistente com ✕/Esc no meio também aborta); resposta que chegue depois do Cancelar é jogada fora
+- [x] Pensamento reduzido nos pedidos do Assistente: Gemini 3 em diante (3.5 Flash, 3 Pro…) thinkingLevel "low"; Gemini 2.5 thinkingBudget 512; modelos mais antigos nada. Se o modelo recusar (400 falando de "thinking"), tenta de novo sem e lembra até fechar o app. Textos dos pedidos e formato das respostas iguais
+- [ ] Pensamento reduzido: conferir com a chave real se o tempo caiu e se a qualidade do Organizar/Melhorar/Resumir continua boa (os testes usam respostas falsas); se piorar, subir para "medium" (o padrão do 3.5 Flash)
+- [ ] Resposta em partes (streaming), para o texto ir aparecendo enquanto o Gemini escreve
+
 ## 📦 Distribuição
 
 - [ ] Gerar instalador e portátil pelo GitHub Actions (no PC, o Smart App Control bloqueia o NSIS e o portátil sem assinatura)
@@ -97,6 +105,8 @@
 - [x] "✓ Exportado!" virou o aviso do canto (com o caminho, "Abrir" e "Mostrar na pasta"): some sozinho em 10 s e não prende mais o menu Exportar; erro do exportar vai para o mesmo lugar
 - [x] Todos os avisos do app com o × "Fechar aviso" (um componente só): aviso do canto, Exportar, faixa vermelha de salvamento, Configurações (backup, Notion, Assistente de IA), Assistente, Capa e tela de recuperação. Tab chega ao ×; Esc com o foco no aviso fecha só o aviso e o foco volta para onde estava; avisos de sucesso somem sozinhos no tempo fixo (canto e "✓ Exportado!" 10 s, painéis 8 s), mesmo com o mouse em cima; só o foco do TECLADO dentro do aviso (Tab) segura o tempo, para dar para chegar ao × e aos botões; erros que pedem ação ficam até fechar. A faixa de salvamento fechada só volta se o motivo da falha mudar
 - [x] Mensagem das Configurações sempre visível: fica presa no topo da área visível do painel (com a lista de detalhes da importação do Notion, que rola sozinha se for grande), mesmo com o painel rolado até "Backup" ou "Importar do Notion"; a da seção Assistente de IA fica junto dos botões dela e nunca abaixo da área visível. O × dos avisos ficou um pouco mais escuro (o cinza puro dava 2,7:1 sobre a mensagem no tema claro; agora passa de 3:1 nos dois temas)
+- [x] Título da página que não cabe quebra em quantas linhas precisar e aparece inteiro (como no Notion): continua sendo uma linha lógica (Enter vai para o editor; colar ou soltar texto com quebras vira espaços; o índice grava o mesmo texto); ↓ anda entre as linhas do título e só na última vai para o editor; Ctrl+Z/Ctrl+Y do campo continuam. Trilha do topo e barra lateral continuam cortando com "…", com o título inteiro na dica do mouse
+- [ ] Título: ↑ no primeiro bloco do editor não volta para o título (nunca voltou); avaliar, como no Notion
 - [ ] Equação (avaliar)
 - [ ] Colunas (avaliar licença)
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 
@@ -78,6 +78,10 @@ const SISTEMA_RESUMIR = `Você resume anotações em português do Brasil.
 Escreva um resumo curto em Markdown: uma frase de abertura e de 3 a 6 tópicos com as ideias principais.
 Use somente informações que estão no texto. Responda somente com o Markdown, sem título.`
 
+// fora do componente: a regra de pureza do React não vê o relógio dentro dos tratadores
+const agora = (): number => performance.now()
+const ms = (desde: number): number => Math.round(agora() - desde)
+
 const limparErro = (e: unknown): string =>
   (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
@@ -120,6 +124,26 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [avisoChave, setAvisoChave] = useState('') // chave do Gemini salva que não pôde ser lida
+  const [segundos, setSegundos] = useState(0) // há quanto tempo está esperando o Gemini
+  // cada pedido ao Gemini tem um número; Cancelar (ou fechar) troca o número, e uma resposta
+  // que chegar depois disso é jogada fora (nunca vira prévia nem muda a página)
+  const geracao = useRef(0)
+  const esperando = useRef(false)
+
+  // fechar o Assistente (✕, Esc, clicar fora) no meio da espera também cancela a chamada
+  useEffect(
+    () => () => {
+      if (esperando.current) void window.api.iaCancelar()
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (etapa !== 'gerando') return
+    const inicio = agora() // o contador volta a 0 em comecar(), antes de entrar aqui
+    const t = window.setInterval(() => setSegundos(Math.floor((agora() - inicio) / 1000)), 250)
+    return () => window.clearInterval(t)
+  }, [etapa])
 
   useEffect(() => {
     void window.api.iaStatus().then((s) => {
@@ -251,22 +275,49 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
   /* ---------- fluxo ---------- */
   const comecar = async (modo: Modo): Promise<void> => {
     setErro('')
+    const minha = ++geracao.current
     try {
+      let t = agora()
       const p = await preparar(modo)
+      const tempos = ['preparar ' + ms(t) + ' ms']
       setPedido(p)
       setResposta('')
       if (provedor === 'manual') {
         setEtapa('manual')
         return
       }
+      setSegundos(0)
       setEtapa('gerando')
-      const r = await window.api.iaGerar(p.sistema, p.texto, p.json)
-      setProposta(await processar(p, r))
+      esperando.current = true
+      t = agora()
+      let r: string
+      try {
+        r = await window.api.iaGerar(p.sistema, p.texto, p.json)
+      } finally {
+        if (minha === geracao.current) esperando.current = false
+      }
+      tempos.push('Gemini (ida e volta) ' + ms(t) + ' ms')
+      if (minha !== geracao.current) return // cancelado: a resposta não é usada
+      t = agora()
+      const prop = await processar(p, r)
+      tempos.push('processar ' + ms(t) + ' ms')
+      if (minha !== geracao.current) return
+      console.info('[ia] ' + modo + ': ' + tempos.join(' · '))
+      setProposta(prop)
       setEtapa('previa')
     } catch (e) {
+      if (minha !== geracao.current) return // erro de um pedido cancelado (o "Cancelado.")
       setErro(limparErro(e))
       setEtapa('erro')
     }
+  }
+
+  /* Cancelar: aborta a chamada no processo principal e volta para a escolha do modo */
+  const cancelar = (): void => {
+    geracao.current++
+    esperando.current = false
+    void window.api.iaCancelar()
+    setEtapa('escolher')
   }
 
   const aplicarRespostaManual = async (): Promise<void> => {
@@ -281,9 +332,11 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
 
   const aplicar = (): void => {
     if (!proposta) return
+    const t = agora()
     if (proposta.modo === 'resumir')
       editor.insertBlocks(proposta.blocos, editor.document[0], 'before')
     else editor.replaceBlocks(editor.document, proposta.blocos)
+    console.info('[ia] ' + proposta.modo + ': aplicar ' + ms(t) + ' ms')
     onFechar()
   }
 
@@ -331,7 +384,16 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
         )}
 
         {etapa === 'gerando' && (
-          <p className="mensagem">Pensando… isso pode levar alguns segundos.</p>
+          <div className="gerando-ia">
+            <p className="mensagem" role="status">
+              Pensando… {segundos} s
+            </p>
+            <div className="botoes">
+              <button className="botao" onClick={cancelar}>
+                Cancelar
+              </button>
+            </div>
+          </div>
         )}
 
         {etapa === 'manual' && (

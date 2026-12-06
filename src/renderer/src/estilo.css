@@ -288,6 +288,15 @@ input {
   font-size: 40px;
   font-weight: 700;
   line-height: 1.2;
+  /* textarea: quebra em quantas linhas precisar e cresce com o texto (nada cortado) */
+  font-family: inherit;
+  color: inherit;
+  padding: 1px 2px;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .titulo::placeholder {
   color: var(--sutil);

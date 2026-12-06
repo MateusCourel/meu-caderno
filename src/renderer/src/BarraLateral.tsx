@@ -111,7 +111,10 @@ export default function BarraLateral({
             {filhos.length ? (aberto ? '▾' : '▸') : ''}
           </button>
           <span className="ic">{p.icone}</span>
-          <span className="tt">{p.titulo || 'Sem título'}</span>
+          {/* nome cortado com "…": o inteiro aparece na dica (a da recortada fica no item) */}
+          <span className="tt" title={recortada ? undefined : p.titulo || 'Sem título'}>
+            {p.titulo || 'Sem título'}
+          </span>
           <span className="acoes">
             <button
               title={p.favorito ? 'Tirar dos favoritos' : 'Favoritar'}

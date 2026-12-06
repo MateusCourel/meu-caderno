@@ -120,27 +120,85 @@ async function listarModelos(chaveUsada: string): Promise<string[]> {
   return nomes.sort((a, b) => nota(b) - nota(a))
 }
 
+/* "pensamento" reduzido: os pedidos do Assistente (organizar, melhorar, resumir) são simples e
+   o pensamento longo é o que mais demora. Gemini 3 em diante (3.5 Flash incluído): thinkingLevel
+   "low" (aceito por todos os 3.x, Flash e Pro; o "minimal" não existe no Pro). Gemini 2.5:
+   thinkingBudget 512 (dentro da faixa do Flash, do Flash-Lite e do Pro; 0 o Pro recusa).
+   Outros modelos: nada. Nunca os dois juntos (o Gemini recusa com 400). Se o modelo recusar,
+   tenta de novo sem a configuração e lembra disso para esse modelo até fechar o app. */
+type Pensamento = { thinkingLevel: string } | { thinkingBudget: number } | null
+const semPensamentoReduzido = new Set<string>()
+function pensamentoReduzido(modelo: string): Pensamento {
+  if (semPensamentoReduzido.has(modelo)) return null
+  const versao = parseFloat(/^gemini-(\d+(?:\.\d+)?)/.exec(modelo)?.[1] || '0')
+  if (versao >= 3) return { thinkingLevel: 'low' }
+  if (versao >= 2.5) return { thinkingBudget: 512 }
+  return null
+}
+const recusouPensamento = (status: number, texto: string): boolean =>
+  status === 400 && /think/i.test(texto) && !/API_KEY|api key/i.test(texto)
+
+/* uma chamada por vez: o Cancelar do Assistente aborta a que estiver em andamento */
+let emAndamento: AbortController | null = null
+const CANCELADO = 'Cancelado.'
+const ms = (desde: number): number => Math.round(performance.now() - desde)
+
+/* corpo do pedido (montado antes, para medir à parte da chamada) */
+const corpo = (sistema: string, pedido: string, json: boolean, pensamento: Pensamento): string =>
+  JSON.stringify({
+    systemInstruction: { parts: [{ text: sistema }] },
+    contents: [{ role: 'user', parts: [{ text: pedido }] }],
+    generationConfig: {
+      temperature: 0.3,
+      ...(json ? { responseMimeType: 'application/json' } : {}),
+      ...(pensamento ? { thinkingConfig: pensamento } : {})
+    }
+  })
+
+const chamar = (body: string, chaveUsada: string, sinal: AbortSignal): Promise<Response> =>
+  net.fetch(`${API}/models/${encodeURIComponent(cfg.modelo)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveUsada },
+    body,
+    signal: sinal
+  })
+
 async function gerar(sistema: string, pedido: string, json: boolean): Promise<string> {
   if (!chave.valor || !cfg.modelo)
     throw new Error(chave.aviso || 'Configure o Gemini em Configurações → Assistente de IA.')
+  const t0 = performance.now()
   const chaveUsada = chave.valor
+  emAndamento?.abort() // uma chamada esquecida não fica rodando
   const controle = new AbortController()
-  const limite = setTimeout(() => controle.abort(), 120_000)
+  emAndamento = controle
+  let estourou = false
+  const limite = setTimeout(() => {
+    estourou = true
+    controle.abort()
+  }, 120_000)
+  const tempos: string[] = []
   try {
-    const r = await net.fetch(`${API}/models/${encodeURIComponent(cfg.modelo)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveUsada },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sistema }] },
-        contents: [{ role: 'user', parts: [{ text: pedido }] }],
-        generationConfig: {
-          temperature: 0.3,
-          ...(json ? { responseMimeType: 'application/json' } : {})
-        }
-      }),
-      signal: controle.signal
-    })
+    const pensamento = pensamentoReduzido(cfg.modelo)
+    let body = corpo(sistema, pedido, json, pensamento)
+    tempos.push('preparar ' + ms(t0) + ' ms')
+    let t = performance.now()
+    let r = await chamar(body, chaveUsada, controle.signal)
+    tempos.push(
+      'chamada ' + ms(t) + ' ms' + (pensamento ? ' (' + JSON.stringify(pensamento) + ')' : '')
+    )
+    if (!r.ok && pensamento) {
+      const texto = await r.text().catch(() => '')
+      if (!recusouPensamento(r.status, texto))
+        throw erroGemini(r.status, semChave(texto, chaveUsada))
+      // o modelo não aceita essa configuração: vai sem ela (e não tenta mais com este modelo)
+      semPensamentoReduzido.add(cfg.modelo)
+      body = corpo(sistema, pedido, json, null)
+      t = performance.now()
+      r = await chamar(body, chaveUsada, controle.signal)
+      tempos.push('nova chamada sem o pensamento reduzido ' + ms(t) + ' ms')
+    }
     if (!r.ok) throw await erroDaResposta(r, chaveUsada)
+    t = performance.now()
     const j = (await r.json()) as {
       candidates?: {
         finishReason?: string
@@ -153,15 +211,22 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
       .map((p) => p.text || '')
       .join('')
       .trim()
+    tempos.push('processar a resposta ' + ms(t) + ' ms')
     if (!texto)
       throw new Error('O Gemini não devolveu resposta (' + (c?.finishReason || 'vazio') + ').')
     return texto
   } catch (e) {
-    if ((e as Error).name === 'AbortError')
-      throw new Error('O Gemini demorou demais para responder.', { cause: e })
+    if ((e as Error).name === 'AbortError' || controle.signal.aborted) {
+      tempos.push(estourou ? 'tempo esgotado' : 'cancelado')
+      if (estourou) throw new Error('O Gemini demorou demais para responder.', { cause: e })
+      throw new Error(CANCELADO, { cause: e })
+    }
     throw e
   } finally {
     clearTimeout(limite)
+    if (emAndamento === controle) emAndamento = null
+    // tempos só no terminal/log (sem texto da página nem chave): modelo e cada parte
+    console.log('[ia] ' + cfg.modelo + ': ' + tempos.join(' · ') + ' · total ' + ms(t0) + ' ms')
   }
 }
 
@@ -197,4 +262,11 @@ export function registrarIA(): void {
   tratar('ia:gerar', (_e, sistema: string, pedido: string, json: boolean) =>
     gerar(String(sistema), String(pedido), !!json)
   )
+
+  // botão Cancelar do Assistente: aborta de verdade a chamada ao Gemini em andamento
+  tratar('ia:cancelar', () => {
+    const havia = !!emAndamento
+    emAndamento?.abort()
+    return havia
+  })
 }
