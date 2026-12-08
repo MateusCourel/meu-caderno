@@ -49,6 +49,19 @@ const api = {
   mostrarSalvo: (caminho: string) => ipcRenderer.invoke('anexo:mostrarSalvo', caminho),
   guardarImagemDaWeb: (url: string) => ipcRenderer.invoke('anexo:guardarDaWeb', url),
   buscaTextos: () => ipcRenderer.invoke('busca:textos'),
+  atualizacaoEstado: () => ipcRenderer.invoke('atualizacao:estado'),
+  atualizacaoVerificar: () => ipcRenderer.invoke('atualizacao:verificar'),
+  atualizacaoAutomatica: (ligada: boolean) => ipcRenderer.invoke('atualizacao:automatica', ligada),
+  atualizacaoInstalar: () => ipcRenderer.invoke('atualizacao:instalar'),
+  atualizacaoAbrirPagina: () => ipcRenderer.invoke('atualizacao:abrirPagina'),
+  /** avisa a cada mudança da atualização; devolve a função que para de avisar */
+  aoMudarAtualizacao: (fn: (info: unknown) => void) => {
+    const ouvinte = (_e: unknown, info: unknown): void => fn(info)
+    ipcRenderer.on('atualizacao:mudou', ouvinte)
+    return () => {
+      ipcRenderer.removeListener('atualizacao:mudou', ouvinte)
+    }
+  },
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     // responde ao main se deu certo; se falhou, manda o motivo (o main pergunta ao usuário)

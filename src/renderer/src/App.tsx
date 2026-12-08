@@ -23,6 +23,7 @@ import {
 } from './moverBlocos'
 import Recuperacao from './Recuperacao'
 import { CaixaAviso } from './CaixaAviso'
+import AvisoAtualizacao from './AvisoAtualizacao'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
 import type { PosicaoSoltar } from './BarraLateral'
 import {
@@ -486,6 +487,8 @@ export default function App(): React.JSX.Element {
 
       <JanelaMoverPara indice={indice} />
       <AvisoMovido indice={indice} atual={vendoLixeira ? null : atual} onAbrir={abrir} />
+      {/* versão nova: nas Configurações o mesmo estado aparece na seção Atualizações */}
+      {!configAberta && <AvisoAtualizacao />}
 
       {configAberta && (
         <Suspense fallback={null}>

@@ -11,6 +11,8 @@ import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
+import { aplicarAtualizacao, registrarAtualizacao } from './atualizacao'
+import type { ResultadoInstalar } from './atualizacao'
 import {
   tratar,
   ouvir,
@@ -41,6 +43,8 @@ const gunzipP = promisify(gunzip)
 interface Config {
   cofre: string
   backup: { pasta: string; ativo: boolean; ultimo?: number; erro?: string }
+  /** verificar atualizações sozinho (~10 s depois de abrir e a cada ~4 h): atualizacao.ts */
+  atualizacaoAutomatica: boolean
 }
 
 const PORTATIL = !!process.env.PORTABLE_EXECUTABLE_DIR
@@ -59,11 +63,13 @@ function carregarConfig(): void {
     backup: {
       pasta: join(oneDrive || docs, 'Backup Meu Caderno'),
       ativo: true
-    }
+    },
+    atualizacaoAutomatica: true
   }
   try {
     const lido = JSON.parse(readFileSync(arqConfig, 'utf8')) as Partial<Config>
     config = { ...padrao, ...lido, backup: { ...padrao.backup, ...(lido.backup || {}) } }
+    if (typeof config.atualizacaoAutomatica !== 'boolean') config.atualizacaoAutomatica = true
   } catch {
     config = padrao
   }
@@ -699,6 +705,13 @@ function registrarIPC(): void {
    ========================================================= */
 let podeFechar = false
 let fechando = false // já pediu para salvar (ou o diálogo está aberto): ignora novos cliques no X
+let saindo = false // o backup de saída já foi feito (ou começou): o before-quit não repete
+/* o que fazer depois de salvar tudo: fechar (X) ou instalar a atualização ("Reiniciar e atualizar").
+   Os dois usam o MESMO caminho: pedir para a interface salvar, esperar a resposta e, se falhar,
+   perguntar ao usuário. */
+let depoisDeSalvar: 'fechar' | 'instalar' = 'fechar'
+let instalarAoFechar = false // a janela fechou para instalar: window-all-closed roda o instalador
+let fimInstalar: ((r: ResultadoInstalar) => void) | null = null
 let pedidoSalvar = 0 // número do último pedido, para ignorar respostas atrasadas
 let timerSalvar: NodeJS.Timeout | undefined
 const ESPERA_SALVAR = 10_000
@@ -721,11 +734,67 @@ function fecharDeVez(): void {
   win?.close()
 }
 
+/* "Reiniciar e atualizar": salva tudo pelo caminho do fechar; deu certo = a janela fecha e,
+   já sem janela (nada mais pode ser digitado), window-all-closed faz o backup e roda o instalador */
+function instalarComSalvamento(): Promise<ResultadoInstalar> {
+  if (fechando || !win) return Promise.resolve('cancelado') // já está fechando
+  fechando = true
+  depoisDeSalvar = 'instalar'
+  return new Promise((resolver) => {
+    fimInstalar = resolver
+    pedirSalvarAntesDeFechar()
+  })
+}
+
+function terminarInstalar(r: ResultadoInstalar): void {
+  const f = fimInstalar
+  fimInstalar = null
+  depoisDeSalvar = 'fechar'
+  f?.(r)
+}
+
+async function instalarDeVez(): Promise<void> {
+  // o mesmo backup de saída do before-quit, antes de o instalador começar
+  saindo = true
+  if (alterado && config.backup.ativo)
+    await fazerBackup().catch((err) => console.error('Backup antes de atualizar falhou', err))
+  // 'instalando': o electron-updater fecha o app. Senão (teste, falha), fecha normalmente.
+  if (aplicarAtualizacao() !== 'instalando') app.quit()
+}
+
 async function respostaSalvar(n: number, r: { ok: boolean; motivo?: string }): Promise<void> {
   if (n !== pedidoSalvar || !fechando || !win) return // resposta velha ou janela já fechada
   clearTimeout(timerSalvar)
   pedidoSalvar++ // invalida o timer/resposta que ainda possam chegar deste pedido
-  if (r.ok) return fecharDeVez()
+  if (r.ok) {
+    if (depoisDeSalvar === 'instalar') {
+      instalarAoFechar = true
+      terminarInstalar('instalando')
+    }
+    return fecharDeVez()
+  }
+
+  if (depoisDeSalvar === 'instalar') {
+    // nunca instala com alteração não salva: tenta de novo ou desiste da instalação agora
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title: 'Meu Caderno',
+      message: 'A atualização não foi instalada: não foi possível salvar suas últimas alterações.',
+      detail: `Motivo: ${r.motivo || 'erro desconhecido'}
+
+O app continua aberto. A atualização também é instalada quando você fechar o app.`,
+      buttons: ['Tentar de novo', 'Cancelar'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    })
+    if (response === 0) pedirSalvarAntesDeFechar()
+    else {
+      fechando = false
+      terminarInstalar('cancelado')
+    }
+    return
+  }
 
   const { response } = await dialog.showMessageBox(win, {
     type: 'warning',
@@ -825,6 +894,15 @@ if (!app.requestSingleInstanceLock()) {
     registrarIA()
     registrarExportar(dirAnexos)
     registrarBusca(dirPaginas)
+    registrarAtualizacao({
+      janela: () => win,
+      automatica: () => config.atualizacaoAutomatica,
+      definirAutomatica: (ligada) => {
+        config.atualizacaoAutomatica = ligada
+        salvarConfig()
+      },
+      instalarComSalvamento
+    })
     criarJanela()
 
     // backup automático a cada 30 min (só se algo mudou)
@@ -837,7 +915,6 @@ if (!app.requestSingleInstanceLock()) {
     )
   })
 
-  let saindo = false
   app.on('before-quit', (e) => {
     if (saindo || !alterado || !config.backup.ativo) return
     e.preventDefault()
@@ -847,5 +924,8 @@ if (!app.requestSingleInstanceLock()) {
       .finally(() => app.quit())
   })
 
-  app.on('window-all-closed', () => app.quit())
+  app.on('window-all-closed', () => {
+    if (instalarAoFechar) void instalarDeVez()
+    else app.quit()
+  })
 }

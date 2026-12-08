@@ -93,6 +93,26 @@ declare global {
     novosAnexos: number
   }
 
+  /** atualização automática (main/atualizacao.ts) */
+  type EstadoAtualizacao =
+    | { fase: 'ocioso' }
+    | { fase: 'verificando' }
+    | { fase: 'atualizado' } // está na versão mais recente
+    | { fase: 'baixando'; versao: string; porcentagem: number } // instalador
+    | { fase: 'pronta'; versao: string } // instalador: baixada e conferida
+    | { fase: 'disponivel'; versao: string } // portátil: só a página de download
+    | { fase: 'erro'; motivo: string } // só de uma verificação pedida pelo botão
+
+  interface InfoAtualizacao {
+    versaoAtual: string
+    /** null = fora do app empacotado: o atualizador não faz nada */
+    modo: 'instalador' | 'portatil' | null
+    automatica: boolean
+    estado: EstadoAtualizacao
+  }
+
+  type ResultadoInstalar = 'instalando' | 'cancelado' | 'indisponivel' | 'falhou' | 'teste'
+
   interface Window {
     api: {
       info: () => Promise<InfoCofre>
@@ -186,6 +206,15 @@ declare global {
         url: string
       ) => Promise<{ ok: true; url: string } | { ok: false; motivo: string }>
       buscaTextos: () => Promise<Record<string, string>>
+      atualizacaoEstado: () => Promise<InfoAtualizacao>
+      /** "Verificar agora": termina quando a verificação (e o download, no instalador) acaba */
+      atualizacaoVerificar: () => Promise<InfoAtualizacao>
+      atualizacaoAutomatica: (ligada: boolean) => Promise<InfoAtualizacao>
+      /** "Reiniciar e atualizar": salva tudo (como ao fechar) e só então instala */
+      atualizacaoInstalar: () => Promise<ResultadoInstalar>
+      /** portátil: abre a página das versões no navegador (endereço fixo no main) */
+      atualizacaoAbrirPagina: () => Promise<boolean>
+      aoMudarAtualizacao: (fn: (info: InfoAtualizacao) => void) => () => void
     }
   }
 }

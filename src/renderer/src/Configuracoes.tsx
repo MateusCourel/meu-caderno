@@ -5,6 +5,7 @@ import type { AlterarIndice } from './importarNotion'
 import { SecaoIA } from './Assistente'
 import { esquecerMover } from './moverBlocos'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
+import { instalarAtualizacao, useAtualizacao } from './atualizacao'
 
 /** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
  *  (fica até fechar). `n` muda a cada mensagem (o tempo recomeça). */
@@ -285,7 +286,112 @@ export default function Configuracoes({
             </button>
           </div>
         </section>
+
+        <SecaoAtualizacoes />
       </div>
     </div>
+  )
+}
+
+/* texto do resultado da verificação (o erro só aparece quando a pessoa clicou em "Verificar agora") */
+function textoAtualizacao(e: EstadoAtualizacao): string {
+  switch (e.fase) {
+    case 'verificando':
+      return 'Verificando…'
+    case 'atualizado':
+      return '✓ Você está na versão mais recente.'
+    case 'baixando':
+      return `Baixando a versão ${e.versao}… ${e.porcentagem}%`
+    case 'pronta':
+      return `✓ Versão ${e.versao} pronta para instalar.`
+    case 'disponivel':
+      return `Versão ${e.versao} disponível.`
+    case 'erro':
+      return '⚠ ' + e.motivo
+    default:
+      return ''
+  }
+}
+
+function SecaoAtualizacoes(): React.JSX.Element | null {
+  const info = useAtualizacao()
+  const [pedindo, setPedindo] = useState(false)
+  const [instalando, setInstalando] = useState(false)
+  if (!info) return null
+  const e = info.estado
+  const ativo = !!info.modo
+  const ocupado = pedindo || e.fase === 'verificando' || e.fase === 'baixando'
+  const texto = ativo
+    ? textoAtualizacao(e)
+    : 'Nesta forma de abrir o app (desenvolvimento) não há atualização automática.'
+
+  const verificarAgora = async (): Promise<void> => {
+    setPedindo(true)
+    try {
+      await window.api.atualizacaoVerificar() // o resultado chega pelo aviso do main
+    } catch {
+      /* o main já registrou; o estado mostra o erro */
+    } finally {
+      setPedindo(false)
+    }
+  }
+
+  return (
+    <section>
+      <h3>Atualizações</h3>
+      <p className="sutil">
+        Versão atual: <b>{info.versaoAtual}</b>
+        {info.modo === 'portatil'
+          ? ' (portátil)'
+          : info.modo === 'instalador'
+            ? ' (instalada)'
+            : ''}
+      </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={info.automatica}
+          disabled={!ativo}
+          onChange={(ev) => void window.api.atualizacaoAutomatica(ev.target.checked)}
+        />
+        Verificar atualizações automaticamente
+      </label>
+      <div className="botoes">
+        <button
+          className="botao"
+          disabled={!ativo || ocupado}
+          onClick={() => void verificarAgora()}
+        >
+          Verificar agora
+        </button>
+        {ativo && e.fase === 'pronta' && (
+          <button
+            className="botao primario"
+            disabled={instalando}
+            onClick={async () => {
+              setInstalando(true)
+              if (!(await instalarAtualizacao())) setInstalando(false)
+            }}
+          >
+            {instalando ? 'Salvando…' : 'Reiniciar e atualizar'}
+          </button>
+        )}
+        {ativo && e.fase === 'disponivel' && (
+          <button
+            className="botao primario"
+            onClick={() => void window.api.atualizacaoAbrirPagina()}
+          >
+            Abrir página de download
+          </button>
+        )}
+      </div>
+      <p className={'sutil' + (e.fase === 'erro' ? ' erro' : '')} role="status">
+        {texto}
+      </p>
+      <p className="sutil">
+        A verificação só consulta as versões publicadas no GitHub do projeto e não envia nenhuma
+        anotação.
+      </p>
+    </section>
   )
 }

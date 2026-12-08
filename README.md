@@ -47,6 +47,15 @@ O instalador e a versão portátil são gerados pelo GitHub Actions (workflow `G
 3. Em **Releases** aparece um **rascunho** "Meu Caderno 1.0.1" com o instalador (`Meu-Caderno-1.0.1-Instalador.exe`), o portátil (`Meu-Caderno-1.0.1-Portatil.exe`), o `latest.yml` e o `.blockmap`. Confira, edite as notas e clique em **Publish release**.
 4. Para baixar: <https://github.com/MateusCourel/meu-caderno/releases> (a última publicada fica em `/releases/latest`).
 
+### 🔄 Atualização automática
+
+O app instalado procura versões novas sozinho (uns 10 s depois de abrir e a cada ~4 h), baixa em segundo plano e avisa **"Versão X.Y.Z pronta para instalar"**: **Reiniciar e atualizar** salva tudo antes e instala na hora; **Depois** instala quando o app for fechado. A versão portátil só avisa **"Versão X.Y.Z disponível"** e abre a página de download. Dá para desligar e para verificar na hora em **Configurações › Atualizações**. A verificação só consulta as Releases do GitHub do projeto; nenhuma anotação é enviada.
+
+- O atualizador só enxerga Releases **publicadas** (botão **Publish release**). **Rascunhos não aparecem** para ele, nem pré-lançamentos (tags com "-", ex. `v1.1.0-beta.1`). Por isso, enquanto a Release for rascunho, ninguém recebe a versão.
+- Ele compara com a versão do `package.json` do app instalado: só oferece versões **maiores** (nunca volta para uma mais velha).
+- Não apague nem renomeie o `latest.yml`, o `.blockmap` e o instalador da Release: o `latest.yml` aponta para o instalador pelo nome e traz o sha512 que o app confere antes de instalar.
+- **Teste real:** publique uma versão (ex. 1.0.2) e instale pelo instalador; depois gere e publique outra (ex. 1.0.3). Abra o app 1.0.2, espere uns 10 s (ou **Configurações › Atualizações › Verificar agora**) e use **Reiniciar e atualizar**: o app fecha, atualiza e abre de novo já na 1.0.3.
+
 Para só testar a geração, sem criar Release: **Actions › Gerar versao › Run workflow**. Os arquivos ficam em **Artifacts** no fim da página da execução (por 30 dias).
 
 > O `.exe` ainda não tem assinatura digital: o Windows SmartScreen mostra "O Windows protegeu o computador" (clique em **Mais informações › Executar assim mesmo**) e, em PCs com o **Controle Inteligente de Aplicativos** (Smart App Control) ligado, o instalador e o portátil são bloqueados sem opção de abrir.

@@ -1912,3 +1912,56 @@ mark {
   opacity: 0.6;
   cursor: default;
 }
+
+/* aviso da versão nova (AvisoAtualizacao.tsx): o mesmo visual do aviso do canto, mas no alto à
+   direita (o canto de baixo é do aviso "Movido para…"); fica até a pessoa responder */
+.aviso-atualizacao {
+  position: fixed;
+  top: 14px;
+  right: 20px;
+  z-index: 130;
+  max-width: min(520px, 90vw);
+  padding: 9px 10px 9px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--borda);
+  background: var(--modal);
+  box-shadow: var(--sombra);
+  font-size: 13px;
+  color: var(--texto);
+  animation: canto-entrar 200ms ease-out;
+}
+.aviso-com-x.aviso-atualizacao {
+  align-items: center;
+  gap: 6px;
+}
+.aviso-atualizacao > .aviso-texto {
+  margin-right: 4px;
+}
+.aviso-atualizacao > button:not(.aviso-fechar) {
+  border: 0;
+  background: transparent;
+  color: var(--destaque);
+  font: inherit;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.aviso-atualizacao > button:not(.aviso-fechar):hover:not(:disabled) {
+  background: var(--hover);
+}
+.aviso-atualizacao > button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.aviso-atualizacao > button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-atualizacao {
+    animation: none;
+  }
+}
