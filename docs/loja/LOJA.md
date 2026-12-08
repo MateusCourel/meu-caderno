@@ -25,7 +25,7 @@ versão e as capacidades do `.appx` gerado e para se algo não bater.
 - [ ] **[CONFERIR] Ícone.** O `build/icon.png` atual (e, por isso, as imagens de `build/appx/`) é o
   **logotipo do Electron**, que veio do modelo do projeto. É marca de terceiros (OpenJS
   Foundation) e a Store pode recusar o app por isso (política 10.1 — conteúdo de terceiros).
-  Há 3 opções originais em `docs/icone/opcoes/` (compare em `docs/icone/comparar.png`). Escolhida
+  Há 4 opções originais em `docs/icone/opcoes/` (a folha `docs/icone/comparar.png` compara as opções 3 e 4). Escolhida
   uma, `scripts/aplicar-icone.ps1 -Opcao N` refaz `build/icon.png`, `build/icon.ico`,
   `build/icon.icns`, `resources/icon.png` e todas as imagens de `build/appx/`.
 - [x] **Nome "Notion" (resolvido).** A descrição do pacote (campo `description` do

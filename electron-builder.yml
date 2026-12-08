@@ -78,7 +78,7 @@ appx:
   capabilities:
     - runFullTrust
     - internetClient
-  backgroundColor: '#2B2E3A'
+  backgroundColor: '#202020'
   # Windows 10 1809 ou mais novo (o Electron atual não roda em versões mais antigas)
   minVersion: 10.0.17763.0
   maxVersionTested: 10.0.26100.0

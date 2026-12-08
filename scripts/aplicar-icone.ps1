@@ -12,7 +12,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\aplicar-icone.ps1 -Opcao 1
 # -Projeto: outra pasta (com a mesma estrutura) para testar sem mexer no projeto.
 param(
-  [Parameter(Mandatory = $true)][ValidateSet(1, 2, 3)][int]$Opcao,
+  [Parameter(Mandatory = $true)][ValidateSet(1, 2, 3, 4)][int]$Opcao,
   [string]$Projeto = (Split-Path -Parent $PSScriptRoot)
 )
 $ErrorActionPreference = 'Stop'
@@ -151,7 +151,7 @@ try {
   & (Join-Path $Projeto 'scripts\gerar-imagens-store.ps1') -Projeto $Projeto
 
   # ---- 7. cor do bloco da Store (appx.backgroundColor do electron-builder.yml) = fundo do ícone
-  $cores = @{ 1 = '#2383E2'; 2 = '#37352F'; 3 = '#202020' }
+  $cores = @{ 1 = '#2383E2'; 2 = '#37352F'; 3 = '#202020'; 4 = '#202020' }
   $yml = Join-Path $Projeto 'electron-builder.yml'
   if (Test-Path $yml) {
     $texto = [System.IO.File]::ReadAllText($yml)
