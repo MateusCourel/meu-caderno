@@ -24,6 +24,10 @@ interface Props {
   onFechar: () => void
 }
 
+/** política de privacidade (a mesma da página da Microsoft Store) */
+export const LINK_PRIVACIDADE =
+  'https://github.com/MateusCourel/meu-caderno/blob/main/PRIVACIDADE.md'
+
 const dataHora = (ts?: number): string => (ts ? new Date(ts).toLocaleString('pt-BR') : 'nunca')
 
 export default function Configuracoes({
@@ -215,7 +219,11 @@ export default function Configuracoes({
             </button>
           </div>
           <p className="sutil">
-            {info.portatil ? 'Versão portátil: o cofre fica ao lado do .exe.' : 'Versão instalada.'}
+            {info.loja
+              ? 'Versão da Microsoft Store.'
+              : info.portatil
+                ? 'Versão portátil: o cofre fica ao lado do .exe.'
+                : 'Versão instalada.'}
           </p>
         </section>
 
@@ -288,6 +296,19 @@ export default function Configuracoes({
         </section>
 
         <SecaoAtualizacoes />
+
+        <section className="secao-privacidade">
+          <h3>Privacidade</h3>
+          <p className="sutil">
+            Suas anotações ficam só neste computador. O app não tem anúncios, telemetria nem coleta
+            de dados.
+          </p>
+          <p className="sutil">
+            <a href={LINK_PRIVACIDADE} target="_blank" rel="noreferrer">
+              Política de privacidade
+            </a>
+          </p>
+        </section>
       </div>
     </div>
   )
@@ -318,6 +339,19 @@ function SecaoAtualizacoes(): React.JSX.Element | null {
   const [pedindo, setPedindo] = useState(false)
   const [instalando, setInstalando] = useState(false)
   if (!info) return null
+  if (info.loja)
+    return (
+      <section className="secao-atualizacoes-loja">
+        <h3>Atualizações pela Microsoft Store</h3>
+        <p className="sutil">
+          Versão atual: <b>{info.versaoAtual}</b> (Microsoft Store)
+        </p>
+        <p className="sutil">
+          A própria Microsoft Store baixa e instala as versões novas do Meu Caderno. Para ver se há
+          alguma, abra a Microsoft Store e vá em <b>Biblioteca → Obter atualizações</b>.
+        </p>
+      </section>
+    )
   const e = info.estado
   const ativo = !!info.modo
   const ocupado = pedindo || e.fase === 'verificando' || e.fase === 'baixando'

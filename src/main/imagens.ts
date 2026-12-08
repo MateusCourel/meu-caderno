@@ -1,5 +1,6 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
+import { pastaPortatil } from './loja'
 import { join } from 'path'
 import { readFileSync } from 'fs'
 import { gravarAtomico } from './gravacao'
@@ -37,7 +38,7 @@ interface ResultadoBusca {
 let chavePixabay: Chave = SEM_CHAVE
 const NOME = 'Pixabay'
 const arqConfig = (): string =>
-  join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-imagens.json')
+  join(pastaPortatil() ?? app.getPath('userData'), 'meu-caderno-imagens.json')
 
 /* lê o arquivo; chave antiga em texto puro é criptografada e regravada sem o texto puro
    (se a migração falhar, a chave antiga continua valendo como estava) */

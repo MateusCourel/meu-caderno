@@ -13,6 +13,7 @@ import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
 import { aplicarAtualizacao, registrarAtualizacao } from './atualizacao'
 import type { ResultadoInstalar } from './atualizacao'
+import { DA_LOJA, NA_LOJA_REAL, pastaPortatil } from './loja'
 import {
   tratar,
   ouvir,
@@ -38,7 +39,8 @@ const gunzipP = promisify(gunzip)
 /* =========================================================
    CONFIGURAÇÃO (onde fica o cofre e o backup)
    - Versão portátil: tudo ao lado do .exe
-   - Versão instalada: Documentos\Meu Caderno
+   - Versão instalada (GitHub ou Microsoft Store): Documentos\Meu Caderno
+   - Na Store não existe versão portátil (loja.ts)
    ========================================================= */
 interface Config {
   cofre: string
@@ -47,14 +49,15 @@ interface Config {
   atualizacaoAutomatica: boolean
 }
 
-const PORTATIL = !!process.env.PORTABLE_EXECUTABLE_DIR
+const PASTA_PORTATIL = pastaPortatil()
+const PORTATIL = !!PASTA_PORTATIL
 let config: Config
 let arqConfig = ''
 let win: BrowserWindow | null = null
 let alterado = false // houve mudança desde o último backup?
 
 function carregarConfig(): void {
-  const base = PORTATIL ? process.env.PORTABLE_EXECUTABLE_DIR! : app.getPath('userData')
+  const base = PASTA_PORTATIL ?? app.getPath('userData')
   arqConfig = join(base, PORTATIL ? 'meu-caderno-config.json' : 'config.json')
   const docs = app.getPath('documents')
   const oneDrive = process.env.OneDrive || process.env.OneDriveConsumer
@@ -513,6 +516,7 @@ function registrarIPC(): void {
   tratar('cofre:info', () => ({
     cofre: cofre(),
     portatil: PORTATIL,
+    loja: DA_LOJA,
     backup: config.backup
   }))
 
@@ -878,7 +882,9 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
-    app.setAppUserModelId('com.mateus.meucaderno')
+    // na Store o ID do app (AUMID) vem do pacote; trocar por outro quebraria o atalho fixado
+    // na barra de tarefas e o agrupamento das janelas
+    if (!NA_LOJA_REAL) app.setAppUserModelId('com.mateus.meucaderno')
     // câmera, microfone, notificações, localização...: negados (só copiar e tela cheia do vídeo)
     protegerPermissoes(session.defaultSession)
     carregarConfig()

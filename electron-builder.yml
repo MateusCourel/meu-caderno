@@ -1,4 +1,5 @@
-# Empacotamento do Meu Caderno (instalador NSIS + versão portátil) com o electron-builder.
+# Empacotamento do Meu Caderno com o electron-builder: instalador NSIS + versão portátil (GitHub
+# Releases) e o pacote da Microsoft Store (.appx, alvo appx abaixo).
 # Local: npm run build:win · Na nuvem: .github/workflows/gerar-versao.yml
 
 # Tem que ser igual ao app.setAppUserModelId() de src/main/index.ts
@@ -19,6 +20,13 @@ files:
   - resources/**/*
 asarUnpack:
   - resources/**
+# licença do app e avisos das bibliotecas de terceiros, na pasta resources do app instalado
+# (o Electron já põe os dele: LICENSE.electron.txt e LICENSES.chromium.html)
+extraResources:
+  - from: LICENSE
+    to: LICENSE.txt
+  - from: AVISOS-DE-TERCEIROS.md
+    to: AVISOS-DE-TERCEIROS.md
 
 win:
   executableName: meu-caderno
@@ -27,6 +35,11 @@ win:
     - target: nsis
       arch: x64
     - target: portable
+      arch: x64
+    # Pacote da Microsoft Store. Sai SEM assinatura: quem assina é a Store, na publicação.
+    # Não se instala esse arquivo direto (o Windows recusa pacote sem assinatura); ele só é
+    # enviado no Partner Center. Por isso não vai para a Release do GitHub.
+    - target: appx
       arch: x64
   # Assinatura de código: ainda não. Sem certificado configurado (CSC_LINK / WIN_CSC_LINK ou
   # signtoolOptions/azureSignOptions), o electron-builder só avisa e segue sem assinar.
@@ -44,6 +57,32 @@ nsis:
 
 portable:
   artifactName: Meu-Caderno-${version}-Portatil.${ext}
+
+# Microsoft Store (MSIX/AppX). Identidade reservada no Partner Center (Store ID 9P8KDDMJTQTD):
+# tem que ser exatamente igual à da página "Identidade do produto" de lá.
+# Versão: o electron-builder transforma a do package.json em 4 partes com a última sempre 0
+# (1.0.2 -> 1.0.2.0), como a Store exige. Não ligar setBuildNumber (poria o número da execução
+# do Actions na 4ª parte, que a Store recusa).
+# Imagens: build/appx/ (geradas a partir de build/icon.png, nas escalas 100/125/150/200/400 e
+# nos tamanhos exatos do ícone da barra de tarefas).
+appx:
+  identityName: MateusCourel.MeuCaderno
+  publisher: CN=22A17B94-393B-4E0F-9696-5603D9832072
+  publisherDisplayName: Mateus Courel
+  displayName: Meu Caderno
+  applicationId: MeuCaderno
+  languages:
+    - pt-BR
+  # o mínimo: rodar como app de desktop (obrigatório no Electron) e acessar a internet
+  # (assistente Gemini, busca de imagens e download de imagens, todos opcionais)
+  capabilities:
+    - runFullTrust
+    - internetClient
+  backgroundColor: '#2B2E3A'
+  # Windows 10 1809 ou mais novo (o Electron atual não roda em versões mais antigas)
+  minVersion: 10.0.17763.0
+  maxVersionTested: 10.0.26100.0
+  artifactName: Meu-Caderno-${version}-Store.${ext}
 
 # Onde a atualização automática (electron-updater) vai procurar versões novas: as Releases
 # públicas de github.com/MateusCourel/meu-caderno. O app instalado ganha um app-update.yml com isto.

@@ -1,5 +1,6 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
+import { pastaPortatil } from './loja'
 import { join } from 'path'
 import { readFileSync } from 'fs'
 import { gravarAtomico } from './gravacao'
@@ -30,8 +31,7 @@ let cfg: ConfigIA = { provedor: 'manual', modelo: '' }
 let chave: Chave = SEM_CHAVE
 const API = 'https://generativelanguage.googleapis.com/v1beta'
 const NOME = 'Gemini'
-const arq = (): string =>
-  join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'meu-caderno-ia.json')
+const arq = (): string => join(pastaPortatil() ?? app.getPath('userData'), 'meu-caderno-ia.json')
 
 /* lê o arquivo; uma chave antiga em texto puro é criptografada e o arquivo é regravado sem ela
    (se a migração falhar, a chave antiga continua valendo como estava) */

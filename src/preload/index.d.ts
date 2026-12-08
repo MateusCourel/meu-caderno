@@ -84,6 +84,8 @@ declare global {
   interface InfoCofre {
     cofre: string
     portatil: boolean
+    /** versão da Microsoft Store (main/loja.ts) */
+    loja: boolean
     backup: { pasta: string; ativo: boolean; ultimo?: number; erro?: string }
   }
 
@@ -107,6 +109,8 @@ declare global {
     versaoAtual: string
     /** null = fora do app empacotado: o atualizador não faz nada */
     modo: 'instalador' | 'portatil' | null
+    /** versão da Microsoft Store: a Store atualiza o app (modo é sempre null) */
+    loja: boolean
     automatica: boolean
     estado: EstadoAtualizacao
   }

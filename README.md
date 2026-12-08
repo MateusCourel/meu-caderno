@@ -12,7 +12,26 @@ Editor de anotações para desktop inspirado no Notion — **100% local**, sem c
 - **Backup automático** compactado (.json.gz) com rotação de versões e restauração
 - **Importação do Notion** (exportação Markdown & CSV), incluindo subpáginas, imagens e bancos de dados
 - **Exportação** de páginas para PDF, Word (.docx), Markdown, HTML e texto simples
-- Versão **instaladora** e **portátil** (.exe) para Windows
+- Versão **instaladora** e **portátil** (.exe) para Windows, e versão da **Microsoft Store**
+
+## 🛒 Instalar pela Microsoft Store
+
+> **Disponível após a aprovação da Microsoft** (o envio ainda está em análise).
+
+<https://apps.microsoft.com/detail/9P8KDDMJTQTD>
+
+A versão da Store é assinada pela Microsoft — ela abre normalmente mesmo com o **Controle
+Inteligente de Aplicativos** (Smart App Control) ligado — e é atualizada pela própria Store
+(o app não procura atualizações no GitHub). As anotações continuam em `Documentos\Meu Caderno`,
+a mesma pasta da versão do GitHub.
+
+Quem não usa a Store pode continuar com o instalador ou o portátil das
+[Releases do GitHub](https://github.com/MateusCourel/meu-caderno/releases), que se atualizam
+pelo GitHub. Detalhes de como as duas versões convivem: [docs/loja/LOJA.md](docs/loja/LOJA.md).
+
+## 🔒 Privacidade
+
+Sem conta, sem anúncios, sem telemetria. Veja a [política de privacidade](PRIVACIDADE.md).
 
 ## 🛠️ Tecnologias
 
@@ -56,6 +75,8 @@ O app instalado procura versões novas sozinho (uns 10 s depois de abrir e a cad
 - Não apague nem renomeie o `latest.yml`, o `.blockmap` e o instalador da Release: o `latest.yml` aponta para o instalador pelo nome e traz o sha512 que o app confere antes de instalar.
 - **Teste real:** publique uma versão (ex. 1.0.2) e instale pelo instalador; depois gere e publique outra (ex. 1.0.3). Abra o app 1.0.2, espere uns 10 s (ou **Configurações › Atualizações › Verificar agora**) e use **Reiniciar e atualizar**: o app fecha, atualiza e abre de novo já na 1.0.3.
 
+O workflow também gera o pacote da Microsoft Store (`Meu-Caderno-X.Y.Z-Store.appx`), que fica **só** no artefato `meu-caderno-store` da execução e **nunca** na Release (sem a assinatura da Store ninguém consegue instalá-lo). Ele é enviado à mão no Partner Center: passo a passo em [docs/loja/LOJA.md](docs/loja/LOJA.md).
+
 Para só testar a geração, sem criar Release: **Actions › Gerar versao › Run workflow**. Os arquivos ficam em **Artifacts** no fim da página da execução (por 30 dias).
 
 > O `.exe` ainda não tem assinatura digital: o Windows SmartScreen mostra "O Windows protegeu o computador" (clique em **Mais informações › Executar assim mesmo**) e, em PCs com o **Controle Inteligente de Aplicativos** (Smart App Control) ligado, o instalador e o portátil são bloqueados sem opção de abrir.
@@ -66,6 +87,14 @@ Para só testar a geração, sem criar Release: **Actions › Gerar versao › R
 - [x] Busca rápida no conteúdo (Ctrl+K)
 - [ ] Links entre páginas e backlinks
 - [ ] Templates e nota do dia
+
+## 📄 Licença
+
+[MIT](LICENSE) © 2026 Mateus Antonio Courel.
+
+O app usa bibliotecas de código aberto de terceiros; o editor (BlockNote) é licenciado pela
+MPL-2.0 e usado sem modificações. Lista completa e textos das licenças:
+[AVISOS-DE-TERCEIROS.md](AVISOS-DE-TERCEIROS.md).
 
 ---
 

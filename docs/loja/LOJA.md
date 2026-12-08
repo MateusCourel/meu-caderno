@@ -1,0 +1,295 @@
+# Meu Caderno na Microsoft Store
+
+Material para o envio no Partner Center: textos da página da Store, respostas sugeridas para os
+questionários, como os dados ficam no pacote MSIX e o passo a passo do envio.
+
+Itens marcados com **[CONFERIR]** dependem de você (decisão, conta ou regra que pode ter mudado).
+
+## Identidade do produto
+
+| Campo | Valor |
+| --- | --- |
+| Package/Identity/Name | `MateusCourel.MeuCaderno` |
+| Package/Identity/Publisher | `CN=22A17B94-393B-4E0F-9696-5603D9832072` |
+| Package/Properties/PublisherDisplayName | `Mateus Courel` |
+| Nome de exibição | Meu Caderno |
+| Store ID | `9P8KDDMJTQTD` |
+| Link público | <https://apps.microsoft.com/detail/9P8KDDMJTQTD> |
+| Política de privacidade | <https://github.com/MateusCourel/meu-caderno/blob/main/PRIVACIDADE.md> |
+
+Estes valores estão no `electron-builder.yml` (seção `appx`). O workflow confere a identidade, a
+versão e as capacidades do `.appx` gerado e para se algo não bater.
+
+## Antes de enviar
+
+- [ ] **[CONFERIR] Ícone.** O `build/icon.png` atual (e, por isso, as imagens de `build/appx/`) é o
+  **logotipo do Electron**, que veio do modelo do projeto. É marca de terceiros (OpenJS
+  Foundation) e a Store pode recusar o app por isso (política 10.1 — conteúdo de terceiros).
+  Troque o `build/icon.png` (512×512 ou maior, PNG com fundo transparente) e gere as imagens de
+  novo (com `scripts/gerar-imagens-store.ps1`, ver "Imagens do pacote", no fim).
+- [ ] **[CONFERIR] Nome "Notion".** A descrição do pacote (campo `description` do
+  `package.json`, que vai para o manifesto) diz "estilo Notion". Citar a marca para dizer que o app
+  **importa** exportações do Notion é descritivo; usá-la para descrever o app pode ser questionado.
+  Os textos abaixo só citam o Notion na importação. Considere mudar a descrição do `package.json`
+  para algo como "Caderno de anotações em blocos, 100% local".
+- [ ] A versão do `package.json` vira a versão do pacote com 4 partes e a última sempre `0`
+  (`1.0.2` → `1.0.2.0`), como a Store exige. **Cada envio precisa de uma versão maior que a
+  anterior** — gere uma versão nova (tag) a cada envio.
+- [ ] A política de privacidade precisa estar publicada no GitHub (o `PRIVACIDADE.md` na `main`)
+  antes do envio: o link é conferido pela certificação.
+
+## Textos da página da Store (português do Brasil)
+
+### Nome
+
+Meu Caderno
+
+### Descrição curta  [CONFERIR: limite atual do campo no Partner Center]
+
+Anotações em blocos, organizadas em páginas e subpáginas, que ficam só no seu computador. Sem
+conta, sem anúncios e sem nuvem obrigatória.
+
+### Descrição
+
+O Meu Caderno é um caderno de anotações para Windows em que cada página é feita de blocos: títulos,
+listas, tarefas, tabelas, citações, código e imagens. Tudo fica numa pasta do seu computador — sem
+conta, sem anúncios, sem telemetria e sem precisar de internet.
+
+Organize do seu jeito
+• Páginas e subpáginas em árvore, favoritos e lixeira com restauração.
+• Busca rápida em todas as páginas (Ctrl+K).
+• Ícone e capa em cada página.
+• Tema claro, escuro ou seguindo o Windows.
+
+Escreva sem distração
+• Digite "/" para inserir títulos, listas, tarefas, tabelas, citações e blocos de código com
+  destaque de sintaxe.
+• Arraste blocos para reorganizar a página.
+• Imagens comprimidas automaticamente para a pasta não crescer à toa.
+
+Seus dados, no seu computador
+• As páginas ficam em arquivos na pasta Documentos\Meu Caderno (ou na pasta que você escolher).
+• Backup automático compactado, com várias versões guardadas e restauração em poucos cliques.
+• Exportação de páginas para PDF, Word (.docx), Markdown, HTML e texto.
+• Importação de páginas exportadas do Notion (Markdown & CSV), com subpáginas e imagens.
+
+Recursos opcionais
+• Assistente para organizar, melhorar ou resumir a página: funciona com a sua própria chave da API
+  do Google Gemini, ou no modo manual, em que você mesmo copia o pedido para o serviço de IA que
+  preferir.
+• Busca de imagens para capas (Pixabay, com a sua chave, ou Openverse).
+
+Privacidade: o Meu Caderno não coleta dados. As anotações só saem do computador quando você usa,
+por conta própria, o assistente ou a busca de imagens.
+
+### Recursos (lista de "Recursos do produto")  [CONFERIR: até 20 itens, 200 caracteres cada]
+
+1. Páginas e subpáginas em árvore, com favoritos e lixeira
+2. Editor de blocos: títulos, listas, tarefas, tabelas, citações e código
+3. Busca rápida em todas as páginas (Ctrl+K)
+4. Ícone e capa em cada página
+5. Tema claro, escuro ou automático
+6. Tudo salvo no seu computador, sem conta e sem anúncios
+7. Backup automático com várias versões e restauração
+8. Exportação para PDF, Word, Markdown, HTML e texto
+9. Importação de exportações do Notion (Markdown & CSV)
+10. Assistente opcional com a sua chave do Google Gemini
+
+### Palavras-chave (termos de pesquisa)  [CONFERIR: até 7 termos; limite de caracteres/palavras]
+
+anotações · caderno · notas · organização · estudos · tarefas · produtividade
+
+### Notas da versão (primeira versão na Store)
+
+Primeira versão do Meu Caderno na Microsoft Store.
+• Editor de blocos com páginas e subpáginas, busca rápida, capas e temas.
+• Backup automático e exportação para PDF, Word, Markdown, HTML e texto.
+• Importação de exportações do Notion.
+• Nesta versão, as atualizações chegam pela própria Microsoft Store.
+
+### Outros campos
+
+| Campo | Sugestão |
+| --- | --- |
+| Categoria | Produtividade |
+| Subcategoria | (nenhuma) |
+| Preço | Gratuito |
+| Avaliação / compras no app | Não há |
+| Site do app | <https://github.com/MateusCourel/meu-caderno> |
+| Contato de suporte | <https://github.com/MateusCourel/meu-caderno/issues> [CONFERIR: o Partner Center pode exigir um e-mail ou site; decida qual usar] |
+| Copyright | © 2026 Mateus Antonio Courel |
+| Requisitos | Windows 10 versão 1809 ou mais novo, 64 bits (x64) |
+
+### Capturas de tela
+
+Em `docs/loja/capturas/` (PNG, 1920×1080, cofre de demonstração com conteúdo inventado):
+
+| Arquivo | O que mostra |
+| --- | --- |
+| `1-viagem-claro.png` / `1-viagem-escuro.png` | Página com capa, tabela de roteiro e lista de tarefas |
+| `2-estudos-claro.png` / `2-estudos-escuro.png` | Anotações de estudo com bloco de código e listas |
+| `3-receita-claro.png` / `3-receita-escuro.png` | Receita com capa, listas e citação |
+| `4-busca-claro.png` / `4-busca-escuro.png` | Busca rápida (Ctrl+K) em todas as páginas |
+
+Sugestão de ordem: 1-viagem-claro, 2-estudos-escuro, 4-busca-claro, 3-receita-escuro, e as demais
+depois. Legendas sugeridas: "Páginas com capa, tabelas e tarefas", "Código com destaque de
+sintaxe", "Encontre qualquer página com Ctrl+K", "Tema escuro".
+
+## Questionário de classificação etária (IARC)  [CONFERIR as perguntas na hora]
+
+O app não é jogo. Respostas sugeridas para as perguntas mais comuns:
+
+| Pergunta (resumo) | Resposta | Motivo |
+| --- | --- | --- |
+| Categoria do app | Produtividade / ferramenta (não é jogo nem rede social) | |
+| Violência, sangue, medo, linguagem imprópria, sexo, drogas, álcool, tabaco, jogos de azar | Não | O app não traz conteúdo próprio além dos exemplos de boas-vindas |
+| Usuários interagem ou trocam mensagens entre si | Não | Não há conta, chat nem compartilhamento |
+| Compartilha a localização do usuário | Não | O app não acessa a localização |
+| Compras digitais / compras no app | Não | Gratuito, sem compras |
+| Acesso irrestrito à internet (navegador, busca na web) | Não [CONFERIR] | Não há navegador. A busca de capas usa Pixabay com `safesearch=true` e Openverse (que exclui conteúdo adulto por padrão); links abrem no navegador do sistema |
+| Conteúdo gerado por IA | [CONFERIR] Se perguntado: o assistente opcional só reorganiza/resume o texto da própria pessoa, com a chave dela do Gemini | |
+
+Resultado esperado: classificação livre (L / 3+ / "Everyone").
+
+## Declarações de privacidade e dados  [CONFERIR]
+
+| Pergunta (resumo) | Resposta sugerida |
+| --- | --- |
+| O produto acessa, coleta ou transmite informações pessoais? | **Sim** — por precaução: quando a pessoa configura a própria chave e usa o assistente, o texto da página vai ao Google; e as buscas de imagem enviam o termo digitado. Com "Sim", o link da política é obrigatório |
+| URL da política de privacidade | <https://github.com/MateusCourel/meu-caderno/blob/main/PRIVACIDADE.md> |
+| Telemetria / anúncios / identificadores de publicidade | Não |
+| Contas de usuário | Não |
+| Dados guardados pelo desenvolvedor | Nenhum (o desenvolvedor não recebe dados) |
+
+## Onde ficam os dados na versão da Store (MSIX)
+
+A versão da Store roda como pacote MSIX "de confiança total" (`runFullTrust`). O Windows virtualiza
+**só** a pasta `AppData` desse tipo de app. Fontes: Microsoft Learn — "Understanding how packaged
+desktop apps run on Windows" e "Flexible virtualization"; Electron — `process.windowsStore`.
+
+Regras do Windows (versão 1903 ou mais nova):
+
+1. **Arquivo novo** criado em `AppData` vai para uma pasta privada do pacote
+   (`%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_<código>\LocalCache\...`
+   [CONFERIR o caminho exato numa instalação de teste]) e aparece para o app como se estivesse em
+   `AppData`.
+2. **Leitura:** o Windows procura primeiro na pasta privada e, se não achar, lê o arquivo **real**
+   de `AppData` (visão mesclada).
+3. **Alterar um arquivo que já existe** no `AppData` real altera o arquivo real (no Windows 1809 ou
+   mais antigo, toda escrita ia para a pasta privada).
+4. Apagar arquivos é permitido. **Renomear** (gravação "atômica": arquivo temporário + renomear por
+   cima) **não é documentado** pela Microsoft.
+5. **Desinstalar** a versão da Store apaga a pasta privada; o que foi alterado no `AppData` real
+   continua lá.
+6. **Documentos, OneDrive e as demais pastas** fora de `AppData` **não** são virtualizadas.
+
+O que isso significa para o Meu Caderno:
+
+| Dado | Onde fica | Na Store |
+| --- | --- | --- |
+| Cofre (páginas, anexos) | `Documentos\Meu Caderno` (ou a pasta escolhida) | Pasta **real**, a mesma da versão do GitHub |
+| Backup | `OneDrive\Backup Meu Caderno` ou `Documentos\Backup Meu Caderno` | Pasta **real** |
+| Configurações (`config.json`: pasta do cofre, backup, atualização) | `%APPDATA%\meu-caderno` | Se já existir (versão do GitHub instalada antes), a Store **lê** o real e, como é gravado direto no arquivo, **altera o real**. Se não existir, nasce na pasta privada |
+| Chaves (`meu-caderno-ia.json`, `meu-caderno-imagens.json`) | `%APPDATA%\meu-caderno`, cifradas pelo `safeStorage` | A Store lê as do GitHub, se existirem. Elas são gravadas com arquivo temporário + renomear: a versão nova provavelmente fica na pasta privada e passa a valer só para a Store |
+| `Local State` (a chave do Chromium que cifra as chaves, protegida pelo DPAPI do usuário do Windows) | `%APPDATA%\meu-caderno` | A Store lê a do GitHub, se existir, e continua usando a mesma chave; ao regravar, a cópia provavelmente fica na pasta privada |
+| Cache, sessão e `importacao-temp` | `%APPDATA%\meu-caderno` | Pasta privada (descartável) |
+
+Com as duas versões instaladas (GitHub e Store), no mesmo usuário do Windows:
+
+- **As anotações e os backups são os mesmos** (pastas reais). Abrir uma ou outra mostra o mesmo cofre.
+- As **chaves** salvas na versão do GitHub funcionam na Store (mesma proteção do usuário do Windows).
+  Uma chave colada **só na Store** pode ficar só na pasta privada: a versão do GitHub não a vê. Se
+  algum dia uma chave não puder ser decifrada, o app mostra "não pôde ser lida neste computador —
+  cole de novo" e **mantém o valor cifrado no arquivo** (nada é apagado).
+- Uma mudança de **configuração** feita numa versão pode não aparecer na outra (por exemplo, trocar
+  a pasta do cofre na Store depois de a pasta privada ter uma cópia). Se a pasta do cofre parecer
+  diferente, confira em **Configurações → Cofre** nas duas.
+- **Não use as duas ao mesmo tempo.** As duas usam o mesmo nome de pasta de dados, e o Electron usa
+  isso para impedir duas janelas no mesmo cofre; a Microsoft não documenta se esse bloqueio
+  atravessa o pacote. As gravações do cofre são atômicas, mas duas versões abertas podem desfazer
+  a edição uma da outra.
+- **Desinstalar a Store** apaga só a pasta privada (configurações e chaves salvas só por ela). O
+  cofre e os backups continuam intactos.
+
+O que **não** muda na Store: as chaves continuam só no processo principal — nunca vão para a tela,
+para o cofre, para o backup nem para os logs (`src/main/chaves.ts`); o backup copia só o cofre.
+
+Não foi usado o recurso de desligar a virtualização (`unvirtualizedResources` /
+`FileSystemWriteVirtualization`): é uma capacidade restrita (exige justificativa na certificação),
+só vale no Windows 11 e não é necessário, porque o que importa (cofre e backup) já fica fora de
+`AppData`.
+
+**[CONFERIR] numa instalação de teste** (público privado, abaixo): abra a versão da Store com a do
+GitHub já usada antes e confira se aparecem o mesmo cofre e as mesmas chaves; depois cole uma chave
+nova na Store e veja o caminho em `%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_*\LocalCache`.
+
+## O que muda no app quando ele roda pela Store
+
+`src/main/loja.ts` (`process.windowsStore`):
+
+- **Atualizações:** o electron-updater fica totalmente desligado (nem é carregado; nenhum pedido ao
+  GitHub). Nas Configurações, a seção vira **"Atualizações pela Microsoft Store"**, com a versão
+  atual e como atualizar pela Store (Biblioteca → Obter atualizações).
+- **Portátil:** não se aplica (a variável `PORTABLE_EXECUTABLE_DIR` é ignorada).
+- **ID do app:** o app não troca o ID do Windows (AUMID): na Store ele vem do pacote. Assim o atalho
+  fixado na barra de tarefas e o agrupamento das janelas funcionam.
+- **Privacidade:** em qualquer versão, as Configurações têm a seção **Privacidade** com o link da
+  política.
+
+Teste sem instalar nada: fora do app empacotado, `MEU_CADERNO_TESTE_LOJA=1` simula a Store
+(atualizador desligado e textos da Store). As pastas não mudam nesse modo de teste.
+
+## Envio no Partner Center (passo a passo)
+
+1. **Gerar o pacote:** envie a tag da versão (`npm version X.Y.Z` + `git push origin vX.Y.Z`,
+   ver README) ou rode **Actions → Gerar versao → Run workflow**. No fim da execução, em
+   **Artifacts**, baixe **`meu-caderno-store`** (um .zip com `Meu-Caderno-X.Y.Z-Store.appx`) e
+   extraia o `.appx`. Não tente instalá-lo: sem a assinatura da Store, o Windows recusa (e não é
+   preciso criar certificado nem ligar o modo de desenvolvedor).
+2. Entre em <https://partner.microsoft.com/dashboard> → **Apps e jogos** → **Meu Caderno** →
+   **Iniciar envio** (Start submission).
+3. **Preços e disponibilidade** (Pricing and availability):
+   - **Mercados:** todos os mercados, ou só Brasil e Portugal se preferir (o app é só em português)
+     [CONFERIR].
+   - **Visibilidade / público** — para testar primeiro:
+     - **Público privado** (Private audience): só as pessoas de um grupo que você criar (com o seu
+       e-mail da conta Microsoft) veem e instalam o app pela Store. É a opção para testar antes de
+       todos. Depois do teste, no próximo envio, troque para **Público**.
+     - **Oculto / "Não pode ser encontrado"** (só quem tem o link direto): a página não aparece em
+       buscas, mas qualquer pessoa com o link instala.
+     - Marque também **"Não publicar automaticamente"** / publicar manualmente depois da
+       certificação, para escolher a hora de liberar.
+   - **Preço:** **Gratuito**. Sem versão de avaliação.
+4. **Propriedades** (Properties): categoria **Produtividade**; link da **política de privacidade**;
+   site e contato de suporte; requisitos (nenhum hardware especial). Em "Este produto acessa,
+   coleta ou transmite informações pessoais?", veja a sugestão acima.
+5. **Classificação etária** (Age ratings): preencha o questionário IARC com as respostas acima.
+6. **Pacotes** (Packages): arraste o `Meu-Caderno-X.Y.Z-Store.appx`. O Partner Center confere a
+   identidade (tem que ser `MateusCourel.MeuCaderno` / `CN=22A17B94-...`) e a versão.
+   Família de dispositivos: só **Desktop**.
+7. **Listagens da Store** (Store listings) → **Português (Brasil)**: descrição, descrição curta,
+   recursos, notas da versão, palavras-chave e as **capturas de tela** de `docs/loja/capturas/`
+   (pelo menos 1; recomendado 4 ou mais). Os logotipos da listagem são opcionais (a Store usa os do
+   pacote).
+8. **Opções de envio** (Submission options): em **Notas para a certificação**, explique que o app usa
+   `runFullTrust` por ser um app Electron (desktop), que não precisa de conta para testar e que os
+   recursos de internet (assistente e busca de imagens) são opcionais e precisam de chave do
+   próprio usuário.
+9. **Enviar para a Store** (Submit). A certificação costuma levar de algumas horas a 3 dias úteis.
+10. **Teste com público privado:** com a conta do grupo, abra o link
+    <https://apps.microsoft.com/detail/9P8KDDMJTQTD>, instale, e confira: abre normalmente com o
+    Smart App Control ligado; Configurações → "Atualizações pela Microsoft Store"; Privacidade →
+    link; cofre em `Documentos\Meu Caderno`; e os itens [CONFERIR] da seção de dados acima.
+11. **Liberar para todos:** novo envio (pode ser o mesmo pacote, se a versão não mudou) com o público
+    **Público**, e publique.
+
+Atualizações futuras: gere a versão nova (tag), baixe o artefato `meu-caderno-store`, crie um novo
+envio e troque só o pacote e as notas da versão. A Store entrega a atualização sozinha.
+
+## Imagens do pacote
+
+`build/appx/` (geradas de `build/icon.png` por `scripts/gerar-imagens-store.ps1`, com o System.Drawing do Windows, sem baixar nada):
+`StoreLogo` (50 px), `Square44x44Logo` (44 px), `Square150x150Logo` (150 px) e `Wide310x150Logo`
+(310×150), nas escalas 100, 125, 150, 200 e 400; e `Square44x44Logo.targetsize-16/24/32/48/256`
+(com e sem "placa") para a barra de tarefas e o Explorador. Com escalas, o electron-builder roda o
+`makepri` e gera o `resources.pri` do pacote. Cor de fundo dos blocos: `#2B2E3A` (a do ícone).

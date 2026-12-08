@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 import { join } from 'path'
 import type { AppUpdater, Logger } from 'electron-updater'
 import { tratar } from './seguranca'
+import { DA_LOJA } from './loja'
 
 /* =========================================================
    ATUALIZAÇÃO AUTOMÁTICA (electron-updater + GitHub Releases)
@@ -12,6 +13,9 @@ import { tratar } from './seguranca'
      de download (URL fixa abaixo).
    - Só consulta as Releases PUBLICADAS de github.com/MateusCourel/meu-caderno (app-update.yml,
      gerado pelo electron-builder a partir de electron-builder.yml). Nada do cofre é enviado.
+   - Versão da Microsoft Store (loja.ts): DESLIGADO por completo (a Store atualiza o app). O
+     electron-updater nem é carregado, nada é agendado e nenhum pedido é feito ao GitHub; vale
+     também com a variável de teste da atualização.
    - Fora do app empacotado não faz NADA (nem carrega o electron-updater), a não ser com a
      variável de teste MEU_CADERNO_TESTE_ATUALIZACAO (ver configTeste).
    - O arquivo baixado é sempre conferido pelo sha512 do latest.yml (padrão do electron-updater;
@@ -33,6 +37,8 @@ type Estado =
 interface Info {
   versaoAtual: string
   modo: ModoAtualizacao | null
+  /** versão da Microsoft Store: quem atualiza é a Store (modo é sempre null) */
+  loja: boolean
   automatica: boolean
   estado: Estado
 }
@@ -84,7 +90,7 @@ function configTeste(): ConfigTeste | null {
     : null
   return m ? { modo: m[1] as ModoAtualizacao, url: m[2] } : null
 }
-const TESTE = configTeste()
+const TESTE = DA_LOJA ? null : configTeste()
 
 /** modo de teste: quando o "Reiniciar e atualizar" foi interceptado (Date.now()). Os testes leem
  *  globalThis.__testeAtualizacao pelo inspetor do processo principal; fora do teste não existe. */
@@ -93,6 +99,7 @@ if (TESTE) Object.assign(globalThis, { __testeAtualizacao: registroTeste })
 
 /* ---------- modo ---------- */
 function modo(): ModoAtualizacao | null {
+  if (DA_LOJA) return null // a Store atualiza; antes até da variável de teste
   if (TESTE) return TESTE.modo
   if (!app.isPackaged || process.platform !== 'win32') return null
   return process.env.PORTABLE_EXECUTABLE_DIR ? 'portatil' : 'instalador'
@@ -102,6 +109,7 @@ function info(): Info {
   return {
     versaoAtual: app.getVersion(),
     modo: modo(),
+    loja: DA_LOJA,
     automatica: ligacoes.automatica(),
     estado
   }
@@ -314,6 +322,7 @@ export function aplicarAtualizacao(): ResultadoInstalar {
 /* ---------- IPC ---------- */
 export function registrarAtualizacao(l: Ligacoes): void {
   ligacoes = l
+  if (DA_LOJA) console.log(PREFIXO, 'desligada: a Microsoft Store atualiza esta versão')
 
   tratar('atualizacao:estado', () => info())
 
@@ -325,6 +334,7 @@ export function registrarAtualizacao(l: Ligacoes): void {
 
   tratar('atualizacao:automatica', (_e, ligada: unknown) => {
     if (typeof ligada !== 'boolean') throw new Error('valor inválido')
+    if (DA_LOJA) return info() // na Store não há opção de atualização no app
     ligacoes.definirAutomatica(ligada)
     agendar()
     definir(estado) // avisa a tela (a caixa nas Configurações segue o valor gravado)

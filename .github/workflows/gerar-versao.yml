@@ -1,9 +1,13 @@
-# Gera o instalador (NSIS) e a versão portátil do Meu Caderno num Windows do GitHub.
+# Gera o instalador (NSIS), a versão portátil e o pacote da Microsoft Store (.appx) do Meu Caderno
+# num Windows do GitHub.
 #
 # - Tag de versão enviada (ex.: v1.0.1): confere a versão, gera e cria uma Release em RASCUNHO
 #   com o instalador, o portátil, o latest.yml e o .blockmap (usados pela atualização automática).
 # - Disparo à mão (aba Actions > Gerar versao > Run workflow): só gera e guarda os arquivos
 #   como artefatos da execução, sem Release.
+# - O .appx (sem assinatura: a Store assina) fica SÓ como artefato "meu-caderno-store" da execução,
+#   para ser enviado à mão no Partner Center. Ele NUNCA vai para a Release do GitHub: ninguém
+#   consegue instalar um appx sem assinatura.
 #
 # Usa só o GITHUB_TOKEN padrão. Actions fixadas pelo SHA do commit (a versão está no comentário).
 
@@ -24,7 +28,7 @@ concurrency:
 
 jobs:
   gerar:
-    name: Gerar instalador e portatil
+    name: Gerar instalador, portatil e pacote da Store
     # Só no repositório original (cópias/forks não rodam). Não há gatilho de pull request.
     if: github.repository == 'MateusCourel/meu-caderno'
     runs-on: windows-latest
@@ -74,7 +78,7 @@ jobs:
       - name: Compilar o app
         run: npx electron-vite build
 
-      - name: Empacotar (instalador NSIS e portatil, sem assinatura)
+      - name: Empacotar (instalador NSIS, portatil e appx da Store, sem assinatura)
         # --publish never: o electron-builder não publica nada; a Release é feita no job abaixo.
         run: npx electron-builder --win --publish never
 
@@ -88,6 +92,34 @@ jobs:
           echo "latest.yml aponta para $ARQUIVO"
           ls -l dist/*.exe dist/*.blockmap dist/latest.yml
 
+      - name: Conferir o pacote da Store
+        # identidade igual à reservada no Partner Center, versão de 4 partes terminando em .0,
+        # capacidades mínimas e as imagens no pacote
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appx = @(Get-ChildItem dist -Filter 'Meu-Caderno-*-Store.appx')
+          if ($appx.Count -ne 1) { throw "Esperava 1 .appx em dist/, achei $($appx.Count)" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($appx[0].FullName)
+          try {
+            $entrada = $zip.GetEntry('AppxManifest.xml')
+            $leitor = New-Object IO.StreamReader($entrada.Open())
+            [xml]$m = $leitor.ReadToEnd(); $leitor.Close()
+            $assets = @($zip.Entries | Where-Object { $_.FullName -match '^assets[/\\]' }).Count
+          } finally { $zip.Dispose() }
+          $versao = "$(node -p "require('./package.json').version").0"
+          $id = $m.Package.Identity
+          $caps = @($m.Package.Capabilities.ChildNodes | ForEach-Object { $_.GetAttribute('Name') } | Sort-Object) -join ','
+          "Identidade: $($id.Name) | $($id.Publisher) | versao $($id.Version) | $($id.ProcessorArchitecture)"
+          "Capacidades: $caps | imagens: $assets"
+          if ($id.Name -ne 'MateusCourel.MeuCaderno') { throw "Identity/Name errado: $($id.Name)" }
+          if ($id.Publisher -ne 'CN=22A17B94-393B-4E0F-9696-5603D9832072') { throw "Publisher errado: $($id.Publisher)" }
+          if ($id.Version -ne $versao) { throw "Versao $($id.Version), esperada $versao" }
+          if ($m.Package.Properties.PublisherDisplayName -ne 'Mateus Courel') { throw 'PublisherDisplayName errado' }
+          if ($caps -ne 'internetClient,runFullTrust') { throw "Capacidades inesperadas: $caps" }
+          if ($assets -lt 4) { throw "Poucas imagens no pacote: $assets" }
+
       - name: Guardar os arquivos
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -96,6 +128,14 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Guardar o pacote da Store (so artefato, nunca na Release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: meu-caderno-store
+          path: dist/*-Store.appx
           if-no-files-found: error
           retention-days: 30
 
@@ -125,6 +165,10 @@ jobs:
           shopt -s nullglob
           ARQUIVOS=(arquivos/*.exe arquivos/*.blockmap arquivos/latest.yml)
           ls -l "${ARQUIVOS[@]}"
+          # o .appx da Store nunca entra na Release (vem em outro artefato, que este job nem baixa)
+          for A in "${ARQUIVOS[@]}"; do
+            case "$A" in *.appx|*.msix) echo "::error::$A nao pode ir para a Release"; exit 1 ;; esac
+          done
 
           if RASCUNHO="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
             # Execução repetida: só troca os arquivos, e só se a Release ainda for rascunho.
