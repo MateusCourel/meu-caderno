@@ -488,25 +488,31 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
 /* =========================================================
    SEÇÃO DAS CONFIGURAÇÕES
    ========================================================= */
-export function SecaoIA(): React.JSX.Element | null {
-  const [status, setStatus] = useState<StatusIA | null>(null)
-  const [escolha, setEscolha] = useState<'manual' | 'gemini'>('manual')
+/** `statusInicial` vem das Configurações, que só abrem com ele já lido: assim a seção já nasce
+ *  com a altura certa (antes ela aparecia um instante depois e empurrava o painel ~150 px para
+ *  baixo, e um clique feito nesse instante caía nela em vez do botão que estava ali) */
+export function SecaoIA({ statusInicial }: { statusInicial: StatusIA }): React.JSX.Element {
+  const [status, setStatus] = useState<StatusIA>(statusInicial)
+  const [escolha, setEscolha] = useState<'manual' | 'gemini'>(statusInicial.provedor)
   const [chave, setChave] = useState('')
   const [modelos, setModelos] = useState<string[]>([])
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
-    void window.api.iaStatus().then((s) => {
-      setStatus(s)
-      setEscolha(s.provedor)
-      if (s.temChave)
-        void window.api
-          .iaModelos()
-          .then(setModelos)
-          .catch(() => undefined)
-    })
-  }, [])
+    if (statusInicial.temChave)
+      void window.api
+        .iaModelos()
+        .then(setModelos)
+        .catch(() => undefined)
+  }, [statusInicial])
+  // enquanto a lista de modelos (pela internet) não chega, mostra só o modelo atual: a linha
+  // "Modelo:" já ocupa o lugar dela e o painel não pula quando a lista chega
+  const opcoesModelo = modelos.length
+    ? modelos
+    : status.temChave && status.modelo
+      ? [status.modelo]
+      : []
 
   const salvar = async (novo: {
     provedor?: 'manual' | 'gemini'
@@ -529,8 +535,6 @@ export function SecaoIA(): React.JSX.Element | null {
       setOcupado(false)
     }
   }
-
-  if (!status) return null
 
   return (
     <section>
@@ -593,7 +597,7 @@ export function SecaoIA(): React.JSX.Element | null {
               Salvar e testar
             </button>
           </div>
-          {modelos.length > 0 && status.provedor === 'gemini' && (
+          {opcoesModelo.length > 0 && status.provedor === 'gemini' && (
             <label className="linha-modelo">
               Modelo:
               <select
@@ -601,7 +605,7 @@ export function SecaoIA(): React.JSX.Element | null {
                 disabled={ocupado}
                 onChange={(e) => salvar({ provedor: 'gemini', modelo: e.target.value })}
               >
-                {modelos.map((m) => (
+                {opcoesModelo.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>

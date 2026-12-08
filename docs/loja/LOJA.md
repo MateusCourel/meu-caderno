@@ -25,13 +25,14 @@ versão e as capacidades do `.appx` gerado e para se algo não bater.
 - [ ] **[CONFERIR] Ícone.** O `build/icon.png` atual (e, por isso, as imagens de `build/appx/`) é o
   **logotipo do Electron**, que veio do modelo do projeto. É marca de terceiros (OpenJS
   Foundation) e a Store pode recusar o app por isso (política 10.1 — conteúdo de terceiros).
-  Troque o `build/icon.png` (512×512 ou maior, PNG com fundo transparente) e gere as imagens de
-  novo (com `scripts/gerar-imagens-store.ps1`, ver "Imagens do pacote", no fim).
-- [ ] **[CONFERIR] Nome "Notion".** A descrição do pacote (campo `description` do
-  `package.json`, que vai para o manifesto) diz "estilo Notion". Citar a marca para dizer que o app
-  **importa** exportações do Notion é descritivo; usá-la para descrever o app pode ser questionado.
-  Os textos abaixo só citam o Notion na importação. Considere mudar a descrição do `package.json`
-  para algo como "Caderno de anotações em blocos, 100% local".
+  Há 3 opções originais em `docs/icone/opcoes/` (compare em `docs/icone/comparar.png`). Escolhida
+  uma, `scripts/aplicar-icone.ps1 -Opcao N` refaz `build/icon.png`, `build/icon.ico`,
+  `build/icon.icns`, `resources/icon.png` e todas as imagens de `build/appx/`.
+- [x] **Nome "Notion" (resolvido).** A descrição do pacote (campo `description` do
+  `package.json`, que vai para o manifesto, em `Properties/Description` e no
+  `VisualElements/Description`) agora é "Caderno de anotações em blocos, 100% local", sem a marca.
+  Os textos abaixo só citam o Notion para dizer que o app **importa** exportações dele (uso
+  descritivo).
 - [ ] A versão do `package.json` vira a versão do pacote com 4 partes e a última sempre `0`
   (`1.0.2` → `1.0.2.0`), como a Store exige. **Cada envio precisa de uma versão maior que a
   anterior** — gere uma versão nova (tag) a cada envio.
@@ -288,8 +289,10 @@ envio e troque só o pacote e as notas da versão. A Store entrega a atualizaç�
 
 ## Imagens do pacote
 
-`build/appx/` (geradas de `build/icon.png` por `scripts/gerar-imagens-store.ps1`, com o System.Drawing do Windows, sem baixar nada):
+`build/appx/` (geradas de `build/icon.png` por `scripts/gerar-imagens-store.ps1`, com o System.Drawing do Windows, sem baixar nada;
+o `scripts/aplicar-icone.ps1 -Opcao N` já apaga as antigas e roda esse script):
 `StoreLogo` (50 px), `Square44x44Logo` (44 px), `Square150x150Logo` (150 px) e `Wide310x150Logo`
 (310×150), nas escalas 100, 125, 150, 200 e 400; e `Square44x44Logo.targetsize-16/24/32/48/256`
 (com e sem "placa") para a barra de tarefas e o Explorador. Com escalas, o electron-builder roda o
-`makepri` e gera o `resources.pri` do pacote. Cor de fundo dos blocos: `#2B2E3A` (a do ícone).
+`makepri` e gera o `resources.pri` do pacote. Cor de fundo dos blocos (`appx.backgroundColor`): `#2B2E3A`, a do ícone atual; o
+`aplicar-icone.ps1` troca pela do ícone escolhido.

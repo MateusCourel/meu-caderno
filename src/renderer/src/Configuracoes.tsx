@@ -48,6 +48,16 @@ export default function Configuracoes({
   const cancelarImportacao = useRef(false)
 
   const atualizar = async (): Promise<void> => setInfo(await window.api.info())
+  // estado da IA lido junto com o cofre, antes de mostrar o painel: a seção do assistente fica
+  // acima de "Importar do Notion" e, se chegasse depois, empurraria o painel com ele já na tela
+  const [statusIA, setStatusIA] = useState<StatusIA | null>(null)
+  useEffect(() => {
+    void window.api
+      .iaStatus()
+      .then(setStatusIA)
+      // se falhar, o painel abre mesmo assim (no modo manual) em vez de nunca aparecer
+      .catch(() => setStatusIA({ provedor: 'manual', modelo: '', temChave: false, aviso: '' }))
+  }, [])
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o cofre ao abrir (ver ROADMAP, item 12)
     void atualizar()
@@ -155,7 +165,7 @@ export default function Configuracoes({
       )
     })
 
-  if (!info) return null
+  if (!info || !statusIA) return null
   const b = info.backup
 
   return (
@@ -227,7 +237,7 @@ export default function Configuracoes({
           </p>
         </section>
 
-        <SecaoIA />
+        <SecaoIA statusInicial={statusIA} />
 
         <section>
           <h3>Importar do Notion</h3>
