@@ -1,0 +1,193 @@
+# Testes manuais — Meu Caderno instalado pela Microsoft Store
+
+Lista para conferir o app **instalado pela Store** no seu PC antes de cada abertura de versão ao
+público. Marque cada caixa quando o resultado for o esperado; se não for, anote o passo exato
+e a versão.
+
+Antes de começar:
+
+- Versão testada: `______` (Configurações › Atualizações pela Microsoft Store) · Data: `__/__/____`
+- Use um **cofre de teste** sempre que o teste puder apagar ou trocar páginas (restauração de
+  backup, importação, trocar pasta do cofre). Em Configurações › Cofre, troque para uma pasta como
+  `Documentos\Cofre de teste` e volte para o cofre normal no fim.
+- Use **chaves falsas** onde o teste é de erro (ex.: `chave-falsa-123`).
+- Plano e lista de bugs conhecidos: [PLANO-PROXIMAS-VERSOES.md](PLANO-PROXIMAS-VERSOES.md).
+
+## 1. Abertura
+
+- [ ] Abrir pelo menu Iniciar (procurar "Meu Caderno") → o app abre sem aviso do SmartScreen nem do
+      Controle Inteligente de Aplicativos, já com a página desenhada (sem tela branca).
+- [ ] O ícone "MC" aparece certo no menu Iniciar, na barra de tarefas e no título da janela (sem o
+      logotipo do Electron), nos temas claro e escuro do Windows.
+- [ ] Fixar na barra de tarefas, fechar e abrir pelo ícone fixado → abre o mesmo app (não cria um
+      segundo ícone).
+- [ ] Com o app aberto, abrir de novo pelo menu Iniciar → não abre uma segunda janela; a que já
+      existe vem para a frente (e sai do minimizado).
+- [ ] Primeira abertura num cofre vazio → aparece a página "Bem-vindo ao Meu Caderno".
+- [ ] Abrir de novo → volta para a última página aberta, com as páginas expandidas como estavam.
+
+## 2. Editor
+
+- [ ] Digitar texto, `/` → menu de blocos; escolher Título 1, lista, tarefa, tabela, citação, código
+      → cada bloco aparece certo.
+- [ ] `/imag` + Esc + continuar digitando → o texto fica como "/imag…" sem o menu voltar.
+- [ ] Bloco de código: escolher a linguagem, o destaque de cores aparece; botão Copiar copia.
+- [ ] Selecionar texto → barra de formatação (negrito, itálico, código, cor) funciona.
+- [ ] Ctrl+Z e Ctrl+Y (e os botões ↶ ↷) desfazem e refazem uma palavra por vez.
+- [ ] Menu ⠿ do bloco: Transformar em, Duplicar, Mover para, Copiar, Recortar, Cores, Excluir.
+- [ ] Ctrl+clique em vários ⠿ → barra de seleção com ações para todos; Esc limpa.
+- [ ] Frase de destaque (callout) com ícone e cor; divisor `---`.
+- [ ] Título comprido quebra em várias linhas; Enter no título vai para o texto.
+- [ ] Colar texto com "- " e "# " → vira lista e título.
+- [ ] Clique direito no texto → **anotar o que acontece** (hoje não há menu; ver plano, item
+      "Menu do botão direito").
+- [ ] Palavra escrita errada aparece sublinhada (corretor do Windows).
+
+## 3. Páginas e árvore
+
+- [ ] Ctrl+N cria página nova no nível principal, com o cursor no título.
+- [ ] Botão ＋ de uma página cria subpágina; a árvore expande.
+- [ ] `/página` dentro de uma página cria o bloco "Página" que abre a subpágina.
+- [ ] Arrastar uma página na barra lateral para antes, depois e dentro de outra → a árvore muda e
+      continua igual depois de fechar e abrir.
+- [ ] Favoritar (☆) → a página aparece em Favoritos; tirar dos favoritos.
+- [ ] Mandar para a Lixeira (🗑) → aviso com Desfazer; Desfazer volta ao mesmo lugar.
+- [ ] Lixeira › Restaurar → a página volta; Lixeira › Excluir → pede confirmação e some de vez.
+- [ ] Excluir um bloco "Página" no editor → a subpágina vai para a Lixeira com aviso e Desfazer.
+- [ ] Mover blocos para outra página (⠿ › Mover para…) → aviso com Desfazer que volta tudo.
+- [ ] Trilha no topo (Página › Subpágina) abre a página clicada.
+
+## 4. Busca
+
+- [ ] Ctrl+K → busca; digitar parte de uma palavra sem acento ("acao") acha "ação".
+- [ ] Busca acha texto dentro de tabela, legenda de imagem e nome de anexo.
+- [ ] Enter abre a página; Esc fecha a busca.
+- [ ] Busca por um termo de uma página recém-editada (sem fechar o app) → já aparece.
+- [ ] Ctrl+F dentro de uma página → **anotar o que acontece** (hoje não existe; ver plano).
+
+## 5. Imagens
+
+- [ ] Colar uma imagem (print com Win+Shift+S) → aparece e continua lá depois de reabrir.
+- [ ] Arrastar uma imagem do Explorador para a página → aparece.
+- [ ] Copiar imagem de um site e colar → a imagem é guardada no cofre (continua aparecendo sem
+      internet).
+- [ ] Sem internet, inserir imagem por link → cartão "Imagem indisponível" com o motivo e "Tentar de
+      novo".
+- [ ] Botão ⬇ da imagem → menu PNG/JPEG/WebP → salva no formato escolhido; GIF continua GIF.
+- [ ] Adicionar capa → capa aleatória; Trocar capa → busca (Openverse sem chave) mostra resultados;
+      reposicionar a capa e soltar → fica na posição.
+- [ ] Configurações › Pixabay com chave falsa → mensagem clara de chave não aceita (sem mostrar a
+      chave).
+
+## 6. Importação do Notion (usar cofre de teste)
+
+- [ ] Configurações › Importar do Notion › escolher um .zip "Markdown & CSV" → progresso
+      "Importando N de M"; no fim, "✓ N página(s) importada(s)".
+- [ ] Subpáginas do Notion ficam como subpáginas; imagens aparecem (inclusive sem internet depois).
+- [ ] Banco de dados (.csv) vira página com tabela; anexos (pdf, xlsx) viram blocos de arquivo que
+      abrem no programa padrão.
+- [ ] Callouts do Notion viram Destaque com o emoji.
+- [ ] Nomes com acento (páginas e imagens) chegam certos.
+- [ ] Cancelar no meio → "Importação cancelada", as já importadas ficam.
+- [ ] Escolher um .zip que não é do Notion → mensagem "Não achei páginas nesse .zip…".
+
+## 7. Backup (usar cofre de teste para restaurar)
+
+- [ ] Configurações › Backup mostra a pasta (OneDrive ou Documentos) e a data do último backup.
+- [ ] "Fazer backup agora" → mensagem de sucesso; aparece `caderno-AAAA-MM-DD_hh-mm-ss.json.gz` em
+      `versoes\` da pasta de backup.
+- [ ] Editar algo, fechar o app → um backup novo aparece na pasta (backup de saída).
+- [ ] Restaurar um backup → confirmação; depois de restaurar, as páginas voltam ao estado do backup e
+      existe um backup novo de segurança feito logo antes.
+- [ ] Escolher como backup um arquivo qualquer renomeado para .gz → "Esse arquivo não é um backup do
+      Meu Caderno. Nada foi alterado".
+- [ ] Desligar o backup automático e ligar de novo → a opção fica gravada depois de reabrir.
+
+## 8. Temas
+
+- [ ] Configurações › Tema: Claro, Escuro e Sistema; trocar o tema do Windows com "Sistema" → o app
+      acompanha na hora.
+- [ ] Barra de título da janela acompanha o tema.
+- [ ] Ctrl+K › alternar tema funciona.
+- [ ] No tema claro, textos secundários (datas, dicas) dão para ler com conforto (anotar se não).
+
+## 9. Configurações
+
+- [ ] Ctrl+, abre as Configurações; Esc ou ✕ fecham.
+- [ ] Seção Cofre mostra `Documentos\Meu Caderno`; "Abrir pasta" abre no Explorador.
+- [ ] Trocar a pasta do cofre (para a de teste) → o app recarrega mostrando o outro cofre; voltar
+      para a pasta normal → as páginas de antes estão todas lá.
+- [ ] Ao abrir as Configurações, nada "pula" de lugar (as seções aparecem já na posição final).
+- [ ] Mensagens das Configurações ficam visíveis no topo mesmo com o painel rolado.
+
+## 10. Atualizações da Store
+
+- [ ] Configurações mostra **"Atualizações pela Microsoft Store"** com a versão atual e a explicação
+      (Biblioteca › Obter atualizações); **não** aparece "Verificar agora" do GitHub.
+- [ ] Nenhum aviso "Versão X.Y.Z pronta para instalar" aparece (o atualizador do GitHub fica
+      desligado na Store).
+- [ ] Depois de publicar uma versão nova: Microsoft Store › Biblioteca › Obter atualizações → o app
+      atualiza; ao abrir, mostra a versão nova e todas as páginas continuam lá.
+- [ ] Atualizar com o app aberto → a Store pede para fechar ou atualiza ao fechar; nada digitado
+      antes de fechar se perde.
+
+## 11. Privacidade e dados da Store
+
+- [ ] Configurações › Privacidade → o link abre a política no navegador.
+- [ ] O cofre está em `Documentos\Meu Caderno` (pasta real, a mesma da versão do GitHub).
+- [ ] Sem chave de IA e sem buscar capas, usar o app por alguns minutos: nenhum pedido de permissão
+      (câmera, microfone, localização, notificações) aparece.
+- [ ] Colar uma chave falsa do Gemini e conferir em
+      `%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_*\LocalCache\Roaming\meu-caderno` se o
+      arquivo `meu-caderno-ia.json` foi parar ali (anotar o caminho exato no LOJA.md). O arquivo tem
+      `chaveCifrada`, nunca a chave em texto.
+- [ ] Se a versão do GitHub já foi usada neste PC: a Store mostra o mesmo cofre e as mesmas
+      configurações.
+- [ ] Com a versão da Store aberta, abrir a versão do GitHub (instalador/portátil) → **anotar** se
+      ela só traz a janela da Store para a frente ou se abre uma segunda janela (não editar nas
+      duas ao mesmo tempo).
+- [ ] Desinstalar e reinstalar pela Store (com cofre normal) → as páginas continuam lá; anotar se a
+      pasta do cofre e as chaves foram mantidas.
+
+## 12. Assistente de IA (chave falsa e modo manual)
+
+- [ ] Ctrl+J ou ✨ Assistente abre o painel; Esc fecha.
+- [ ] Modo manual: Resumir → "Copiar pedido" copia; colar uma resposta qualquer em Markdown →
+      prévia → Aplicar → o resumo entra no topo; Ctrl+Z desfaz.
+- [ ] Organizar no modo manual com uma resposta que não é JSON → mensagem "A resposta não veio no
+      formato esperado".
+- [ ] Configurações › Assistente de IA › Gemini com chave falsa → "A chave do Gemini não foi aceita"
+      (sem mostrar a chave).
+- [ ] Sem internet (Wi-Fi desligado), salvar a chave ou pedir ao Gemini → **anotar a mensagem** (hoje
+      pode aparecer um texto técnico como `net::ERR_INTERNET_DISCONNECTED`).
+- [ ] Com uma chave real (se tiver): Resumir → "Pensando… N s" → prévia; Cancelar no meio volta à
+      escolha e nada muda na página.
+- [ ] Melhorar numa página com Destaque, anexo e subpágina → **anotar** o que some na prévia/ao
+      aplicar (ver plano, bug 20); Ctrl+Z desfaz tudo.
+
+## 13. Exportação
+
+- [ ] Exportar a página para PDF, Word, Markdown, HTML e TXT → aviso "Exportado" com Abrir e
+      Mostrar na pasta; cada arquivo abre certo, com as imagens.
+- [ ] Markdown → a pasta `nome-imagens` aparece ao lado com as imagens.
+- [ ] Exportar com o arquivo de destino aberto no Word → mensagem de erro clara (sem travar).
+
+## 14. Teclado e acessibilidade
+
+- [ ] Só com o teclado: Tab percorre os botões do topo e da barra lateral com indicador de foco
+      visível (anotar onde o foco some).
+- [ ] Anotar se dá para abrir uma página da barra lateral, favoritar e mandar para a Lixeira só pelo
+      teclado (hoje só pela busca Ctrl+K).
+- [ ] Nos avisos, Tab chega ao × e Esc fecha só o aviso.
+- [ ] Zoom (Ctrl + / Ctrl − / Ctrl 0) → anotar se funciona.
+
+## 15. Fechar e reabrir
+
+- [ ] Digitar e fechar pelo X logo em seguida → ao reabrir, o último texto está lá.
+- [ ] Trocar de página logo depois de digitar e fechar → as duas páginas têm o texto.
+- [ ] Renomear uma página e fechar logo depois → o título novo aparece na barra lateral ao reabrir.
+- [ ] Fechar pelo ícone da barra de tarefas (botão direito › Fechar janela) → mesmo comportamento
+      do X.
+- [ ] Com o app aberto e uma edição recente, reiniciar o Windows → ao voltar, anotar se o último
+      texto ficou (risco conhecido, plano bug 3).
+- [ ] Gerenciador de Tarefas: depois de fechar, não sobra processo "Meu Caderno".
