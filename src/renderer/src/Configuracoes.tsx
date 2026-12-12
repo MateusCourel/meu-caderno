@@ -7,6 +7,8 @@ import { esquecerMover } from './moverBlocos'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 import { instalarAtualizacao, useAtualizacao } from './atualizacao'
 import { confirmar } from './Confirmar'
+import Painel from './Painel'
+import icone from './assets/icone.png'
 
 /** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
  *  (fica até fechar). `n` muda a cada mensagem (o tempo recomeça). */
@@ -22,12 +24,19 @@ interface Props {
   onTema: (t: Tema) => void
   salvarTudo: () => Promise<void>
   alterarIndice: AlterarIndice
+  /** abre o painel "Atalhos do teclado" (por cima das Configurações) */
+  onAtalhos: () => void
   onFechar: () => void
 }
 
 /** política de privacidade (a mesma da página da Microsoft Store) */
 export const LINK_PRIVACIDADE =
   'https://github.com/MateusCourel/meu-caderno/blob/main/PRIVACIDADE.md'
+/** Sobre e suporte: site (repositório), suporte (issues) e licença. Abrem no navegador pelo
+ *  caminho seguro de links (target="_blank" -> main/seguranca.ts, só https) */
+const LINK_SITE = 'https://github.com/MateusCourel/meu-caderno'
+const LINK_SUPORTE = 'https://github.com/MateusCourel/meu-caderno/issues'
+const LINK_LICENCA = 'https://github.com/MateusCourel/meu-caderno/blob/main/LICENSE'
 
 const dataHora = (ts?: number): string => (ts ? new Date(ts).toLocaleString('pt-BR') : 'nunca')
 
@@ -36,6 +45,7 @@ export default function Configuracoes({
   onTema,
   salvarTudo,
   alterarIndice,
+  onAtalhos,
   onFechar
 }: Props): React.JSX.Element | null {
   const [info, setInfo] = useState<InfoCofre | null>(null)
@@ -326,8 +336,195 @@ export default function Configuracoes({
             </a>
           </p>
         </section>
+
+        <SecaoSobre onAtalhos={onAtalhos} mostrar={mostrar} />
       </div>
     </div>
+  )
+}
+
+/* ===== Sobre e suporte (no fim do painel) =====
+   - quem fez, versão e de onde veio (Store / instalador do GitHub / portátil), links
+   - "Copiar informações para suporte": mostra ANTES exatamente o texto (montado no processo
+     principal, main/suporte.ts) e só copia quando a pessoa clica em "Copiar"
+   - "Abrir a pasta dos registros", "Relatar um problema", "Atalhos do teclado" e
+     "Licenças de terceiros" (o AVISOS-DE-TERCEIROS.md num painel só de leitura) */
+function SecaoSobre({
+  onAtalhos,
+  mostrar
+}: {
+  onAtalhos: () => void
+  mostrar: (texto: string, tipo: Mensagem['tipo']) => void
+}): React.JSX.Element {
+  const [sobre, setSobre] = useState<{ versao: string; origem: string } | null>(null)
+  const [previa, setPrevia] = useState<string | null>(null)
+  const [licencas, setLicencas] = useState<string | null>(null)
+  const [copiando, setCopiando] = useState(false)
+  useEffect(() => {
+    void window.api
+      .suporteInfo()
+      .then(setSobre)
+      .catch(() => setSobre(null))
+  }, [])
+  const erro = (e: unknown): void =>
+    mostrar(
+      '⚠ ' +
+        String((e as Error)?.message ?? e).replace(
+          /^Error invoking remote method '[^']+': (Error: )?/,
+          ''
+        ),
+      'erro'
+    )
+
+  const verPrevia = async (): Promise<void> => {
+    try {
+      setPrevia(await window.api.suporteTexto())
+    } catch (e) {
+      erro(e)
+    }
+  }
+  const copiar = async (): Promise<void> => {
+    setCopiando(true)
+    try {
+      const ok = await window.api.suporteCopiar()
+      setPrevia(null)
+      if (ok) mostrar('✓ Copiado. Cole na mensagem de suporte ou na issue do GitHub.', 'ok')
+      else mostrar('⚠ Não foi possível copiar. Tente de novo.', 'erro')
+    } catch (e) {
+      setPrevia(null)
+      erro(e)
+    } finally {
+      setCopiando(false)
+    }
+  }
+
+  return (
+    <section className="secao-sobre">
+      <h3>Sobre e suporte</h3>
+      <div className="sobre-cabecalho">
+        <img src={icone} alt="" className="sobre-icone" width={48} height={48} />
+        <div>
+          <div className="sobre-nome">Meu Caderno</div>
+          <div className="sutil sobre-versao">
+            {sobre ? `Versão ${sobre.versao} · ${sobre.origem}` : 'Versão…'}
+          </div>
+          <div className="sutil">Feito por Mateus Courel</div>
+        </div>
+      </div>
+      <p className="sutil sobre-links">
+        <a href={LINK_SITE} target="_blank" rel="noreferrer">
+          Site do projeto
+        </a>
+        {' · '}
+        <a href={LINK_PRIVACIDADE} target="_blank" rel="noreferrer">
+          Política de privacidade
+        </a>
+        {' · '}
+        <a href={LINK_SUPORTE} target="_blank" rel="noreferrer">
+          Suporte
+        </a>
+        {' · '}
+        <a href={LINK_LICENCA} target="_blank" rel="noreferrer">
+          Licença MIT
+        </a>
+      </p>
+      <div className="botoes">
+        <button className="botao" onClick={() => void verPrevia()}>
+          Copiar informações para suporte
+        </button>
+        <button
+          className="botao"
+          onClick={async () => {
+            try {
+              const r = await window.api.abrirRegistros()
+              if (r) mostrar('⚠ Não foi possível abrir a pasta dos registros: ' + r, 'erro')
+            } catch (e) {
+              erro(e)
+            }
+          }}
+        >
+          Abrir a pasta dos registros
+        </button>
+      </div>
+      <p className="sutil">
+        O registro de erros fica só neste computador, sem o texto das suas páginas e sem chaves.
+        Nada é enviado: ele só sai daqui se você copiar e mandar.
+      </p>
+      <p className="sutil sobre-links">
+        <a className="link-relatar" href={LINK_SUPORTE} target="_blank" rel="noreferrer">
+          Relatar um problema
+        </a>
+        {' · '}
+        <button type="button" className="link-botao link-atalhos" onClick={onAtalhos}>
+          Atalhos do teclado
+        </button>
+        {' · '}
+        <button
+          type="button"
+          className="link-botao link-licencas"
+          onClick={async () => {
+            try {
+              setLicencas(await window.api.licencasTerceiros())
+            } catch (e) {
+              erro(e)
+            }
+          }}
+        >
+          Licenças de terceiros
+        </button>
+      </p>
+
+      {previa !== null && (
+        <Painel
+          titulo="Informações para suporte"
+          className="painel-suporte"
+          onFechar={() => setPrevia(null)}
+          rodape={
+            <>
+              <button type="button" className="botao" onClick={() => setPrevia(null)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="botao primario"
+                data-foco-inicial
+                disabled={copiando}
+                onClick={() => void copiar()}
+              >
+                Copiar
+              </button>
+            </>
+          }
+        >
+          <p className="sutil">
+            Este é exatamente o texto que vai para a área de transferência quando você clicar em
+            Copiar. Ele não tem o texto nem os títulos das suas páginas, nem chaves de API.
+          </p>
+          <textarea className="texto-leitura" readOnly value={previa} spellCheck={false} />
+        </Painel>
+      )}
+      {licencas !== null && (
+        <Painel
+          titulo="Licenças de terceiros"
+          className="painel-licencas"
+          onFechar={() => setLicencas(null)}
+          rodape={
+            <button type="button" className="botao" onClick={() => setLicencas(null)}>
+              Fechar
+            </button>
+          }
+        >
+          <textarea
+            className="texto-leitura"
+            readOnly
+            value={licencas}
+            spellCheck={false}
+            data-foco-inicial
+            aria-label="Avisos de terceiros"
+          />
+        </Painel>
+      )}
+    </section>
   )
 }
 

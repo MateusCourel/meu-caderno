@@ -154,7 +154,7 @@ descrevem o código da 1.0.2.
 
 | #   | Gravidade | Onde                                     | Problema                                                                                                                                                                                       |
 | --- | --------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 29  | Média     | `src/main/*` (`console.error`)           | Não há registro de erros em arquivo: no app instalado, os erros só vão para um console que ninguém vê. Com o app público, fica difícil investigar relatos ("perdi uma página", "não importa"). |
+| 29  | Média · ✅ corrigido na 1.1, rodada 2 (bateria r35) | `src/main/*` (`console.error`)           | Não há registro de erros em arquivo: no app instalado, os erros só vão para um console que ninguém vê. Com o app público, fica difícil investigar relatos ("perdi uma página", "não importa"). |
 | 30  | Baixa     | `src/main/anexos.ts`, `index.ts:181-187` | Anexos que não são mais usados por nenhuma página nunca são apagados (cofre e backup só crescem).                                                                                              |
 | 31  | Baixa     | `scripts/aplicar-icone.ps1`              | `-Projeto` vazio no PowerShell 5.1 (já no ROADMAP).                                                                                                                                            |
 
@@ -174,8 +174,8 @@ mais).
 | ✅ **Feito na 1.1, rodada 1 (bateria r32):** menu do botão direito (Recortar, Copiar, Colar, Selecionar tudo e sugestões do corretor ortográfico) | Hoje o clique direito não faz nada: o corretor sublinha palavras erradas, mas não há como escolher a correção. É a primeira coisa que um usuário comum estranha | P       |
 | ✅ **Feito na 1.1, rodada 1 (bateria r33):** Procurar na página (Ctrl+F)                                                                          | Básico em qualquer editor; hoje só existe a busca entre páginas                                                                                                 | P–M     |
 | Corrigir os bugs 1 e 2 (cofre indisponível e config atômica) e salvar ao desligar o Windows (3)                                                   | Com o público, alguém vai usar pen drive/rede e alguém vai ter queda de energia; hoje isso parece "perdi tudo"                                                  | P       |
-| Registro de erros local + "Copiar informações para suporte" (versão, Store/GitHub, Windows, últimos erros, sem conteúdo das páginas)              | Sem isso não há como investigar relatos de usuários da Store                                                                                                    | P–M     |
-| Ajuda: lista de atalhos (F1 ou Ctrl+/) e seção "Sobre" com versão, link de suporte e privacidade                                                  | O app tem muitos atalhos e nenhum lugar que os mostre; a Store pede um canal de suporte                                                                         | P       |
+| ✅ **Feito na 1.1, rodada 2 (baterias r35 e r36):** registro de erros local + "Copiar informações para suporte" (versão, Store/GitHub, Windows, últimos erros, sem conteúdo das páginas)              | Sem isso não há como investigar relatos de usuários da Store                                                                                                    | P–M     |
+| ✅ **Feito na 1.1, rodada 2 (baterias r36 e r37):** ajuda: lista de atalhos (F1 ou Ctrl+/) e seção "Sobre" com versão, link de suporte e privacidade                                                  | O app tem muitos atalhos e nenhum lugar que os mostre; a Store pede um canal de suporte                                                                         | P       |
 | Teclado na barra lateral (itens focáveis, setas, Enter, Del, ações visíveis com foco) e contraste do `--sutil` no tema claro                      | Acessibilidade básica (bugs 23–25)                                                                                                                              | M       |
 | Restaurar só uma página de um backup                                                                                                              | Hoje restaurar é tudo ou nada; recuperar uma página apagada da Lixeira ou estragada obriga a voltar o caderno inteiro                                           | M       |
 
@@ -294,8 +294,39 @@ Notion" (pequenos). Dividida em 4 rodadas:
 3. ✅ Ajuda: a página de boas-vindas dos cofres novos cita o Ctrl+K, o Ctrl+F e o botão direito
    (páginas que já existem não mudam).
 
-**Rodada 2:** registro de erros local + "Copiar informações para suporte", ajuda com a lista de
-atalhos (F1) e a seção "Sobre".
+**Rodada 2 — registro de erros, suporte, atalhos e "Sobre" (feita):**
+
+1. ✅ Registro de erros local (bug 29, `src/main/registro.ts`): `registros\meu-caderno.log` na
+   pasta de dados do app (a mesma da configuração), até 1 MB por arquivo e 3 antigos. Entram os
+   `console.error`/`console.warn` do processo principal, promessas rejeitadas sem tratamento,
+   erros da interface (`error` e `unhandledrejection`, por IPC com a checagem de remetente), tela
+   travada ou que parou, início (versão, origem, Windows, Electron, Chromium) e encerramento, cada
+   linha com data e hora e no máximo 2000 caracteres. Cada linha é limpa: chaves carregadas viram
+   `•••`, `C:\Users\<nome>` vira `%USERPROFILE%`, nomes de arquivo que podem ser títulos
+   (exportar, importar, salvar imagem) viram `[arquivo].ext`; da interface, textos entre aspas
+   viram `"[texto]"` e um `throw`/`reject` de texto só registra o tipo. Gravar nunca lança erro
+   nem trava o app. Os erros do "Salvar imagem como" passaram a registrar só o código do erro (a
+   mensagem trazia o caminho escolhido). Nada vai para a internet — bateria r35.
+2. ✅ Configurações › **Sobre e suporte** (no fim do painel): ícone, versão e origem (Microsoft
+   Store / instalador do GitHub / portátil), "Feito por Mateus Courel", links do site, da
+   política de privacidade, do suporte (issues) e da licença MIT (pelo caminho seguro de links);
+   **Copiar informações para suporte** (versão, origem, Windows, arquitetura, Electron, Chromium,
+   idioma, número de páginas, backup, modo do Assistente e as últimas 50 linhas do registro),
+   mostrado antes num painel só de leitura com "Copiar" e "Cancelar" — a área de transferência só
+   é usada no "Copiar" e recebe exatamente o texto mostrado; **Abrir a pasta dos registros**;
+   **Relatar um problema**; **Licenças de terceiros** (o `AVISOS-DE-TERCEIROS.md` num painel só de
+   leitura) — bateria r36 (a cópia é conferida por uma variável só de teste, sem tocar na área de
+   transferência).
+3. ✅ **Atalhos do teclado** (F1, Ctrl+/, item da busca Ctrl+K e link nas Configurações): painel
+   com os grupos Geral, Editor, Blocos e Botão direito, saído de uma lista só
+   (`src/renderer/src/atalhos.ts`), conferida no código; Esc, ✕ e clique fora fecham, foco preso e
+   devolvido. F1 e Ctrl+/ não agem com outro painel ou caixa de confirmação por cima — bateria r37
+   (todas as teclas dos grupos Geral e Editor apertadas no app isolado).
+4. ✅ Detalhes: F3/Shift+F3 (e o Enter/Esc do campo do Procurar) não agem com as Configurações, a
+   busca Ctrl+K, o Assistente, uma caixa de confirmação ou o painel de atalhos por cima (antes, o
+   Esc das Configurações também fechava a barra do Procurar) — bateria r37. As baterias passaram a
+   marcar quando não chegam ao fim (linha `FIM` no fim de cada uma; sem ela, o resumo mostra
+   **INCOMPLETA**).
 
 **Rodada 3:** teclado na barra lateral, contraste do tema claro (`--sutil`) e acessibilidade dos
 painéis.
@@ -390,3 +421,9 @@ r29: 43, r30: 41, r31: 19 (parte B). `atu-todas.sh` com o servidor falso de atua
 responder a confirmação em t3, t4, teste10, teste11, teste18 e teste27, e as mensagens novas do
 Gemini mudaram duas verificações da r19 e uma da r20 (as cópias antigas ficaram como
 `*.antes-confirmar.mjs` e `*.antes-parteB.mjs` no ambiente isolado).
+
+**1.1, rodada 2, 12/12/2026:** `todas.sh` (r1 a r37) no mesmo ambiente isolado, com o build da
+rodada 2: **1936 verificações OK, 0 falhas e nenhuma bateria INCOMPLETA** — r35 (registro de
+erros): 30 OK; r36 (Sobre e suporte): 25; r37 (atalhos e F3): 38. `atu-todas.sh` com o servidor
+falso de atualização (127.0.0.1:8761): 130 OK, 0 falhas, nenhuma INCOMPLETA. Os resumos agora
+mostram INCOMPLETA quando uma bateria não chega ao fim (linha `FIM` escrita pelos `rodar*.sh`).

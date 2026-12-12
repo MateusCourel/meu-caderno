@@ -245,6 +245,23 @@ declare global {
       aoPerguntarMenu: (fn: () => EstadoMenuContexto) => void
       /** menu do botão direito: ações que a interface faz (desfazer/refazer no editor, salvar imagem) */
       aoAcaoDoMenu: (fn: (acao: string, dado?: string, extra?: string) => void) => () => void
+      /** erro da interface (window error / unhandledrejection) para o registro local (registro.ts) */
+      registrarErroTela: (dados: {
+        tipo: 'erro' | 'promessa'
+        mensagem: string
+        pilha?: string
+        onde?: string
+      }) => void
+      /** Configurações › Sobre e suporte: versão e de onde veio o app */
+      suporteInfo: () => Promise<{ versao: string; origem: string }>
+      /** monta o texto de "Copiar informações para suporte" (para mostrar antes de copiar) */
+      suporteTexto: () => Promise<string>
+      /** copia o último texto montado por suporteTexto (o que a pessoa viu) */
+      suporteCopiar: () => Promise<boolean>
+      /** abre a pasta "registros" no Explorador (devolve '' ou a mensagem de erro do Windows) */
+      abrirRegistros: () => Promise<string>
+      /** texto do AVISOS-DE-TERCEIROS.md que vai junto com o app */
+      licencasTerceiros: () => Promise<string>
     }
   }
 }

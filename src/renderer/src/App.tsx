@@ -9,6 +9,8 @@ import {
   useFalhasSalvar
 } from './salvamento'
 import Paleta from './Paleta'
+import PainelAtalhos from './PainelAtalhos'
+import { PAINEIS_POR_CIMA } from './atalhos'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import {
   avisar,
@@ -51,6 +53,7 @@ export default function App(): React.JSX.Element {
   const [vendoLixeira, setVendoLixeira] = useState(false)
   const [configAberta, setConfigAberta] = useState(false)
   const [paletaAberta, setPaletaAberta] = useState(false)
+  const [atalhosAberto, setAtalhosAberto] = useState(false)
   const [expandidos, setExpandidos] = useState<Set<string>>(
     () => new Set<string>(JSON.parse(localStorage.getItem('expandidos') || '[]'))
   )
@@ -368,6 +371,25 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', teclas)
   }, [novaPagina])
 
+  // F1 ou Ctrl+/ abrem os "Atalhos do teclado" (o BlockNote não usa nenhum dos dois). Não agem
+  // com outro painel ou uma caixa de confirmação por cima (Configurações, Assistente, Ctrl+K,
+  // Mover para…); o painel de atalhos aberto também os segura (Painel.tsx)
+  useEffect(() => {
+    const teclas = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.isComposing || e.altKey) return
+      const f1 = e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.shiftKey
+      const barra = (e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'NumpadDivide')
+      if (!f1 && !barra) return
+      e.preventDefault()
+      if (document.querySelector(PAINEIS_POR_CIMA)) return
+      setAtalhosAberto(true)
+    }
+    window.addEventListener('keydown', teclas)
+    return () => window.removeEventListener('keydown', teclas)
+  }, [])
+  const abrirAtalhos = useCallback(() => setAtalhosAberto(true), [])
+  const fecharAtalhos = useCallback(() => setAtalhosAberto(false), [])
+
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
 
   if (problemaCofre) return <TelaCofre estado={problemaCofre} />
@@ -497,6 +519,7 @@ export default function App(): React.JSX.Element {
           onAbrir={abrir}
           onNova={(titulo) => novaPagina(null, titulo)}
           onConfig={() => setConfigAberta(true)}
+          onAtalhos={abrirAtalhos}
           onAlternarTema={() =>
             alterar((i) => {
               i.tema = escuro ? 'claro' : 'escuro'
@@ -522,10 +545,12 @@ export default function App(): React.JSX.Element {
             }
             salvarTudo={salvarTudo}
             alterarIndice={alterar}
+            onAtalhos={abrirAtalhos}
             onFechar={fecharConfig}
           />
         </Suspense>
       )}
+      {atalhosAberto && <PainelAtalhos onFechar={fecharAtalhos} />}
     </div>
   )
 }

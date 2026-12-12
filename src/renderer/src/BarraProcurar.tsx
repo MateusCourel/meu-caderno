@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 import { TextSelection } from 'prosemirror-state'
 import type { EditorDaPagina } from './historico'
+import { PAINEIS_POR_CIMA } from './atalhos'
 import {
   assinarProcura,
   estadoProcura,
@@ -105,11 +106,13 @@ export default function BarraProcurar({
     onFechar()
   }
 
-  // F3 / Shift+F3 com o foco em qualquer lugar (editor, título, barra)
+  // F3 / Shift+F3 com o foco em qualquer lugar (editor, título, barra). Como o Ctrl+F, não age
+  // com um painel ou caixa por cima (Configurações, Ctrl+K, Assistente, confirmação, atalhos)
   useEffect(() => {
     const tecla = (e: KeyboardEvent): void => {
       if (e.key !== 'F3' || e.ctrlKey || e.altKey || e.metaKey) return
       e.preventDefault()
+      if (document.querySelector(PAINEIS_POR_CIMA)) return
       ir(e.shiftKey ? -1 : 1)
     }
     window.addEventListener('keydown', tecla)
@@ -129,6 +132,8 @@ export default function BarraProcurar({
       aria-label="Procurar nesta página"
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+        // com um painel por cima (ex.: Ctrl+, com o foco ainda no campo), o Esc é do painel
+        if (document.querySelector(PAINEIS_POR_CIMA)) return
         e.preventDefault()
         e.stopPropagation()
         fechar()
@@ -146,6 +151,7 @@ export default function BarraProcurar({
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           e.preventDefault()
+          if (document.querySelector(PAINEIS_POR_CIMA)) return
           ir(e.shiftKey ? -1 : 1)
         }}
       />

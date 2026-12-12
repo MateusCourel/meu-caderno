@@ -10,6 +10,8 @@ interface Props {
   onAbrir: (id: string) => void
   onNova: (titulo: string) => void
   onConfig: () => void
+  /** abre o painel "Atalhos do teclado" */
+  onAtalhos: () => void
   onAlternarTema: () => void
   onFechar: () => void
 }
@@ -23,6 +25,7 @@ export default function Paleta({
   onAbrir,
   onNova,
   onConfig,
+  onAtalhos,
   onAlternarTema,
   onFechar
 }: Props): React.JSX.Element {
@@ -46,7 +49,8 @@ export default function Paleta({
         executar: () => onNova(q)
       },
       { tipo: 'acao', icone: '🌓', nome: 'Alternar tema claro/escuro', executar: onAlternarTema },
-      { tipo: 'acao', icone: '⚙', nome: 'Abrir configurações', executar: onConfig }
+      { tipo: 'acao', icone: '⚙', nome: 'Abrir configurações', executar: onConfig },
+      { tipo: 'acao', icone: '⌨', nome: 'Atalhos do teclado', executar: onAtalhos }
     ]
     const acoesFiltradas = q
       ? acoes.filter(

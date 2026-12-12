@@ -89,6 +89,13 @@ const api = {
       ipcRenderer.removeListener('menu:acao', ouvinte)
     }
   },
+  /** erro da interface para o registro local (o processo principal limpa e grava) */
+  registrarErroTela: (dados: unknown) => ipcRenderer.send('registro:erroTela', dados),
+  suporteInfo: () => ipcRenderer.invoke('suporte:info'),
+  suporteTexto: () => ipcRenderer.invoke('suporte:texto'),
+  suporteCopiar: () => ipcRenderer.invoke('suporte:copiar'),
+  abrirRegistros: () => ipcRenderer.invoke('suporte:abrirRegistros'),
+  licencasTerceiros: () => ipcRenderer.invoke('sobre:licencas'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.removeAllListeners('app:salvar-agora')

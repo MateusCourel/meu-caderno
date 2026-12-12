@@ -1,6 +1,7 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { pastaPortatil } from './loja'
+import { registrarFonteDeChaves } from './registro'
 import { join } from 'path'
 import { gravarAtomico } from './gravacao'
 import { avisoConfigIlegivel, lerConfig } from './configArquivo'
@@ -29,6 +30,8 @@ interface ConfigIA {
 
 let cfg: ConfigIA = { provedor: 'manual', modelo: '' }
 let chave: Chave = SEM_CHAVE
+// o registro de erros tira a chave de qualquer linha (registro.ts)
+registrarFonteDeChaves(() => [chave.valor, chave.textoPuro])
 const API_GOOGLE = 'https://generativelanguage.googleapis.com/v1beta'
 
 /* SÓ PARA OS TESTES AUTOMÁTICOS (como MEU_CADERNO_TESTE_ATUALIZACAO): fora do app empacotado e com
@@ -305,6 +308,9 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
     console.log('[ia] ' + cfg.modelo + ': ' + tempos.join(' · ') + ' · total ' + ms(t0) + ' ms')
   }
 }
+
+/** modo do Assistente para "Copiar informações para suporte" (nunca a chave) */
+export const modoIA = (): ConfigIA['provedor'] => cfg.provedor
 
 export function registrarIA(): void {
   carregar()

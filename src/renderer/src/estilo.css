@@ -2169,3 +2169,184 @@ mark {
   background: var(--procura-atual);
   box-shadow: 0 0 0 1px var(--procura-atual-borda);
 }
+
+/* ===== painel por cima do app (Painel.tsx): atalhos do teclado, prévia do suporte, licenças ===== */
+.fundo-painel {
+  position: fixed;
+  inset: 0;
+  z-index: 200; /* acima das Configurações e da busca; abaixo da caixa de confirmação */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  animation: confirmar-fundo 0.12s ease-out;
+}
+.painel {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 94vw);
+  max-height: 86vh;
+  background: var(--modal);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+  font-size: 14px;
+  line-height: 1.5;
+  animation: confirmar-entrar 0.14s ease-out;
+}
+.painel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+}
+.painel-topo h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.painel-topo .fechar {
+  color: var(--texto);
+}
+.painel-corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 16px;
+  overflow: hidden;
+}
+.painel-corpo > p {
+  margin: 0 0 8px;
+}
+.painel-rodape {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--borda);
+}
+.painel-rodape .botao {
+  min-width: 88px;
+}
+.painel-rodape .botao.primario {
+  color: #fff;
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+.painel .botao:focus-visible,
+.painel .fechar:focus-visible,
+.painel .atalhos-lista:focus-visible,
+.painel .texto-leitura:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+.texto-leitura {
+  flex: 1;
+  min-height: 300px;
+  width: 100%;
+  resize: none;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--lateral);
+  color: var(--texto);
+  font:
+    12px/1.5 Consolas,
+    'Cascadia Mono',
+    monospace;
+  white-space: pre;
+  overflow: auto;
+}
+:root[data-tema='escuro'] .texto-leitura,
+:root[data-tema='escuro'] .atalhos-lista {
+  color-scheme: dark; /* barras de rolagem escuras */
+}
+.atalhos-lista {
+  overflow-y: auto;
+  padding-right: 4px;
+  border-radius: 6px;
+}
+.atalhos-grupo + .atalhos-grupo {
+  margin-top: 14px;
+}
+.atalhos-grupo h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sutil);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.atalhos-grupo table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed; /* a coluna das teclas tem a mesma largura em todos os grupos */
+}
+.atalho td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+}
+.atalho-teclas {
+  width: 46%;
+  padding-right: 12px !important;
+}
+.atalho-ou,
+.atalho-mais {
+  color: var(--sutil);
+  font-size: 12px;
+  margin: 0 3px;
+}
+.painel kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--borda);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--lateral);
+  color: var(--texto);
+  font: 12px/1.6 inherit;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fundo-painel,
+  .painel {
+    animation: none;
+  }
+}
+
+/* ===== Configurações › Sobre e suporte ===== */
+.sobre-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.sobre-icone {
+  border-radius: 10px;
+}
+.sobre-nome {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sobre-versao {
+  margin: 1px 0;
+}
+.link-botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--destaque);
+  font: inherit;
+  cursor: pointer;
+}
+.link-botao:hover {
+  text-decoration: underline;
+}
+.link-botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+  border-radius: 3px;
+}

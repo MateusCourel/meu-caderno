@@ -20,4 +20,41 @@ window.addEventListener('drop', (e) => {
 // menu do botão direito: o processo principal monta, a interface diz o que há no lugar clicado
 instalarMenuContexto()
 
+// erros não tratados da interface vão para o registro local (o processo principal tira o que
+// pode ser texto de página, chaves e a pasta do usuário: main/registro.ts). Nada vai à internet.
+const enviarErro = (
+  tipo: 'erro' | 'promessa',
+  erro: unknown,
+  mensagem: string,
+  onde = ''
+): void => {
+  try {
+    const e = erro instanceof Error ? erro : null
+    window.api.registrarErroTela({
+      tipo,
+      mensagem: (e ? `${e.name}: ${e.message}` : mensagem).slice(0, 600),
+      pilha: e?.stack?.slice(0, 3000),
+      onde: onde.slice(0, 300)
+    })
+  } catch {
+    /* sem registro: segue */
+  }
+}
+window.addEventListener('error', (e) => {
+  // erro de carregar imagem/arquivo (sem "error") não é erro do app
+  if (!e.error && !e.message) return
+  const onde = e.filename ? `${e.filename.split('/').pop()}:${e.lineno}:${e.colno}` : ''
+  // throw de algo que não é Error (ex.: um texto): só o tipo, nunca o conteúdo
+  const mensagem =
+    e.error == null || e.error instanceof Error
+      ? String(e.message ?? '')
+      : `(erro do tipo ${typeof e.error}, sem o conteúdo)`
+  enviarErro('erro', e.error, mensagem, onde)
+})
+window.addEventListener('unhandledrejection', (e) => {
+  const r: unknown = e.reason
+  // motivo que não é Error (um texto qualquer): só o tipo, nunca o conteúdo
+  enviarErro('promessa', r, `(motivo do tipo ${r === null ? 'null' : typeof r}, sem o conteúdo)`)
+})
+
 createRoot(document.getElementById('root')!).render(<App />)

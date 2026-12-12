@@ -1,6 +1,7 @@
 import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { pastaPortatil } from './loja'
+import { registrarFonteDeChaves } from './registro'
 import { join } from 'path'
 import { gravarAtomico } from './gravacao'
 import { avisoConfigIlegivel, lerConfig } from './configArquivo'
@@ -36,6 +37,8 @@ interface ResultadoBusca {
 }
 
 let chavePixabay: Chave = SEM_CHAVE
+// o registro de erros tira a chave de qualquer linha (registro.ts)
+registrarFonteDeChaves(() => [chavePixabay.valor, chavePixabay.textoPuro])
 const NOME = 'Pixabay'
 const arqConfig = (): string =>
   join(pastaPortatil() ?? app.getPath('userData'), 'meu-caderno-imagens.json')

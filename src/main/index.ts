@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   statSync
 } from 'fs'
 import { pathToFileURL } from 'url'
@@ -31,6 +32,8 @@ import { registrarBusca, textoDosBlocos } from './busca'
 import { aplicarAtualizacao, registrarAtualizacao } from './atualizacao'
 import type { ResultadoInstalar } from './atualizacao'
 import { DA_LOJA, NA_LOJA_REAL, pastaPortatil } from './loja'
+import { iniciarRegistro } from './registro'
+import { registrarSuporte } from './suporte'
 import {
   tratar,
   ouvir,
@@ -53,6 +56,9 @@ import {
 
 const gzipP = promisify(gzip)
 const gunzipP = promisify(gunzip)
+
+// registro de erros local (registro.ts): o quanto antes, para pegar os erros da abertura
+iniciarRegistro()
 
 /* =========================================================
    CONFIGURAÇÃO (onde fica o cofre e o backup)
@@ -1280,6 +1286,21 @@ if (!app.requestSingleInstanceLock()) {
       registrarIA()
       registrarExportar(dirAnexos)
       registrarBusca(dirPaginas)
+      // Configurações › Sobre e suporte: só a QUANTIDADE de páginas e se o backup está ligado
+      registrarSuporte({
+        paginas: () => {
+          try {
+            const i = JSON.parse(semBOM(readFileSync(arqIndice(), 'utf8'))) as {
+              paginas?: Record<string, { lixeira?: number }>
+            }
+            const lista = Object.values(i.paginas ?? {})
+            return { total: lista.length, lixeira: lista.filter((p) => p?.lixeira).length }
+          } catch {
+            return null
+          }
+        },
+        backupAtivo: () => !!config.backup.ativo
+      })
       registrarAtualizacao({
         janela: () => win,
         automatica: () => config.atualizacaoAutomatica,

@@ -76,6 +76,15 @@ para os registros (logs) do app, e só são enviadas ao serviço a que pertencem
 - Não pede conta nem cadastro, e não vende nem compartilha dados.
 - Não acessa câmera, microfone nem localização.
 
+**Registro de erros:** para ajudar a investigar problemas, o app guarda um registro de erros só no
+seu computador, na pasta `registros` dos dados do app (`%APPDATA%\meu-caderno\registros`; na versão
+portátil, ao lado do programa). Entram mensagens de erro e aviso, a abertura e o fechamento do app e
+as versões do app e do Windows; nunca entram o texto ou os títulos das suas páginas, as
+configurações, as chaves de API nem o que você colou ou importou (a sua pasta de usuário aparece
+como `%USERPROFILE%`). Nada é enviado automaticamente: o registro só sai do computador se você
+copiar ("Configurações → Sobre e suporte → Copiar informações para suporte", que mostra o texto
+antes) e mandar. Você pode apagar a pasta `registros` quando quiser.
+
 ## 7. Links externos
 
 Os links das páginas abrem no seu navegador. O que acontece nesses sites segue as regras de

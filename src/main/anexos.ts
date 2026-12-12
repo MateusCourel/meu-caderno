@@ -174,7 +174,8 @@ async function copiar(arq: string, destino: string): Promise<ResultadoSalvarComo
   try {
     if (destino.toLowerCase() !== resolve(arq).toLowerCase()) await fs.copyFile(arq, destino)
   } catch (e) {
-    console.error('Anexo não salvo', e)
+    // só o código do erro: a mensagem traz o caminho escolhido, com o nome do arquivo (registro.ts)
+    console.error('Anexo não salvo:', (e as NodeJS.ErrnoException)?.code ?? 'erro')
     return { resultado: 'erro' }
   }
   salvosNestaSessao.add(destino.toLowerCase())
@@ -269,7 +270,7 @@ export async function gravarConvertido(
   try {
     await fs.writeFile(p.destino, buf)
   } catch (e) {
-    console.error('Imagem não salva', e)
+    console.error('Imagem não salva:', (e as NodeJS.ErrnoException)?.code ?? 'erro')
     return { resultado: 'erro' }
   }
   salvosNestaSessao.add(p.destino.toLowerCase())
