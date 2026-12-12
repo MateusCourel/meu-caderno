@@ -60,7 +60,23 @@ Parte B — correções pequenas (bugs 14, 15, 16, 21 e 22 do plano) e a caixa d
 - [x] Bug 16 — README (app certificado pela Microsoft Store, em teste com um grupo fechado) e LOJA.md (ícone "MC ligado" feito, cor `#202020`, registro do 1º envio de 11/12/2026)
 - [x] Bugs 21 e 22 — Assistente de IA com mensagens em português claro: sem internet, chave recusada (401/403/400), limite grátis (429), Gemini com problemas (5xx) e resposta inesperada (HTML, texto, JSON cortado), sem códigos técnicos e sem a chave. Sem internet, as Configurações trocam para o modo manual mantendo a chave. Variável só de teste `MEU_CADERNO_TESTE_GEMINI` (só sem empacotar, só 127.0.0.1/localhost). Bateria r29 (servidor falso local)
 - [x] Caixa de confirmação do próprio app no lugar do `confirm()`/`alert()` do navegador (trocar cofre, restaurar backup, esvaziar a Lixeira, excluir de vez, tela de recuperação): visual do app nos temas claro e escuro, botão vermelho e foco no Cancelar nas ações perigosas, Tab preso, Esc/clique fora cancelam, Enter aciona o botão em foco, foco devolvido ao fechar, sem animação com prefers-reduced-motion. Baterias r30 e r31
-- [x] **1.0.3 pronta para gerar a versão** (falta só subir o número no `package.json`)
+- [x] **1.0.3 gerada, certificada pela Microsoft Store e publicada para o grupo privado de teste**
+
+## 🧭 Versão 1.1 — antes de abrir ao público (ver [plano](docs/PLANO-PROXIMAS-VERSOES.md), seções 3 e 4)
+
+Quatro rodadas, cada uma com as suas baterias no ambiente isolado (incluídas no todas.sh):
+
+- [x] **Rodada 1 — menu do botão direito e Procurar na página (Ctrl+F)** (baterias r32 e r33)
+  - [x] Menu do botão direito (`src/main/menuContexto.ts`): palavra sublinhada pelo corretor com até 5 sugestões (trocam a palavra e a página é gravada), "Nenhuma sugestão" desativado e "Adicionar ao dicionário"; texto editável com Desfazer, Refazer | Recortar, Copiar, Colar, Colar sem formatação | Selecionar tudo, ativos conforme a seleção (no editor, Desfazer/Refazer usam o mesmo histórico dos botões ↶ ↷ e do Ctrl+Z; no título e nos campos, o do próprio campo); texto não editável selecionado (ex.: tela de recuperação): Copiar e Selecionar tudo; link: "Abrir link" (só http, https e mailto, no navegador, pelo caminho seguro) e "Copiar endereço do link" (ou "de e-mail"); imagem do cofre: "Salvar imagem como…" (mesmo fluxo do botão ⬇) e "Copiar imagem". Sem "Inspecionar elemento". Bateria r32
+  - [x] Corretor do Windows em português do Brasil (pt-BR); o endereço de download de dicionários aponta para um lugar que não existe (o app nunca baixa dicionários). Bateria r32
+  - [x] Procurar na página (Ctrl+F): barra no topo da área do editor (campo, contador "3 de 12", ↑ ↓ e ✕) nos temas claro e escuro; procura no título e no conteúdo da página aberta, sem ligar para maiúsculas e acentos ("acao" acha "ação"); Enter/F3 = próximo, Shift+Enter/Shift+F3 = anterior; o atual tem destaque mais forte e a página rola até ele; Esc fecha e devolve o foco ao editor com o cursor no fim do resultado atual; texto selecionado já vai para o campo; editar com a barra aberta atualiza os resultados; trocar de página fecha a barra. Os destaques são decorações do ProseMirror: não vão para o arquivo, não entram no Ctrl+Z e não marcam a página como alterada. Bateria r33, capturas nos dois temas
+  - [x] Ajuda: a página de boas-vindas dos cofres novos cita o Ctrl+K, o Ctrl+F e o botão direito (páginas já existentes não mudam)
+  - [ ] Corretor: nos testes (janela fora da tela) só as palavras digitadas foram sublinhadas; o texto que já estava na página não foi conferido sozinho. Conferir à mão no app instalado
+  - [ ] Menu do botão direito: Recortar, Copiar, Colar, Colar sem formatação, Copiar imagem e Copiar endereço do link são conferidos só pelo modelo do menu (a bateria não usa a área de transferência); conferir à mão
+  - [ ] Ctrl+F: legendas de imagem e nomes de anexos não entram na busca (só o texto dos blocos e o título)
+- [ ] **Rodada 2** — registro de erros local + "Copiar informações para suporte", ajuda com a lista de atalhos (F1) e a seção "Sobre"
+- [ ] **Rodada 3** — teclado na barra lateral, contraste do tema claro (`--sutil`) e acessibilidade dos painéis
+- [ ] **Rodada 4** — restaurar uma página de um backup
 
 ## ✨ Assistente de IA
 
@@ -79,6 +95,7 @@ Parte B — correções pequenas (bugs 14, 15, 16, 21 e 22 do plano) e a caixa d
 - [x] Ícone, parte 2 — opção 4 "MC ligado": as iniciais M e C em blocos no estilo da opção 3 (blocos #f7f7f5 em fundo #202020, borda clara sutil, último bloco azul #529cca), numa grade 7x4 em que a perna direita do M é também a haste do C (docs/icone/opcoes/opcao-4.svg: blocos de 26 com espaço de 3, grade 200x113 centralizada, margem interna de 20). Prévias em 256/48/32/16 px e docs/icone/comparar.png refeita com as opções 3 e 4 lado a lado (temas claro e escuro, 16 px ampliado). `aplicar-icone.ps1` aceita -Opcao 4 (fundo da Store #202020); testado numa cópia no scratchpad (.ico com 7 tamanhos, .icns com 4 blocos, 30 imagens da Store), sem aplicar no projeto. Corrigido um caractere de controle no ROADMAP (a barra invertida + a do caminho do script virou o caractere BEL)
 - [x] Store: ícone próprio aplicado (opção 4 "MC ligado", com scripts/aplicar-icone.ps1): build/icon.png, build/icon.ico, build/icon.icns, resources/icon.png, build/appx e appx.backgroundColor #202020
 - [x] Store: versão 1.0.2 certificada no primeiro envio e publicada para o grupo privado de teste (Store ID 9P8KDDMJTQTD); instalada pela Store e testada com o Controle Inteligente de Aplicativos (Smart App Control) ligado
+- [x] Store: versão 1.0.3 gerada, certificada e publicada para o grupo privado de teste
 - [ ] Store: abrir ao público (visibilidade "Público em geral" em Preços e disponibilidade, num novo envio). Antes: correções da 1.0.3 e o essencial da 1.1 do [plano](docs/PLANO-PROXIMAS-VERSOES.md), e a lista de [testes manuais](docs/TESTES-MANUAIS.md) passada no app da Store
 - [ ] scripts/aplicar-icone.ps1: no PowerShell 5.1 o padrão de -Projeto ($PSScriptRoot no param) fica vazio; hoje é preciso passar -Projeto . (corrigir)
 - [ ] Store: primeiro envio no Partner Center com público privado; conferir numa instalação real o que a documentação não garante (caminho da pasta privada em %LOCALAPPDATA%\Packages, se o arquivo gravado com temporário + renomear vai para a pasta privada, se as chaves do GitHub abrem na Store, se o bloqueio de instância única vale entre as duas versões) e atualizar docs/loja/LOJA.md

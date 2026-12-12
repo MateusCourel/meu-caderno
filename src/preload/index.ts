@@ -67,6 +67,27 @@ const api = {
       ipcRenderer.removeListener('atualizacao:mudou', ouvinte)
     }
   },
+  /** menu do botão direito: responde ao processo principal o que há no lugar clicado */
+  aoPerguntarMenu: (fn: () => unknown) => {
+    ipcRenderer.removeAllListeners('menu:perguntar')
+    ipcRenderer.on('menu:perguntar', (_e, n: number) => {
+      let estado: unknown = null
+      try {
+        estado = fn()
+      } catch {
+        /* sem resposta: o menu usa o que o Chromium sabe */
+      }
+      ipcRenderer.send('menu:estado', n, estado)
+    })
+  },
+  /** menu do botão direito: desfazer/refazer no editor e "Salvar imagem como…" */
+  aoAcaoDoMenu: (fn: (acao: string, dado?: string) => void) => {
+    const ouvinte = (_e: unknown, acao: string, dado?: string): void => fn(acao, dado)
+    ipcRenderer.on('menu:acao', ouvinte)
+    return () => {
+      ipcRenderer.removeListener('menu:acao', ouvinte)
+    }
+  },
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.removeAllListeners('app:salvar-agora')

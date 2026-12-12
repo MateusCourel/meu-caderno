@@ -1,31 +1,22 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { BlockNoteEditor } from '@blocknote/core'
-import { redoDepth, undoDepth } from '@tiptap/pm/history'
-import { avisoParaDesfazer, desfazerDoAviso, useAvisoMover } from './moverBlocos'
+import { avisoParaDesfazer, useAvisoMover } from './moverBlocos'
+import { desfazerNaPagina, estadoDoHistorico, refazerNaPagina } from './historico'
+import type { EditorDaPagina } from './historico'
 
 /* =========================================================
    SETAS DE DESFAZER / REFAZER (↶ ↷) no topo da página, à esquerda de "Exportar"
    - Fazem o mesmo que Ctrl+Z / Ctrl+Y no editor. Com o aviso "… — Desfazer" (mover blocos,
-     Lixeira) na tela, ↶ desfaz a ação do aviso, como o Ctrl+Z.
+     Lixeira) na tela, ↶ desfaz a ação do aviso, como o Ctrl+Z (historico.ts; o Desfazer do
+     menu do botão direito usa o mesmo caminho).
    - Ficam apagadas quando não há o que desfazer/refazer e atualizam a cada mudança.
    - Clicar nelas não tira o foco do editor (o cursor continua onde estava).
    ========================================================= */
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Editor = BlockNoteEditor<any, any, any>
-
-/** 1 = dá para desfazer, 2 = dá para refazer (somados) */
-function estadoDoHistorico(editor: Editor): number {
-  const view = editor.prosemirrorView
-  if (!view) return 0
-  return (undoDepth(view.state) > 0 ? 1 : 0) + (redoDepth(view.state) > 0 ? 2 : 0)
-}
 
 export default function BotoesDesfazer({
   editor,
   pagina
 }: {
-  editor: Editor
+  editor: EditorDaPagina
   pagina: string
 }): React.JSX.Element {
   // cada mudança no documento (inclusive o próprio Ctrl+Z) atualiza as setas
@@ -36,11 +27,7 @@ export default function BotoesDesfazer({
   const podeDesfazer = !!aviso || (historico & 1) > 0
   const podeRefazer = (historico & 2) > 0
 
-  const desfazer = (): void => {
-    const a = avisoParaDesfazer(pagina, true)
-    if (a) void desfazerDoAviso(a)
-    else editor.undo()
-  }
+  const desfazer = (): void => desfazerNaPagina(editor, pagina)
 
   return (
     <div className="botoes-desfazer">
@@ -60,7 +47,7 @@ export default function BotoesDesfazer({
         aria-label="Refazer"
         disabled={!podeRefazer}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => editor.redo()}
+        onClick={() => refazerNaPagina(editor)}
       >
         ↷
       </button>

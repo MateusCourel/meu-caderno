@@ -66,14 +66,19 @@ export function ouvir(canal: string, fn: (e: IpcMainEvent, ...args: unknown[]) =
 /* protocolos que podem sair do app (navegador ou programa de e-mail); o resto é ignorado */
 const PROTOCOLOS_EXTERNOS = new Set(['https:', 'http:', 'mailto:'])
 
-/* abre fora do app, mas só links https://, http:// e mailto: */
-function abrirNoNavegador(url: string): void {
+/* o link pode sair do app? (só https://, http:// e mailto:) */
+export function linkExterno(url: string): boolean {
   try {
-    if (PROTOCOLOS_EXTERNOS.has(new URL(url).protocol))
-      shell.openExternal(url).catch(() => undefined)
+    return PROTOCOLOS_EXTERNOS.has(new URL(url).protocol)
   } catch {
-    /* URL inválida: ignora */
+    return false // URL inválida
   }
+}
+
+/* abre fora do app, mas só links https://, http:// e mailto: (também usado pelo "Abrir link"
+   do menu do botão direito, menuContexto.ts) */
+export function abrirNoNavegador(url: string): void {
+  if (linkExterno(url)) shell.openExternal(url).catch(() => undefined)
 }
 
 /* impede a janela de sair da interface do app e de abrir janelas novas.

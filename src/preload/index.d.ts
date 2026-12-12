@@ -56,6 +56,13 @@ declare global {
     aviso: string
   }
 
+  /** menu do botão direito: o clique foi no editor de blocos? (Desfazer/Refazer usam o histórico dele) */
+  interface EstadoMenuContexto {
+    noEditor: boolean
+    podeDesfazer: boolean
+    podeRefazer: boolean
+  }
+
   /** Pixabay: só SE há chave (a chave nunca vem para a página) */
   interface StatusBanco {
     conectado: boolean
@@ -234,6 +241,10 @@ declare global {
       /** portátil: abre a página das versões no navegador (endereço fixo no main) */
       atualizacaoAbrirPagina: () => Promise<boolean>
       aoMudarAtualizacao: (fn: (info: InfoAtualizacao) => void) => () => void
+      /** menu do botão direito: o processo principal pergunta o que há no lugar clicado */
+      aoPerguntarMenu: (fn: () => EstadoMenuContexto) => void
+      /** menu do botão direito: ações que a interface faz (desfazer/refazer no editor, salvar imagem) */
+      aoAcaoDoMenu: (fn: (acao: string, dado?: string) => void) => () => void
     }
   }
 }

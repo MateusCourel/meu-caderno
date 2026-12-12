@@ -169,15 +169,15 @@ mais).
 
 ### Essencial antes de abrir ao público
 
-| Funcionalidade                                                                                                                       | Por quê                                                                                                                                                         | Esforço |
-| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Menu do botão direito (Recortar, Copiar, Colar, Selecionar tudo e sugestões do corretor ortográfico)                                 | Hoje o clique direito não faz nada: o corretor sublinha palavras erradas, mas não há como escolher a correção. É a primeira coisa que um usuário comum estranha | P       |
-| Procurar na página (Ctrl+F)                                                                                                          | Básico em qualquer editor; hoje só existe a busca entre páginas                                                                                                 | P–M     |
-| Corrigir os bugs 1 e 2 (cofre indisponível e config atômica) e salvar ao desligar o Windows (3)                                      | Com o público, alguém vai usar pen drive/rede e alguém vai ter queda de energia; hoje isso parece "perdi tudo"                                                  | P       |
-| Registro de erros local + "Copiar informações para suporte" (versão, Store/GitHub, Windows, últimos erros, sem conteúdo das páginas) | Sem isso não há como investigar relatos de usuários da Store                                                                                                    | P–M     |
-| Ajuda: lista de atalhos (F1 ou Ctrl+/) e seção "Sobre" com versão, link de suporte e privacidade                                     | O app tem muitos atalhos e nenhum lugar que os mostre; a Store pede um canal de suporte                                                                         | P       |
-| Teclado na barra lateral (itens focáveis, setas, Enter, Del, ações visíveis com foco) e contraste do `--sutil` no tema claro         | Acessibilidade básica (bugs 23–25)                                                                                                                              | M       |
-| Restaurar só uma página de um backup                                                                                                 | Hoje restaurar é tudo ou nada; recuperar uma página apagada da Lixeira ou estragada obriga a voltar o caderno inteiro                                           | M       |
+| Funcionalidade                                                                                                                                    | Por quê                                                                                                                                                         | Esforço |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| ✅ **Feito na 1.1, rodada 1 (bateria r32):** menu do botão direito (Recortar, Copiar, Colar, Selecionar tudo e sugestões do corretor ortográfico) | Hoje o clique direito não faz nada: o corretor sublinha palavras erradas, mas não há como escolher a correção. É a primeira coisa que um usuário comum estranha | P       |
+| ✅ **Feito na 1.1, rodada 1 (bateria r33):** Procurar na página (Ctrl+F)                                                                          | Básico em qualquer editor; hoje só existe a busca entre páginas                                                                                                 | P–M     |
+| Corrigir os bugs 1 e 2 (cofre indisponível e config atômica) e salvar ao desligar o Windows (3)                                                   | Com o público, alguém vai usar pen drive/rede e alguém vai ter queda de energia; hoje isso parece "perdi tudo"                                                  | P       |
+| Registro de erros local + "Copiar informações para suporte" (versão, Store/GitHub, Windows, últimos erros, sem conteúdo das páginas)              | Sem isso não há como investigar relatos de usuários da Store                                                                                                    | P–M     |
+| Ajuda: lista de atalhos (F1 ou Ctrl+/) e seção "Sobre" com versão, link de suporte e privacidade                                                  | O app tem muitos atalhos e nenhum lugar que os mostre; a Store pede um canal de suporte                                                                         | P       |
+| Teclado na barra lateral (itens focáveis, setas, Enter, Del, ações visíveis com foco) e contraste do `--sutil` no tema claro                      | Acessibilidade básica (bugs 23–25)                                                                                                                              | M       |
+| Restaurar só uma página de um backup                                                                                                              | Hoje restaurar é tudo ou nada; recuperar uma página apagada da Lixeira ou estragada obriga a voltar o caderno inteiro                                           | M       |
 
 ### Bom ter na 1.1
 
@@ -262,14 +262,45 @@ Só correções pequenas e seguras, sem funcionalidade nova.
     `prefers-reduced-motion`. Os diálogos nativos do processo principal (tela travada, salvar
     antes de fechar, erro ao abrir) continuam nativos — baterias r30 e r31.
 
-A 1.0.3 está pronta para gerar a versão (falta só subir o número no `package.json`).
+A 1.0.3 foi gerada, certificada pela Microsoft Store e publicada para o grupo privado de teste.
 
 ### 1.1 — o que entra antes do público
 
 Os itens "essencial" da seção 3: menu do botão direito com corretor, Ctrl+F, registro de erros e
 "Copiar informações para suporte", ajuda com atalhos e "Sobre", teclado e contraste na barra
 lateral, restaurar uma página do backup. Se der, também o modo foco e a página "Importado do
-Notion" (pequenos).
+Notion" (pequenos). Dividida em 4 rodadas:
+
+**Rodada 1 — menu do botão direito e Ctrl+F (feita):**
+
+1. ✅ Menu do botão direito (`src/main/menuContexto.ts`, evento `context-menu` da janela, textos
+   em português): palavra sublinhada pelo corretor com até 5 sugestões que trocam a palavra,
+   "Nenhuma sugestão" desativado e "Adicionar ao dicionário"; em texto editável Desfazer, Refazer
+   | Recortar, Copiar, Colar, Colar sem formatação | Selecionar tudo, ativos conforme o caso (no
+   editor de blocos, Desfazer/Refazer usam o mesmo histórico dos botões ↶ ↷ e do Ctrl+Z, por
+   IPC; nos outros campos são os do próprio campo); texto não editável selecionado: Copiar e
+   Selecionar tudo; link: "Abrir link" (só http, https e mailto, pelo caminho seguro de
+   `seguranca.ts`) e "Copiar endereço do link" (ou "de e-mail"); imagem do cofre: "Salvar imagem
+   como…" (o mesmo fluxo do botão ⬇) e "Copiar imagem". Nunca "Inspecionar elemento". Corretor
+   do Windows em pt-BR; o app nunca baixa dicionários — bateria r32 (menu não aparece na tela e
+   nada vai para a área de transferência nem para o dicionário do Windows: o teste confere o
+   modelo do menu guardado por uma variável só de teste).
+2. ✅ Procurar na página (Ctrl+F): barra no topo da área do editor com campo, contador "3 de 12",
+   ↑ ↓ e ✕, nos temas claro e escuro. Procura no título e no conteúdo da página aberta, sem ligar
+   para maiúsculas e acentos; Enter/F3 e Shift+Enter/Shift+F3; Esc devolve o foco ao editor no
+   resultado atual; o texto selecionado já vai para o campo. Destaques por decorações do
+   ProseMirror (não vão para o arquivo, não entram no Ctrl+Z, não marcam a página como
+   alterada); trocar de página fecha a barra — bateria r33, capturas nos dois temas.
+3. ✅ Ajuda: a página de boas-vindas dos cofres novos cita o Ctrl+K, o Ctrl+F e o botão direito
+   (páginas que já existem não mudam).
+
+**Rodada 2:** registro de erros local + "Copiar informações para suporte", ajuda com a lista de
+atalhos (F1) e a seção "Sobre".
+
+**Rodada 3:** teclado na barra lateral, contraste do tema claro (`--sutil`) e acessibilidade dos
+painéis.
+
+**Rodada 4:** restaurar uma página de um backup.
 
 Sugestão: publicar a 1.0.3 para o grupo privado, depois a 1.1 ainda no grupo privado, passar a
 lista de [TESTES-MANUAIS.md](TESTES-MANUAIS.md) e só então trocar a visibilidade para **Público em

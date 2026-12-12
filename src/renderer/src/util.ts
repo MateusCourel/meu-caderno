@@ -88,6 +88,15 @@ export const BOAS_VINDAS: PartialBlock[] = [
     content: 'Cole imagens com Ctrl+V — elas são comprimidas automaticamente'
   },
   { type: 'bulletListItem', content: 'Ctrl+N cria uma página nova • Ctrl+, abre as configurações' },
+  {
+    type: 'bulletListItem',
+    content: 'Ctrl+K busca em todas as páginas • Ctrl+F procura um texto só nesta página'
+  },
+  {
+    type: 'bulletListItem',
+    content:
+      'Clique com o botão direito para recortar, copiar, colar e corrigir as palavras sublinhadas em vermelho'
+  },
   { type: 'heading', props: { level: 2 }, content: 'Seus dados' },
   {
     type: 'paragraph',

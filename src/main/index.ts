@@ -39,6 +39,7 @@ import {
   urlDev,
   caminhoIndexHtml
 } from './seguranca'
+import { configurarCorretor, instalarMenuContexto } from './menuContexto'
 import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
 import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
 import {
@@ -1156,6 +1157,9 @@ function criarJanela(): void {
   // a janela nunca sai da interface do app; links https abrem no navegador
   protegerJanela(win, (url) => void abrirAnexo(dirAnexos(), url))
 
+  // botão direito: corretor, recortar/copiar/colar, link e imagem (menuContexto.ts)
+  instalarMenuContexto(win)
+
   // antes de fechar, pede para a interface salvar o que estiver pendente;
   // se falhar, pergunta ao usuário em vez de fechar em silêncio
   win.on('close', (e) => {
@@ -1241,6 +1245,8 @@ if (!app.requestSingleInstanceLock()) {
       if (!NA_LOJA_REAL) app.setAppUserModelId('com.mateus.meucaderno')
       // câmera, microfone, notificações, localização...: negados (só copiar e tela cheia do vídeo)
       protegerPermissoes(session.defaultSession)
+      // corretor do Windows em português do Brasil; nunca baixa dicionários
+      configurarCorretor(session.defaultSession)
       try {
         carregarConfig()
       } catch (e) {

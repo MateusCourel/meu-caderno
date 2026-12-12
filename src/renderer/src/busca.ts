@@ -54,8 +54,9 @@ export function atualizarBusca(id: string, blocos: unknown[]): void {
   textos.set(id, textoDosBlocos(blocos as any[]))
 }
 
-/* tira acentos e põe em minúsculas, mantendo o MESMO tamanho do texto (para achar a posição do trecho) */
-function normalizar(s: string): string {
+/* tira acentos e põe em minúsculas, mantendo o MESMO tamanho do texto (para achar a posição do
+   trecho). Também usado pelo Procurar na página (Ctrl+F, procurarNaPagina.ts) */
+export function normalizar(s: string): string {
   let r = ''
   for (const ch of s) {
     const n = ch

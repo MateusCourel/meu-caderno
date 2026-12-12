@@ -4,11 +4,13 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore
 } from 'react'
 import type { BlockNoteEditor } from '@blocknote/core'
+import type { EditorView } from 'prosemirror-view'
 import { pt } from '@blocknote/core/locales'
 import {
   BasicTextStyleButton,
@@ -30,6 +32,9 @@ import { imagensDaWeb } from './imagensDaWeb'
 import { reabrirMenuSugestao } from './reabrirMenuSugestao'
 import { limparColagem } from './limparColagem'
 import { arquivoNoBlocoVazio } from './arquivoNoBlocoVazio'
+import { procurarNaPagina, acharNoTexto, iniciarProcura } from './procurarNaPagina'
+import BarraProcurar, { DestaquesTitulo } from './BarraProcurar'
+import { registrarEditorDoMenu } from './menuContexto'
 import { GradeEmojis } from './SeletorEmoji'
 import { filtrarItensMenu, itensDoMenuBarra } from './menuBarra'
 import SeletorTipoBloco from './SeletorTipoBloco'
@@ -116,6 +121,7 @@ function EditorPagina({
     // + menus "/" e ":" reabrem depois de trocar de janela; Esc fecha de vez (reabrirMenuSugestao.ts)
     // + o que é colado/solto entra sem U+FFFC, o "OBJ" (limparColagem.ts)
     // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
+    // + destaques do Procurar na página, Ctrl+F (procurarNaPagina.ts)
     extensions: [
       ...extensoesCodigo,
       selecaoDeBlocos(),
@@ -125,7 +131,8 @@ function EditorPagina({
       imagensDaWeb(),
       reabrirMenuSugestao(),
       limparColagem(),
-      arquivoNoBlocoVazio()
+      arquivoNoBlocoVazio(),
+      procurarNaPagina()
     ],
     initialContent: inicial,
     dictionary: pt,
@@ -139,6 +146,46 @@ function EditorPagina({
   // eslint-disable-next-line react-hooks/refs -- guarda as ações mais novas para os ouvintes (ver ROADMAP, item 12)
   acoesRef.current = acoes
   const [assistente, setAssistente] = useState(false)
+  const campoTitulo = useRef<HTMLTextAreaElement>(null)
+  // Procurar na página (Ctrl+F): null = barra fechada
+  const [procura, setProcura] = useState<{
+    consulta: string
+    tituloAtual: number | null
+    foco: number
+  } | null>(null)
+  const achadosTitulo = useMemo(
+    () => (procura ? acharNoTexto(meta.titulo, procura.consulta) : []),
+    [procura, meta.titulo]
+  )
+
+  // menu do botão direito: Desfazer/Refazer e "Salvar imagem como…" agem nesta página
+  useLayoutEffect(() => registrarEditorDoMenu(editor, id), [editor, id])
+
+  // Ctrl+F abre a barra do Procurar (com o texto selecionado no editor ou no título, se houver);
+  // com ela aberta, Ctrl+F volta o foco para o campo. Não vale com janelas por cima (Ctrl+K,
+  // Configurações, Assistente, caixas de confirmação)
+  useEffect(() => {
+    const atalho = (e: KeyboardEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
+      const alvo = e.target instanceof Element ? e.target : null
+      if (alvo?.closest('.fundo-modal, .fundo-paleta, .fundo-confirmar')) return
+      e.preventDefault()
+      const texto = textoSelecionado(editor, campoTitulo.current)
+      if (texto !== null) {
+        const tituloAtual = iniciarProcura(
+          editor.prosemirrorView,
+          campoTitulo.current?.value ?? '',
+          texto
+        )
+        setProcura((p) => ({ consulta: texto, tituloAtual, foco: (p?.foco ?? 0) + 1 }))
+      } else
+        setProcura((p) =>
+          p ? { ...p, foco: p.foco + 1 } : { consulta: '', tituloAtual: null, foco: 1 }
+        )
+    }
+    window.addEventListener('keydown', atalho)
+    return () => window.removeEventListener('keydown', atalho)
+  }, [editor])
 
   // avisa o moverBlocos que esta página está aberta (para mover blocos de/para ela pelo editor)
   // e, se blocos desta página estão recortados (Ctrl+X), mostra a marca de novo.
@@ -291,6 +338,21 @@ function EditorPagina({
             </span>
           ))}
         </div>
+        {procura && (
+          <BarraProcurar
+            editor={editor}
+            titulo={meta.titulo}
+            consulta={procura.consulta}
+            achadosTitulo={achadosTitulo}
+            tituloAtual={procura.tituloAtual}
+            campoTitulo={campoTitulo}
+            foco={procura.foco}
+            onMudar={(consulta, tituloAtual) =>
+              setProcura((p) => (p ? { ...p, consulta, tituloAtual } : p))
+            }
+            onFechar={() => setProcura(null)}
+          />
+        )}
         <BotoesDesfazer editor={editor} pagina={id} />
         <MenuExportar editor={editor} titulo={meta.titulo} icone={meta.icone} />
         <button
@@ -329,37 +391,50 @@ function EditorPagina({
           <SeletorIcone icone={meta.icone} onEscolher={(i) => acoes.definirIcone(id, i)} />
           {/* título de UMA linha lógica que quebra na tela (como no Notion): textarea que cresce
               com o texto (field-sizing no CSS); Enter vai para o editor, quebras coladas viram espaço */}
-          <textarea
-            className="titulo"
-            rows={1}
-            value={meta.titulo}
-            placeholder="Sem título"
-            autoFocus={!meta.titulo}
-            spellCheck={false}
-            onChange={(e) => {
-              const campo = e.target
-              const valor = campo.value
-              if (!TEM_QUEBRA.test(valor)) return acoes.renomear(id, valor)
-              // quebra que não veio pelo colar (ex.: texto solto com o mouse): vira espaço,
-              // e o cursor fica no mesmo ponto do texto
-              const pos = semQuebras(valor.slice(0, campo.selectionEnd)).length
-              acoes.renomear(id, semQuebras(valor))
-              requestAnimationFrame(() => campo.setSelectionRange(pos, pos))
-            }}
-            onPaste={(e) => {
-              const texto = e.clipboardData.getData('text/plain')
-              if (!TEM_QUEBRA.test(texto)) return
-              e.preventDefault()
-              // insertText mantém o Ctrl+Z do próprio campo (um passo só para o colar)
-              document.execCommand('insertText', false, semQuebras(texto))
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || (e.key === 'ArrowDown' && naUltimaLinha(e.currentTarget))) {
+          <div className="titulo-caixa">
+            <textarea
+              ref={campoTitulo}
+              className="titulo"
+              rows={1}
+              value={meta.titulo}
+              placeholder="Sem título"
+              autoFocus={!meta.titulo}
+              spellCheck={false}
+              onChange={(e) => {
+                const campo = e.target
+                const valor = campo.value
+                if (!TEM_QUEBRA.test(valor)) return acoes.renomear(id, valor)
+                // quebra que não veio pelo colar (ex.: texto solto com o mouse): vira espaço,
+                // e o cursor fica no mesmo ponto do texto
+                const pos = semQuebras(valor.slice(0, campo.selectionEnd)).length
+                acoes.renomear(id, semQuebras(valor))
+                requestAnimationFrame(() => campo.setSelectionRange(pos, pos))
+              }}
+              onPaste={(e) => {
+                const texto = e.clipboardData.getData('text/plain')
+                if (!TEM_QUEBRA.test(texto)) return
                 e.preventDefault()
-                irParaTexto()
-              }
-            }}
-          />
+                // insertText mantém o Ctrl+Z do próprio campo (um passo só para o colar)
+                document.execCommand('insertText', false, semQuebras(texto))
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === 'Enter' ||
+                  (e.key === 'ArrowDown' && naUltimaLinha(e.currentTarget))
+                ) {
+                  e.preventDefault()
+                  irParaTexto()
+                }
+              }}
+            />
+            {procura && (
+              <DestaquesTitulo
+                titulo={meta.titulo}
+                achados={achadosTitulo}
+                atual={procura.tituloAtual}
+              />
+            )}
+          </div>
         </div>
         <BlockNoteView
           editor={editor}
@@ -383,6 +458,25 @@ function EditorPagina({
       </div>
     </>
   )
+}
+
+/** texto selecionado para começar o Ctrl+F: no título ou no editor; só um trecho de uma linha
+ *  (até 200 caracteres). null = nada selecionado */
+function textoSelecionado(
+  editor: { prosemirrorView?: EditorView },
+  titulo: HTMLTextAreaElement | null
+): string | null {
+  let texto = ''
+  if (titulo && document.activeElement === titulo)
+    texto = titulo.value.slice(titulo.selectionStart, titulo.selectionEnd)
+  else {
+    const view = editor.prosemirrorView
+    if (view && view.hasFocus() && !view.state.selection.empty) {
+      const { from, to } = view.state.selection
+      texto = view.state.doc.textBetween(from, to, '\n', ' ')
+    }
+  }
+  return texto.trim() && !TEM_QUEBRA.test(texto) && texto.length <= 200 ? texto : null
 }
 
 /* título: uma linha lógica só (o que vai para o índice nunca tem quebra de linha) */

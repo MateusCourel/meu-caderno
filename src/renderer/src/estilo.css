@@ -10,6 +10,10 @@
   --perigo: #e03e3e;
   --modal: #ffffff;
   --sombra: 0 10px 40px rgba(15, 15, 15, 0.2);
+  /* Procurar na página (Ctrl+F): resultados e o resultado atual */
+  --procura-achado: rgba(250, 204, 21, 0.4);
+  --procura-atual: rgba(249, 115, 22, 0.6);
+  --procura-atual-borda: #c2410c;
 }
 :root[data-tema='escuro'] {
   --bg: #191919;
@@ -22,6 +26,9 @@
   --perigo: #ff6b6b;
   --modal: #252525;
   --sombra: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --procura-achado: rgba(250, 204, 21, 0.28);
+  --procura-atual: rgba(251, 146, 60, 0.62);
+  --procura-atual-borda: #fdba74;
 }
 
 * {
@@ -278,7 +285,8 @@ input {
 .cabecalho {
   padding: 24px 54px 8px;
 }
-.titulo {
+.titulo,
+.titulo-destaques {
   display: block;
   width: 100%;
   margin-top: 8px;
@@ -2062,4 +2070,102 @@ mark {
 /* tela do cofre inacessível / configuração ilegível: caminhos longos quebram em qualquer ponto */
 .tela-cofre code {
   word-break: break-all;
+}
+
+/* ===== procurar na página (Ctrl+F): BarraProcurar.tsx e procurarNaPagina.ts ===== */
+.barra-procurar {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 16px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 5px 5px 6px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--modal);
+  box-shadow: 0 4px 16px rgba(15, 15, 15, 0.14);
+  color: var(--texto);
+  font-size: 13px;
+}
+:root[data-tema='escuro'] .barra-procurar {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.barra-procurar .procura-campo {
+  width: 230px;
+  padding: 4px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  outline: none;
+  background: var(--bg);
+  color: var(--texto);
+  font: inherit;
+}
+.barra-procurar .procura-campo:focus {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--destaque) 25%, transparent);
+}
+.barra-procurar .procura-campo::placeholder {
+  color: var(--sutil);
+}
+.barra-procurar .procura-contador {
+  min-width: 96px;
+  padding: 0 6px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--sutil);
+  font-variant-numeric: tabular-nums;
+}
+.barra-topo .barra-procurar button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--sutil);
+  font-size: 14px;
+  line-height: 1;
+}
+.barra-topo .barra-procurar button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--texto);
+}
+.barra-topo .barra-procurar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.barra-topo .barra-procurar button:focus-visible,
+.barra-procurar .procura-campo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+/* destaques no editor (decorações: só na tela, nunca no arquivo) */
+.procura-achado {
+  background-color: var(--procura-achado);
+  border-radius: 2px;
+}
+.procura-achado.procura-atual {
+  background-color: var(--procura-atual);
+  box-shadow: 0 0 0 1px var(--procura-atual-borda);
+}
+/* destaques no título: cópia do texto por cima do campo, transparente, só com as marcas */
+.titulo-caixa {
+  position: relative;
+}
+.titulo-destaques {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  color: transparent;
+}
+.titulo-destaques mark {
+  color: transparent;
+  background: var(--procura-achado);
+  border-radius: 3px;
+}
+.titulo-destaques mark.atual {
+  background: var(--procura-atual);
+  box-shadow: 0 0 0 1px var(--procura-atual-borda);
 }

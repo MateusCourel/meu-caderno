@@ -5,9 +5,10 @@ import {
   useEditorState,
   usePortalElement
 } from '@blocknote/react'
-import { avisar, TEMPO_ERRO, TEMPO_MOVIDO } from './moverBlocos'
 import type { EditorView } from 'prosemirror-view'
 import { guardarLink, trocarUrl } from './imagensDaWeb'
+import { nomeDoBloco, salvarAnexoDoCofre } from './salvarComo'
+import type { Formato } from './salvarComo'
 
 /* Botão ⬇ da barra da imagem e do bloco de arquivo: no lugar do padrão do BlockNote (que abria
    o arquivo com window.open), abre a janela "Salvar como…" do Windows e copia o anexo do cofre.
@@ -20,47 +21,7 @@ interface BlocoComArquivo {
 }
 
 /** nome sugerido: o nome do bloco; imagem sem nome = "imagem" (o processo principal põe a extensão) */
-function nomeSugerido(b: BlocoComArquivo): string {
-  const nome = typeof b.props.name === 'string' ? b.props.name.trim() : ''
-  return nome || (b.type === 'image' ? 'imagem' : 'arquivo')
-}
-
-const QUALIDADE_JPEG = 0.92
-
-/** converte a imagem do cofre para PNG (sem perda), JPEG (fundo branco onde era transparente)
- *  ou WebP, no mesmo tamanho em pixels. Só a cópia salva muda; o arquivo do cofre fica igual. */
-async function converterImagem(
-  url: string,
-  formato: 'png' | 'jpeg' | 'webp'
-): Promise<Uint8Array | null> {
-  try {
-    const lido = await window.api.anexoLer(url)
-    if (!lido) return null
-    const bmp = await createImageBitmap(new Blob([lido.dados as BlobPart], { type: lido.tipo }))
-    const canvas = document.createElement('canvas')
-    canvas.width = bmp.width
-    canvas.height = bmp.height
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    if (formato === 'jpeg') {
-      ctx.fillStyle = '#ffffff' // JPEG não tem transparência
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-    }
-    ctx.drawImage(bmp, 0, 0)
-    bmp.close()
-    const qualidade = formato === 'jpeg' ? QUALIDADE_JPEG : formato === 'webp' ? 1 : undefined
-    const blob = await new Promise<Blob | null>((ok) =>
-      canvas.toBlob(ok, 'image/' + formato, qualidade)
-    )
-    return blob && blob.type === 'image/' + formato
-      ? new Uint8Array(await blob.arrayBuffer())
-      : null
-  } catch {
-    return null
-  }
-}
-
-type Formato = 'png' | 'jpeg' | 'webp'
+const nomeSugerido = (b: BlocoComArquivo): string => nomeDoBloco(b.type, b.props.name)
 
 /** imagens do cofre que dá para converter (as mesmas do processo principal); GIF (pode ser
  *  animado), SVG e o resto: sem menu, só o formato original */
@@ -120,24 +81,7 @@ async function salvarComo(
     if (/^https?:\/\//i.test(url)) window.open(url)
     return
   }
-  let r = await window.api.anexoSalvarComo(url, nomeSugerido(b), formato)
-  if (r.resultado === 'converter') {
-    // imagem em outro formato: converte aqui e o processo principal grava (no caminho escolhido)
-    r = await window.api.anexoGravarConvertido(r.pedido, await converterImagem(url, r.formato))
-  }
-  if (r.resultado === 'salvo') {
-    const aviso = {
-      tipo: 'ok' as const,
-      texto: 'Salvo em',
-      depois: r.caminho,
-      mostrarSalvo: r.caminho
-    }
-    avisar(aviso, TEMPO_MOVIDO)
-  } else if (r.resultado === 'naoEncontrado') {
-    avisar({ tipo: 'erro', texto: 'O arquivo deste bloco não está mais no cofre.' }, TEMPO_ERRO)
-  } else if (r.resultado === 'erro') {
-    avisar({ tipo: 'erro', texto: 'Não deu para salvar o arquivo nesse lugar.' }, TEMPO_ERRO)
-  }
+  await salvarAnexoDoCofre(url, nomeSugerido(b), formato)
 }
 
 const ICONE_BAIXAR = (
