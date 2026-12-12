@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { esquecerMover } from './moverBlocos'
 import { CaixaAviso } from './CaixaAviso'
+import { avisar, confirmar } from './Confirmar'
 
 /* =========================================================
    TELA DE RECUPERAÇÃO
@@ -74,30 +75,36 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
 
   const restaurar = (): Promise<void> =>
     tarefa(async () => {
-      if (
-        !confirm(
-          'Restaurar o backup mais recente?\n\n' +
-            'As páginas que estão hoje na pasta do cofre não são apagadas: ficam guardadas numa pasta ' +
-            '"paginas.antes-da-restauracao-…" dentro do cofre.'
-        )
-      )
-        return
+      const ok = await confirmar({
+        titulo: 'Restaurar o backup mais recente?',
+        texto:
+          'As páginas que estão hoje na pasta do cofre não são apagadas: ficam guardadas numa pasta ' +
+          '"paginas.antes-da-restauracao-…" dentro do cofre.',
+        confirmar: 'Restaurar',
+        perigo: true
+      })
+      if (!ok) return
       esquecerMover()
       const r = await window.api.restaurarUltimoBackup()
-      alert(`Backup restaurado: ${r.data ? dataLegivel(r.data) : r.arquivo}.`)
+      await avisar({
+        titulo: 'Backup restaurado',
+        texto: `O caderno voltou ao backup de ${r.data ? dataLegivel(r.data) : r.arquivo}. A tela vai recarregar.`
+      })
       location.reload()
     })
 
   const reconstruir = (): Promise<void> =>
     tarefa(async () => {
-      if (
-        !confirm(
-          `Reconstruir o índice a partir das ${problema.paginas} página(s) da pasta do cofre?\n\n` +
-            'Todas entram no nível principal (a hierarquia, favoritos, ícones e capas se perdem), ' +
-            'com o título tirado do primeiro título ou linha de cada página.'
-        )
-      )
-        return
+      const ok = await confirmar({
+        titulo: 'Reconstruir o índice?',
+        texto:
+          `O índice será refeito a partir das ${problema.paginas} página(s) da pasta do cofre.\n\n` +
+          'Todas entram no nível principal (a hierarquia, favoritos, ícones e capas se perdem), ' +
+          'com o título tirado do primeiro título ou linha de cada página.',
+        confirmar: 'Reconstruir',
+        perigo: true
+      })
+      if (!ok) return
       esquecerMover()
       await window.api.reconstruirIndice()
       location.reload()

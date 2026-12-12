@@ -402,6 +402,99 @@ input {
   margin-bottom: 12px;
 }
 
+/* ===== caixa de confirmação do app (Confirmar.tsx, no lugar do confirm() do navegador) ===== */
+.fundo-confirmar {
+  position: fixed;
+  inset: 0;
+  z-index: 1000; /* acima das Configurações, do Assistente e dos avisos */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  animation: confirmar-fundo 0.12s ease-out;
+}
+.confirmar {
+  width: min(440px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px 18px;
+  background: var(--modal);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+  font-size: 14px;
+  line-height: 1.5;
+  animation: confirmar-entrar 0.14s ease-out;
+}
+.confirmar-titulo {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.confirmar-texto p {
+  margin: 0 0 8px;
+}
+.confirmar-texto ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.confirmar-texto li + li {
+  margin-top: 4px;
+}
+.confirmar-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.confirmar-botoes .botao {
+  min-width: 88px;
+  padding: 7px 14px;
+  background: transparent;
+}
+.confirmar-botoes .botao:hover {
+  background: var(--hover);
+}
+.confirmar-botoes .botao.primario,
+.confirmar-botoes .botao.perigoso {
+  color: #fff;
+  font-weight: 500;
+}
+.confirmar-botoes .botao.primario {
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+.confirmar-botoes .botao.perigoso {
+  background: var(--perigo);
+  border-color: var(--perigo);
+}
+.confirmar-botoes .botao.primario:hover,
+.confirmar-botoes .botao.perigoso:hover {
+  filter: brightness(1.08);
+}
+.confirmar-botoes .botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+@keyframes confirmar-fundo {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes confirmar-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fundo-confirmar,
+  .confirmar {
+    animation: none;
+  }
+}
+
 /* ===== configurações ===== */
 .fundo-modal {
   position: fixed;

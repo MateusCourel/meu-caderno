@@ -3,6 +3,7 @@ import { promises as fs, existsSync } from 'fs'
 import { basename, dirname, extname, join, resolve } from 'path'
 import { randomBytes } from 'crypto'
 import { tratar } from './seguranca'
+import { nomeParaExportar } from './nomeArquivo'
 
 /* =========================================================
    EXPORTAÇÃO (PDF, Word, Markdown, HTML, TXT)
@@ -42,13 +43,6 @@ function caminhoExportado(caminho: unknown): string {
   return caminho
 }
 
-const nomeSeguro = (n: string): string =>
-  n
-    .replace(/[\\/:*?"<>|]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120) || 'Sem título'
-
 async function escolherDestino(
   janela: BrowserWindow | null,
   nome: string,
@@ -56,7 +50,7 @@ async function escolherDestino(
 ): Promise<string | null> {
   const r = await dialog.showSaveDialog(janela!, {
     title: 'Exportar página',
-    defaultPath: join(app.getPath('documents'), nomeSeguro(nome) + '.' + ext),
+    defaultPath: join(app.getPath('documents'), nomeParaExportar(nome) + '.' + ext),
     filters: [FILTROS[ext]]
   })
   return r.canceled || !r.filePath ? null : r.filePath

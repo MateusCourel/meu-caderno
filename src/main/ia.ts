@@ -29,7 +29,23 @@ interface ConfigIA {
 
 let cfg: ConfigIA = { provedor: 'manual', modelo: '' }
 let chave: Chave = SEM_CHAVE
-const API = 'https://generativelanguage.googleapis.com/v1beta'
+const API_GOOGLE = 'https://generativelanguage.googleapis.com/v1beta'
+
+/* SÓ PARA OS TESTES AUTOMÁTICOS (como MEU_CADERNO_TESTE_ATUALIZACAO): fora do app empacotado e com
+   MEU_CADERNO_TESTE_GEMINI="http://127.0.0.1:<porta>/<caminho>", as chamadas vão para esse servidor
+   falso local (para testar 401, 429, 500, HTML, conexão recusada...). Só 127.0.0.1/localhost. */
+function apiDeTeste(): string | null {
+  const v = process.env.MEU_CADERNO_TESTE_GEMINI
+  if (app.isPackaged || !v) return null
+  try {
+    const u = new URL(v)
+    if (u.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(u.hostname)) return null
+    return v.replace(/\/+$/, '')
+  } catch {
+    return null
+  }
+}
+const API = apiDeTeste() ?? API_GOOGLE
 const NOME = 'Gemini'
 const arq = (): string => join(pastaPortatil() ?? app.getPath('userData'), 'meu-caderno-ia.json')
 
@@ -81,17 +97,70 @@ const status = (): {
   aviso: chave.aviso
 })
 
+/* mensagens para a pessoa: em português claro, sem códigos técnicos e nunca com a chave */
+const MSG_CHAVE =
+  'A chave do Gemini não foi aceita (ou não tem permissão para usar o Gemini). Confira se ela foi ' +
+  'colada inteira em Configurações → Assistente de IA, ou crie outra em aistudio.google.com/apikey.'
+const MSG_SEM_INTERNET =
+  'Sem conexão com a internet (ou o Google não respondeu). Confira a conexão e tente de novo. ' +
+  'O modo manual funciona sem internet.'
+const MSG_INESPERADA = 'O Gemini respondeu de um jeito inesperado. Tente de novo.'
+
 function erroGemini(status: number, texto: string): Error {
-  if (status === 400 && /API_KEY|api key/i.test(texto))
-    return new Error('A chave do Gemini não foi aceita.')
-  if (status === 403) return new Error('Essa chave não tem permissão para usar o Gemini.')
+  // só o código vai para o terminal/log (o texto do Google pode trazer detalhes da conta)
+  console.warn('[ia] o Gemini respondeu com o código ' + status)
+  if (status === 401 || status === 403 || (status === 400 && /API_KEY|api key/i.test(texto)))
+    return new Error(MSG_CHAVE)
   if (status === 404)
     return new Error('Modelo não encontrado. Escolha outro modelo nas Configurações.')
   if (status === 429)
-    return new Error('Limite grátis do Gemini atingido. Espere um pouco e tente de novo.')
+    return new Error(
+      'Você chegou ao limite de uso da camada grátis do Gemini. Espere um pouco e tente de novo ' +
+        'mais tarde (o limite diário volta no dia seguinte).'
+    )
   if (status >= 500)
-    return new Error('O Gemini está ocupado agora. Tente de novo em alguns segundos.')
-  return new Error('Erro do Gemini (' + status + '): ' + texto.slice(0, 150))
+    return new Error('O Gemini está com problemas agora. Tente de novo em alguns minutos.')
+  return new Error(
+    'O Gemini não aceitou o pedido. Tente de novo; se continuar, escolha outro modelo nas Configurações.'
+  )
+}
+
+/* falha antes de haver resposta (sem internet, DNS, conexão recusada, tempo esgotado…):
+   o net.fetch rejeita com textos como "net::ERR_INTERNET_DISCONNECTED" — nunca mostrados crus */
+function erroDeRede(e: unknown): Error {
+  const m = String((e as Error)?.message ?? e)
+  console.warn('[ia] falha de rede ao chamar o Gemini: ' + (/net::[A-Z_]+/.exec(m)?.[0] ?? 'erro'))
+  return new Error(MSG_SEM_INTERNET, { cause: e })
+}
+
+/* net.fetch que transforma a falha de rede em mensagem clara (o cancelamento passa como está) */
+async function buscar(url: string, opcoes: RequestInit): Promise<Response> {
+  try {
+    return await net.fetch(url, opcoes)
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError' || opcoes.signal?.aborted) throw e
+    throw erroDeRede(e)
+  }
+}
+
+/* corpo da resposta lido como JSON; HTML, texto ou JSON cortado viram a mensagem "inesperada"
+   (nunca o "Unexpected token…" do JSON.parse) */
+async function lerJson<T>(r: Response): Promise<T> {
+  let texto: string
+  try {
+    texto = await r.text()
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e
+    throw erroDeRede(e)
+  }
+  try {
+    const j = JSON.parse(texto) as unknown
+    if (!j || typeof j !== 'object') throw new Error('não é um objeto')
+    return j as T
+  } catch {
+    console.warn('[ia] a resposta do Gemini não era JSON')
+    throw new Error(MSG_INESPERADA)
+  }
 }
 
 /* resposta de erro do Gemini sem a chave (por garantia: o texto vira mensagem na página) */
@@ -102,16 +171,17 @@ async function erroDaResposta(r: Response, chaveUsada: string): Promise<Error> {
 
 /* lista os modelos de texto disponíveis para a chave e coloca os "Flash" mais novos primeiro */
 async function listarModelos(chaveUsada: string): Promise<string[]> {
-  const r = await net.fetch(API + '/models?pageSize=200', {
+  const r = await buscar(API + '/models?pageSize=200', {
     headers: { 'x-goog-api-key': chaveUsada }
   })
   if (!r.ok) throw await erroDaResposta(r, chaveUsada)
-  const j = (await r.json()) as {
-    models?: { name: string; supportedGenerationMethods?: string[] }[]
-  }
-  const nomes = (j.models || [])
-    .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
-    .map((m) => m.name.replace(/^models\//, ''))
+  const j = await lerJson<{
+    models?: { name?: unknown; supportedGenerationMethods?: string[] }[]
+  }>(r)
+  const nomes = (Array.isArray(j.models) ? j.models : [])
+    .filter((m) => typeof m?.name === 'string')
+    .filter((m) => m.supportedGenerationMethods?.includes?.('generateContent'))
+    .map((m) => (m.name as string).replace(/^models\//, ''))
     .filter((n) => n.startsWith('gemini') && !/(live|tts|image|audio|robotics|embed)/i.test(n))
   const versao = (n: string): number => parseFloat(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] || '0')
   const nota = (n: string): number =>
@@ -155,7 +225,7 @@ const corpo = (sistema: string, pedido: string, json: boolean, pensamento: Pensa
   })
 
 const chamar = (body: string, chaveUsada: string, sinal: AbortSignal): Promise<Response> =>
-  net.fetch(`${API}/models/${encodeURIComponent(cfg.modelo)}:generateContent`, {
+  buscar(`${API}/models/${encodeURIComponent(cfg.modelo)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveUsada },
     body,
@@ -198,21 +268,28 @@ async function gerar(sistema: string, pedido: string, json: boolean): Promise<st
     }
     if (!r.ok) throw await erroDaResposta(r, chaveUsada)
     t = performance.now()
-    const j = (await r.json()) as {
+    const j = await lerJson<{
       candidates?: {
         finishReason?: string
         content?: { parts?: { text?: string; thought?: boolean }[] }
       }[]
-    }
-    const c = j.candidates?.[0]
-    const texto = (c?.content?.parts || [])
-      .filter((p) => !p.thought)
-      .map((p) => p.text || '')
+    }>(r)
+    const c = Array.isArray(j.candidates) ? j.candidates[0] : undefined
+    const partes = Array.isArray(c?.content?.parts) ? c.content.parts : []
+    const texto = partes
+      .filter((p) => !p?.thought)
+      .map((p) => (typeof p?.text === 'string' ? p.text : ''))
       .join('')
       .trim()
     tempos.push('processar a resposta ' + ms(t) + ' ms')
-    if (!texto)
-      throw new Error('O Gemini não devolveu resposta (' + (c?.finishReason || 'vazio') + ').')
+    if (!texto) {
+      console.warn('[ia] resposta vazia do Gemini: ' + (c?.finishReason || 'vazio'))
+      throw new Error(
+        c?.finishReason === 'SAFETY'
+          ? 'O Gemini não quis responder a esse pedido (filtro de segurança do Google).'
+          : 'O Gemini não devolveu resposta. Tente de novo.'
+      )
+    }
     return texto
   } catch (e) {
     if ((e as Error).name === 'AbortError' || controle.signal.aborted) {

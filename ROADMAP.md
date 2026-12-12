@@ -51,8 +51,16 @@ Parte A — segurança dos dados (bugs 1, 2, 3, 4, 5 e 8 do plano), cada um com 
 - [x] Bug 4 — tela travada ou morta: `render-process-gone` mostra o diálogo nativo "A tela do Meu Caderno parou de funcionar" (motivo, Recarregar / Fechar); `unresponsive` mostra "não está respondendo" (Esperar / Recarregar / Fechar); X com a tela travada ou morta pergunta na hora (não espera os 10 s); o motivo (reason e código) vai para o console. Variável só de teste `MEU_CADERNO_TESTE_RESPOSTAS_TELA` (só sem empacotar). Bateria r25
 - [x] Bug 5 — anexos: gravados no cofre com temporário + fsync + renomear; um arquivo com o nome (hash) certo mas tamanho ou hash diferentes é refeito com o conteúdo novo. Backup: cópia de anexo atômica, recopiada se o tamanho for diferente do original; sobras `.tmp` não vão para o backup; a restauração também copia os anexos de forma atômica. Bateria r26
 - [x] Bug 8 — excluir de vez: o arquivo da página é bloqueado, a fila de gravação dele termina e só então ele é apagado; gravação na fila ou que chegue depois não o recria. Restaurar um backup libera as páginas que voltaram. Bateria r27
-- [ ] Parte B: bugs 14 (`cofre://` com `%` mal formado), 15 (nomes reservados no exportar), 16 (README e LOJA.md desatualizados), 21 (Assistente sem internet com mensagem técnica) e 22 (401 e resposta que não é JSON)
 - [ ] Gravação síncrona do desligamento: uma gravação assíncrona que já estava renomeando no exato instante do session-end ainda pode terminar depois (janela de milissegundos); avaliar se vale tratar
+
+Parte B — correções pequenas (bugs 14, 15, 16, 21 e 22 do plano) e a caixa de confirmação do app, com as baterias r28 a r31 (incluídas no todas.sh):
+
+- [x] Bug 14 — `cofre://` com `%` mal formado (ex.: `cofre://anexo/%E0`): o `decodeURIComponent` não lança mais erro; endereço inválido devolve 404 e a imagem mostra o cartão "Imagem indisponível", sem erro no processo principal. Bateria r28
+- [x] Bug 15 — nomes no exportar: regra única em `src/main/nomeArquivo.ts`, usada pelo exportar e pelo "Salvar como…" dos anexos (`CON`, `NUL`, `COM1`, `LPT1`… com ou sem extensão ganham `_` na frente; ponto e espaço do fim saem; título vazio vira "Sem título"). Bateria r28 (janela de salvar falsa, nada gravado)
+- [x] Bug 16 — README (app certificado pela Microsoft Store, em teste com um grupo fechado) e LOJA.md (ícone "MC ligado" feito, cor `#202020`, registro do 1º envio de 11/12/2026)
+- [x] Bugs 21 e 22 — Assistente de IA com mensagens em português claro: sem internet, chave recusada (401/403/400), limite grátis (429), Gemini com problemas (5xx) e resposta inesperada (HTML, texto, JSON cortado), sem códigos técnicos e sem a chave. Sem internet, as Configurações trocam para o modo manual mantendo a chave. Variável só de teste `MEU_CADERNO_TESTE_GEMINI` (só sem empacotar, só 127.0.0.1/localhost). Bateria r29 (servidor falso local)
+- [x] Caixa de confirmação do próprio app no lugar do `confirm()`/`alert()` do navegador (trocar cofre, restaurar backup, esvaziar a Lixeira, excluir de vez, tela de recuperação): visual do app nos temas claro e escuro, botão vermelho e foco no Cancelar nas ações perigosas, Tab preso, Esc/clique fora cancelam, Enter aciona o botão em foco, foco devolvido ao fechar, sem animação com prefers-reduced-motion. Baterias r30 e r31
+- [x] **1.0.3 pronta para gerar a versão** (falta só subir o número no `package.json`)
 
 ## ✨ Assistente de IA
 

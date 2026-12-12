@@ -1256,7 +1256,15 @@ if (!app.requestSingleInstanceLock()) {
       if (!problemaCofre) alterado = alteradoDesdeOUltimoBackup()
 
       protocol.handle('cofre', (req) => {
-        const nome = basename(decodeURIComponent(new URL(req.url).pathname))
+        // endereço com "%" mal formado (ex.: cofre://anexo/%E0): o decodeURIComponent lançaria
+        // erro; vira 404 e a imagem mostra o cartão "Imagem indisponível"
+        let nome: string
+        try {
+          nome = basename(decodeURIComponent(new URL(req.url).pathname))
+        } catch {
+          return new Response('Endereço inválido', { status: 404 })
+        }
+        if (!nome) return new Response('Endereço inválido', { status: 404 })
         return net.fetch(pathToFileURL(join(dirAnexos(), nome)).toString())
       })
 

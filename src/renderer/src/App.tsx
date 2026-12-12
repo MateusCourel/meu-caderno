@@ -27,6 +27,7 @@ import { CaixaAviso } from './CaixaAviso'
 import AvisoAtualizacao from './AvisoAtualizacao'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
 import type { PosicaoSoltar } from './BarraLateral'
+import { confirmar } from './Confirmar'
 import {
   BOAS_VINDAS,
   caminhoAte,
@@ -430,10 +431,15 @@ export default function App(): React.JSX.Element {
               <>
                 <button
                   className="botao perigo"
-                  onClick={() =>
-                    confirm('Apagar para sempre tudo que está na lixeira?') &&
-                    excluirDeVez(lixo.map((p) => p.id))
-                  }
+                  onClick={async () => {
+                    const ok = await confirmar({
+                      titulo: 'Esvaziar a lixeira?',
+                      texto: 'Tudo o que está na lixeira será apagado para sempre.',
+                      confirmar: 'Esvaziar lixeira',
+                      perigo: true
+                    })
+                    if (ok) excluirDeVez(lixo.map((p) => p.id))
+                  }}
                 >
                   Esvaziar lixeira
                 </button>
@@ -450,11 +456,15 @@ export default function App(): React.JSX.Element {
                     </button>
                     <button
                       className="botao perigo"
-                      onClick={() =>
-                        confirm(
-                          `Apagar "${p.titulo || 'Sem título'}" e as subpáginas para sempre?`
-                        ) && excluirDeVez([p.id])
-                      }
+                      onClick={async () => {
+                        const ok = await confirmar({
+                          titulo: 'Excluir de vez?',
+                          texto: `"${p.titulo || 'Sem título'}" e as subpáginas serão apagadas para sempre.`,
+                          confirmar: 'Excluir',
+                          perigo: true
+                        })
+                        if (ok) excluirDeVez([p.id])
+                      }}
                     >
                       Excluir
                     </button>

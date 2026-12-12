@@ -16,7 +16,8 @@ Editor de anotações para desktop inspirado no Notion — **100% local**, sem c
 
 ## 🛒 Instalar pela Microsoft Store
 
-> **Disponível após a aprovação da Microsoft** (o envio ainda está em análise).
+> O app foi **certificado pela Microsoft Store** e está em teste com um grupo fechado. O link
+> público vem quando ele abrir ao público; até lá, a página abaixo só abre para quem está no grupo.
 
 <https://apps.microsoft.com/detail/9P8KDDMJTQTD>
 

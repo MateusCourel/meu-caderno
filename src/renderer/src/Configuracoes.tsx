@@ -6,6 +6,7 @@ import { SecaoIA } from './Assistente'
 import { esquecerMover } from './moverBlocos'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 import { instalarAtualizacao, useAtualizacao } from './atualizacao'
+import { confirmar } from './Confirmar'
 
 /** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
  *  (fica até fechar). `n` muda a cada mensagem (o tempo recomeça). */
@@ -98,12 +99,14 @@ export default function Configuracoes({
 
   const restaurar = (): Promise<void> =>
     tarefa(async () => {
-      if (
-        !confirm(
-          'Restaurar um backup substitui as páginas atuais.\nAntes disso, o estado atual é guardado num backup novo.\n\nContinuar?'
-        )
-      )
-        return
+      const ok = await confirmar({
+        titulo: 'Restaurar um backup?',
+        texto:
+          'Restaurar um backup substitui as páginas atuais.\n\nAntes disso, o estado atual é guardado num backup novo.',
+        confirmar: 'Restaurar',
+        perigo: true
+      })
+      if (!ok) return
       esquecerMover() // nada de colar no caderno restaurado blocos recortados antes
       await salvarTudo()
       if (await window.api.restaurarBackup()) location.reload()
@@ -111,12 +114,16 @@ export default function Configuracoes({
 
   const trocarCofre = (): Promise<void> =>
     tarefa(async () => {
-      if (
-        !confirm(
-          'Escolha a pasta do cofre.\n\n• Pasta vazia = começa um caderno novo.\n• Para levar suas páginas junto, copie antes o conteúdo da pasta atual para lá.\n\nContinuar?'
-        )
-      )
-        return
+      const ok = await confirmar({
+        titulo: 'Trocar a pasta do cofre?',
+        texto: 'Na próxima janela, escolha a pasta onde o caderno vai ficar.',
+        itens: [
+          'Pasta vazia = começa um caderno novo.',
+          'Para levar suas páginas junto, copie antes o conteúdo da pasta atual para lá.'
+        ],
+        confirmar: 'Escolher pasta'
+      })
+      if (!ok) return
       esquecerMover() // nada de colar no cofre novo blocos recortados neste
       await salvarTudo()
       if (await window.api.escolherCofre()) location.reload()

@@ -3,6 +3,7 @@ import { promises as fs, existsSync } from 'fs'
 import { createHash, randomBytes } from 'crypto'
 import { basename, extname, join, resolve } from 'path'
 import { gravarAtomico } from './gravacao'
+import { finalizarNome, limparNome } from './nomeArquivo'
 
 /* =========================================================
    ANEXOS DO COFRE (pasta "anexos", nome = hash do conteúdo)
@@ -114,25 +115,18 @@ export function mostrarAnexo(pasta: string, url: unknown): ResultadoAbrir {
    Copia o anexo para onde a pessoa escolher. Nunca abre nem executa o arquivo salvo. */
 
 const EXT_IMAGEM = lista('png jpg jpeg gif webp bmp avif svg tif tiff ico heic')
-const RESERVADOS_WINDOWS = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i
 
-/** nome sugerido na janela de salvar: sem caracteres que o Windows recusa, com a extensão do anexo */
+/** nome sugerido na janela de salvar: sem caracteres que o Windows recusa, com a extensão do anexo
+ *  (mesma regra do exportar: ver nomeArquivo.ts) */
 export function nomeParaSalvar(nome: unknown, ext: string): string {
-  const semFim = (s: string): string => s.replace(/[.\s]+$/, '') // o Windows tira ponto e espaço do fim
-  let base = semFim(
-    (typeof nome === 'string' ? nome : '')
-      .replace(/[<>:"/\\|?*]|\p{Cc}/gu, '_') // proibidos no Windows (e caracteres de controle)
-      .replace(/\s+/g, ' ')
-      .trim()
-  )
+  let base = limparNome(nome)
   // já termina com a extensão do anexo: não repete. Imagem guardada em outro formato (ex.:
   // "image.png" do Notion que o cofre guardou como .webp): troca a extensão, sem "image.png.webp"
   const extDoNome = extensaoDe(base)
   if (ext && (extDoNome === ext || (EXT_IMAGEM.has(ext) && EXT_IMAGEM.has(extDoNome)))) {
     base = base.slice(0, -(extDoNome.length + 1)).trim()
   }
-  base = semFim(base).slice(0, 150).trim() || 'arquivo'
-  if (RESERVADOS_WINDOWS.test(base)) base = '_' + base // CON, NUL, COM1... não podem ser nome de arquivo
+  base = finalizarNome(base, 'arquivo', 150)
   return ext ? base + '.' + ext : base
 }
 

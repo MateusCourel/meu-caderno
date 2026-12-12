@@ -22,12 +22,10 @@ versão e as capacidades do `.appx` gerado e para se algo não bater.
 
 ## Antes de enviar
 
-- [ ] **[CONFERIR] Ícone.** O `build/icon.png` atual (e, por isso, as imagens de `build/appx/`) é o
-  **logotipo do Electron**, que veio do modelo do projeto. É marca de terceiros (OpenJS
-  Foundation) e a Store pode recusar o app por isso (política 10.1 — conteúdo de terceiros).
-  Há 4 opções originais em `docs/icone/opcoes/` (a folha `docs/icone/comparar.png` compara as opções 3 e 4). Escolhida
-  uma, `scripts/aplicar-icone.ps1 -Opcao N` refaz `build/icon.png`, `build/icon.ico`,
-  `build/icon.icns`, `resources/icon.png` e todas as imagens de `build/appx/`.
+- [x] **Ícone (feito).** Escolhida a **opção 4, "MC ligado"** (as iniciais MC, original do
+  projeto), aplicada com `scripts/aplicar-icone.ps1 -Opcao 4`, que refez `build/icon.png`,
+  `build/icon.ico`, `build/icon.icns`, `resources/icon.png` e todas as imagens de `build/appx/`.
+  As outras opções continuam em `docs/icone/opcoes/`.
 - [x] **Nome "Notion" (resolvido).** A descrição do pacote (campo `description` do
   `package.json`, que vai para o manifesto, em `Properties/Description` e no
   `VisualElements/Description`) agora é "Caderno de anotações em blocos, 100% local", sem a marca.
@@ -287,6 +285,29 @@ Teste sem instalar nada: fora do app empacotado, `MEU_CADERNO_TESTE_LOJA=1` simu
 Atualizações futuras: gere a versão nova (tag), baixe o artefato `meu-caderno-store`, crie um novo
 envio e troque só o pacote e as notas da versão. A Store entrega a atualização sozinha.
 
+## O que foi escolhido no 1º envio (11/12/2026)
+
+Registro do que ficou no Partner Center no primeiro envio (versão 1.0.2), para repetir ou mudar
+de propósito nos próximos. **Resultado: certificado no primeiro envio.**
+
+| Onde | O que foi escolhido |
+| --- | --- |
+| Preço | **Grátis** (moeda BRL), sem versão de avaliação |
+| Mercados | **Todos os mercados** |
+| Visibilidade | **Público particular** (Private audience) para o grupo **"Teste"**, com **link restrito**; o app fica **detectável** para quem está no grupo |
+| Publicação | **Manual** (publicar depois da certificação, na hora escolhida) |
+| Categoria | **Produtividade** |
+| Política de privacidade | Link do `PRIVACIDADE.md` no GitHub: <https://github.com/MateusCourel/meu-caderno/blob/main/PRIVACIDADE.md> |
+| Site | O repositório: <https://github.com/MateusCourel/meu-caderno> |
+| Suporte | A página de issues: <https://github.com/MateusCourel/meu-caderno/issues> |
+| Telefone e endereço | Em branco |
+| Declaração de IA generativa | **Marcada** (o Assistente de IA opcional usa o Gemini) |
+| "Gravar e transmitir clipes" | **Desmarcado** |
+| Requisitos | **Teclado** e **mouse** recomendados |
+| Classificação etária (IARC) | Tipo **"Todos os outros tipos de aplicativo"**; só **"Conteúdo online" = Sim** (por causa do conteúdo gerado por IA), todo o resto **Não**. Resultado: **Livre / 3+** (ClassInd **L**, PEGI **3**, ESRB **Todos**, USK **0**) |
+| Pacote | **x64**; família de dispositivos só **Windows 10/11 Desktop**; versão mínima **10.0.17763** |
+| Capacidade restrita | Aviso de **`runFullTrust`** respondido com a justificativa (app de desktop feito com Electron, roda como um programa comum do Windows) |
+
 ## Imagens do pacote
 
 `build/appx/` (geradas de `build/icon.png` por `scripts/gerar-imagens-store.ps1`, com o System.Drawing do Windows, sem baixar nada;
@@ -294,5 +315,5 @@ o `scripts/aplicar-icone.ps1 -Opcao N` já apaga as antigas e roda esse script):
 `StoreLogo` (50 px), `Square44x44Logo` (44 px), `Square150x150Logo` (150 px) e `Wide310x150Logo`
 (310×150), nas escalas 100, 125, 150, 200 e 400; e `Square44x44Logo.targetsize-16/24/32/48/256`
 (com e sem "placa") para a barra de tarefas e o Explorador. Com escalas, o electron-builder roda o
-`makepri` e gera o `resources.pri` do pacote. Cor de fundo dos blocos (`appx.backgroundColor`): `#2B2E3A`, a do ícone atual; o
+`makepri` e gera o `resources.pri` do pacote. Cor de fundo dos blocos (`appx.backgroundColor`): `#202020`, a do ícone atual (opção 4); o
 `aplicar-icone.ps1` troca pela do ícone escolhido.

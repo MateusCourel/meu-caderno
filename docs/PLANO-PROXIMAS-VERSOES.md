@@ -92,10 +92,10 @@ com o nome; Assistente sem streaming; galeria Picsum só quando não há termo d
 Achados por leitura do código; "provável" = não reproduzido nesta tarefa. Os passos de reprodução
 devem ser feitos só no ambiente isolado (ou com um cofre de teste).
 
-**Situação (1.0.3, parte A):** os bugs **1, 2, 3, 4, 5 e 8** foram corrigidos, cada um com a sua
-bateria no ambiente isolado (r22 a r27, indicadas na coluna Gravidade). As linhas e os passos de
-reprodução abaixo descrevem o código da 1.0.2. A parte B da 1.0.3 fica com os bugs 14, 15, 16, 21
-e 22.
+**Situação (1.0.3):** na parte A, os bugs **1, 2, 3, 4, 5 e 8** foram corrigidos (baterias r22 a
+r27); na parte B, os bugs **14, 15, 16, 21 e 22** (baterias r28 e r29; o 16 é só documentação).
+Cada bateria está indicada na coluna Gravidade. As linhas e os passos de reprodução abaixo
+descrevem o código da 1.0.2.
 
 ### Perda de dados, salvar e fechar
 
@@ -114,14 +114,14 @@ e 22.
 
 ### Microsoft Store (MSIX) e Windows
 
-| #   | Gravidade | Onde                                                 | Problema                                                                                                                                                                                                                                                                                                                                                 | Como reproduzir                                                                          |
-| --- | --------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 11  | Média     | `src/main/index.ts:874-876`; LOJA.md                 | Versão do GitHub e da Store abertas ao mesmo tempo: o `requestSingleInstanceLock` pode não valer entre o pacote e o app comum (não documentado pela Microsoft). Duas instâncias no mesmo cofre desfazem a edição uma da outra.                                                                                                                           | Na instalação real: abrir a da Store e depois o portátil/instalador (TESTES-MANUAIS.md). |
-| 12  | Baixa     | `src/main/index.ts:59-80`; LOJA.md                   | Na Store, a configuração (pasta do cofre, backup) e as chaves podem ficar só na pasta privada virtualizada. Desinstalar a Store apaga essa pasta: reinstalar volta ao cofre padrão e pede as chaves de novo (o cofre em si continua intacto). Também falta conferir na prática se o "temporário + renomear" das chaves funciona no AppData virtualizado. | Instalação real: trocar a pasta do cofre na Store, desinstalar, reinstalar.              |
-| 13  | Baixa     | `src/main/index.ts:63-68`                            | Padrão de backup em `OneDrive\Backup Meu Caderno` e, com "Backup de pastas" do OneDrive ligado, o cofre também fica no OneDrive: um problema de sincronização (ou arquivo "só online") atinge os dois de uma vez.                                                                                                                                        | PC com Documentos movido para o OneDrive.                                                |
-| 14  | Baixa     | `src/main/index.ts:893`                              | `decodeURIComponent` do protocolo `cofre://` lança erro com `%` mal formado (a imagem só não carrega; sem risco de segurança, o `basename` segura o caminho).                                                                                                                                                                                            | Bloco de imagem com `cofre://anexo/%E0`.                                                 |
-| 15  | Baixa     | `src/main/exportar.ts:45-50`                         | `nomeSeguro` do exportar não trata nomes reservados do Windows (`CON`, `NUL`, `COM1`) nem ponto/espaço no fim: página com título "CON" sugere um nome que o Windows recusa.                                                                                                                                                                              | Página com título `CON` → Exportar → PDF.                                                |
-| 16  | Baixa     | `README.md:159`; `docs/loja/LOJA.md:267-272`, `:539` | Documentação desatualizada: README diz que o envio "ainda está em análise"; LOJA.md ainda fala do logotipo do Electron e da cor `#2B2E3A`.                                                                                                                                                                                                               | —                                                                                        |
+| #   | Gravidade                                       | Onde                                                 | Problema                                                                                                                                                                                                                                                                                                                                                 | Como reproduzir                                                                          |
+| --- | ----------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 11  | Média                                           | `src/main/index.ts:874-876`; LOJA.md                 | Versão do GitHub e da Store abertas ao mesmo tempo: o `requestSingleInstanceLock` pode não valer entre o pacote e o app comum (não documentado pela Microsoft). Duas instâncias no mesmo cofre desfazem a edição uma da outra.                                                                                                                           | Na instalação real: abrir a da Store e depois o portátil/instalador (TESTES-MANUAIS.md). |
+| 12  | Baixa                                           | `src/main/index.ts:59-80`; LOJA.md                   | Na Store, a configuração (pasta do cofre, backup) e as chaves podem ficar só na pasta privada virtualizada. Desinstalar a Store apaga essa pasta: reinstalar volta ao cofre padrão e pede as chaves de novo (o cofre em si continua intacto). Também falta conferir na prática se o "temporário + renomear" das chaves funciona no AppData virtualizado. | Instalação real: trocar a pasta do cofre na Store, desinstalar, reinstalar.              |
+| 13  | Baixa                                           | `src/main/index.ts:63-68`                            | Padrão de backup em `OneDrive\Backup Meu Caderno` e, com "Backup de pastas" do OneDrive ligado, o cofre também fica no OneDrive: um problema de sincronização (ou arquivo "só online") atinge os dois de uma vez.                                                                                                                                        | PC com Documentos movido para o OneDrive.                                                |
+| 14  | Baixa · ✅ corrigido na 1.0.3 (bateria r28)     | `src/main/index.ts:893`                              | `decodeURIComponent` do protocolo `cofre://` lança erro com `%` mal formado (a imagem só não carrega; sem risco de segurança, o `basename` segura o caminho).                                                                                                                                                                                            | Bloco de imagem com `cofre://anexo/%E0`.                                                 |
+| 15  | Baixa · ✅ corrigido na 1.0.3 (bateria r28)     | `src/main/exportar.ts:45-50`                         | `nomeSeguro` do exportar não trata nomes reservados do Windows (`CON`, `NUL`, `COM1`) nem ponto/espaço no fim: página com título "CON" sugere um nome que o Windows recusa.                                                                                                                                                                              | Página com título `CON` → Exportar → PDF.                                                |
+| 16  | Baixa · ✅ corrigido na 1.0.3 (só documentação) | `README.md:159`; `docs/loja/LOJA.md:267-272`, `:539` | Documentação desatualizada: README diz que o envio "ainda está em análise"; LOJA.md ainda fala do logotipo do Electron e da cor `#2B2E3A`.                                                                                                                                                                                                               | —                                                                                        |
 
 ### Backup e importação do Notion
 
@@ -133,11 +133,11 @@ e 22.
 
 ### Assistente de IA
 
-| #   | Gravidade        | Onde                                                                        | Problema                                                                                                                                                                                                                                                                                                                                                             | Como reproduzir                                                                                                             |
-| --- | ---------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 20  | Média (provável) | `src/renderer/src/Assistente.tsx:244-262`, `:338`; `acoesPagina.ts` (vigia) | **"Melhorar" troca a página inteira pelo Markdown da resposta.** O que o Markdown não representa (Destaque/callout, cores, bloco de arquivo, títulos expansíveis e o bloco "Página") some; a prévia só protege as imagens do cofre. Os blocos "Página" que saem mandam as subpáginas para a Lixeira (com aviso e Desfazer). O Ctrl+Z desfaz, mas a prévia não avisa. | Modo manual (sem chave): página com Destaque, anexo e subpágina → Melhorar → colar de volta o Markdown do pedido → Aplicar. |
-| 21  | Média            | `src/main/ia.ts:105-109`, `:158-164`, `:251`                                | **Sem internet, a mensagem é técnica.** O `net.fetch` rejeita com textos como `net::ERR_INTERNET_DISCONNECTED` ou `net::ERR_NAME_NOT_RESOLVED`, que aparecem crus no Assistente e nas Configurações. Sem internet também não dá para salvar nada da seção de IA (a lista de modelos é o teste da chave), nem para voltar ao modo manual mantendo a chave.            | Desligar a rede, abrir o Assistente com o Gemini configurado (chave falsa) e pedir Resumir.                                 |
-| 22  | Baixa            | `src/main/ia.ts:85-96`, `:202`; `Assistente.tsx:99-105`                     | Chave inválida: 400 com "API key" e 403 têm mensagem amigável, mas 401 e respostas que não são JSON caem em "Erro do Gemini (401)…" ou num `SyntaxError` em inglês ("Unexpected token…").                                                                                                                                                                            | Servidor falso devolvendo 401 ou HTML (como nas baterias de atualização).                                                   |
+| #   | Gravidade                                   | Onde                                                                        | Problema                                                                                                                                                                                                                                                                                                                                                             | Como reproduzir                                                                                                             |
+| --- | ------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 20  | Média (provável)                            | `src/renderer/src/Assistente.tsx:244-262`, `:338`; `acoesPagina.ts` (vigia) | **"Melhorar" troca a página inteira pelo Markdown da resposta.** O que o Markdown não representa (Destaque/callout, cores, bloco de arquivo, títulos expansíveis e o bloco "Página") some; a prévia só protege as imagens do cofre. Os blocos "Página" que saem mandam as subpáginas para a Lixeira (com aviso e Desfazer). O Ctrl+Z desfaz, mas a prévia não avisa. | Modo manual (sem chave): página com Destaque, anexo e subpágina → Melhorar → colar de volta o Markdown do pedido → Aplicar. |
+| 21  | Média · ✅ corrigido na 1.0.3 (bateria r29) | `src/main/ia.ts:105-109`, `:158-164`, `:251`                                | **Sem internet, a mensagem é técnica.** O `net.fetch` rejeita com textos como `net::ERR_INTERNET_DISCONNECTED` ou `net::ERR_NAME_NOT_RESOLVED`, que aparecem crus no Assistente e nas Configurações. Sem internet também não dá para salvar nada da seção de IA (a lista de modelos é o teste da chave), nem para voltar ao modo manual mantendo a chave.            | Desligar a rede, abrir o Assistente com o Gemini configurado (chave falsa) e pedir Resumir.                                 |
+| 22  | Baixa · ✅ corrigido na 1.0.3 (bateria r29) | `src/main/ia.ts:85-96`, `:202`; `Assistente.tsx:99-105`                     | Chave inválida: 400 com "API key" e 403 têm mensagem amigável, mas 401 e respostas que não são JSON caem em "Erro do Gemini (401)…" ou num `SyntaxError` em inglês ("Unexpected token…").                                                                                                                                                                            | Servidor falso devolvendo 401 ou HTML (como nas baterias de atualização).                                                   |
 
 ### Acessibilidade básica
 
@@ -236,12 +236,33 @@ Só correções pequenas e seguras, sem funcionalidade nova.
 6. ✅ Excluir de vez espera a fila e bloqueia o arquivo (gravação atrasada não o recria; restaurar
    backup libera) — bug 8, bateria r27.
 
-**Parte B — a fazer:**
+**Parte B — correções pequenas (feita):**
 
-7. Protocolo `cofre://` com `%` mal formado — bug 14.
-8. Nomes reservados no exportar — bug 15.
-9. README e LOJA.md atualizados — bug 16.
-10. Mensagens claras do Assistente sem internet, 401 e resposta não-JSON — bugs 21 e 22.
+7. ✅ Protocolo `cofre://` com `%` mal formado: o endereço inválido devolve 404 (a imagem mostra o
+   cartão "Imagem indisponível"), sem erro no processo principal — bug 14, bateria r28.
+8. ✅ Nomes no exportar: uma regra só (`src/main/nomeArquivo.ts`) para o exportar e para o "Salvar
+   como…" dos anexos: `CON`, `NUL`, `COM1`, `LPT1`… (com ou sem extensão) ganham `_` na frente,
+   ponto e espaço do fim saem, caracteres proibidos viram `_`, título vazio vira "Sem título" —
+   bug 15, bateria r28 (janela de salvar trocada por uma falsa; nada gravado).
+9. ✅ README (certificado pela Store, em teste com um grupo fechado) e LOJA.md (ícone "MC ligado",
+   cor `#202020` e o registro do 1º envio) — bug 16.
+10. ✅ Assistente de IA em português claro, sem códigos: sem internet (`net::ERR_…`), 401/403 e
+    400 de chave, 429, 5xx e resposta que não é JSON (HTML, texto, JSON cortado); nunca com a
+    chave. Sem internet, as Configurações trocam para o modo manual mantendo a chave; escolher o
+    Gemini sem internet mostra a mensagem clara. Variável só de teste `MEU_CADERNO_TESTE_GEMINI`
+    (só sem empacotar, só `127.0.0.1`/`localhost`) — bugs 21 e 22, bateria r29 (servidor falso
+    local; nada vai à internet).
+11. ✅ Melhoria: **caixa de confirmação do próprio app** (`Confirmar.tsx` / `CaixaConfirmar.tsx`)
+    no lugar do `confirm()`/`alert()` do navegador (que aparecia com o título "meu-caderno",
+    botões OK/Cancelar e o visual do Windows): trocar o cofre, restaurar backup, esvaziar a
+    Lixeira, excluir de vez, e na tela de recuperação (restaurar o último backup, reconstruir o
+    índice e o aviso "Backup restaurado"). Título, texto com lista, botões com nomes claros,
+    vermelho e foco no Cancelar nas ações perigosas, Tab preso, Esc e clique fora cancelam, Enter
+    aciona o botão em foco, o foco volta para onde estava, temas claro e escuro, sem animação com
+    `prefers-reduced-motion`. Os diálogos nativos do processo principal (tela travada, salvar
+    antes de fechar, erro ao abrir) continuam nativos — baterias r30 e r31.
+
+A 1.0.3 está pronta para gerar a versão (falta só subir o número no `package.json`).
 
 ### 1.1 — o que entra antes do público
 
@@ -330,3 +351,11 @@ código da 1.0.2): **1455 verificações OK e 0 falhas**.
 As baterias cobrem o que já foi corrigido. Os bugs da seção 2 não são cobertos por elas: nenhum
 foi reproduzido nesta tarefa (que não criou baterias novas). Cada correção da 1.0.3 deve vir com a
 bateria correspondente.
+
+**1.0.3 completa (partes A e B), 12/12/2026:** `todas.sh` (r1 a r31) no mesmo ambiente isolado,
+com o build da 1.0.3: **1729 verificações OK e 0 falhas** — r22 a r27 (parte A): 146 OK; r28: 25,
+r29: 43, r30: 41, r31: 19 (parte B). `atu-todas.sh` com o servidor falso de atualização
+(127.0.0.1:8761): 130 OK, 0 falhas. A troca do `confirm()` pela caixa do app mudou o jeito de
+responder a confirmação em t3, t4, teste10, teste11, teste18 e teste27, e as mensagens novas do
+Gemini mudaram duas verificações da r19 e uma da r20 (as cópias antigas ficaram como
+`*.antes-confirmar.mjs` e `*.antes-parteB.mjs` no ambiente isolado).

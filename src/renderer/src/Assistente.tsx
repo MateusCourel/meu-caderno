@@ -82,8 +82,23 @@ Use somente informações que estão no texto. Responda somente com o Markdown, 
 const agora = (): number => performance.now()
 const ms = (desde: number): number => Math.round(agora() - desde)
 
-const limparErro = (e: unknown): string =>
-  (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+/* mensagem do erro sem o prefixo do Electron. Rede de segurança: texto técnico que escapou
+   (net::ERR_…, "Unexpected token…" do JSON, TypeError em inglês) nunca aparece cru */
+const limparErro = (e: unknown): string => {
+  const m = String((e as Error)?.message ?? e).replace(
+    /^Error invoking remote method '[^']+': (\w*Error: )?/,
+    ''
+  )
+  if (/net::ERR_/.test(m))
+    return 'Sem conexão com a internet (ou o Google não respondeu). Confira a conexão e tente de novo. O modo manual funciona sem internet.'
+  if (
+    e instanceof SyntaxError ||
+    e instanceof TypeError ||
+    /Unexpected token|is not valid JSON|JSON at position|Unexpected end of JSON/i.test(m)
+  )
+    return 'A resposta veio de um jeito inesperado. Tente de novo.'
+  return m
+}
 
 /* tira os ids dos blocos (o editor cria ids novos ao inserir) */
 function semIds(b: Block): PartialBlock {
@@ -99,9 +114,13 @@ function semIds(b: Block): PartialBlock {
 function extrairJson(t: string): unknown {
   const i = t.indexOf('{')
   const f = t.lastIndexOf('}')
-  if (i < 0 || f < i)
-    throw new Error('A resposta não veio no formato esperado (JSON). Tente de novo.')
-  return JSON.parse(t.slice(i, f + 1))
+  const erro = 'A resposta não veio no formato esperado (JSON). Tente de novo.'
+  if (i < 0 || f < i) throw new Error(erro)
+  try {
+    return JSON.parse(t.slice(i, f + 1))
+  } catch {
+    throw new Error(erro) // nunca o "Unexpected token…" em inglês
+  }
 }
 
 function tirarCercaMarkdown(t: string): string {
@@ -209,8 +228,9 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
       const usados = new Set<string>()
       const novos: PartialBlock[] = []
       const depois: string[] = []
-      for (const s of plano.secoes ?? []) {
-        const ids = (s.blocos ?? []).filter((id) => p.blocosPorId.has(id) && !usados.has(id))
+      for (const s of Array.isArray(plano?.secoes) ? plano.secoes : []) {
+        if (!s || typeof s !== 'object' || !Array.isArray(s.blocos)) continue
+        const ids = s.blocos.filter((id) => p.blocosPorId.has(id) && !usados.has(id))
         if (!ids.length) continue
         const t = typeof s.titulo === 'string' ? s.titulo.trim().slice(0, 120) : ''
         if (t) {
@@ -525,7 +545,8 @@ export function SecaoIA({ statusInicial }: { statusInicial: StatusIA }): React.J
       const s = await window.api.iaSalvar(novo)
       setStatus(s)
       if (s.provedor === 'gemini') {
-        setModelos(await window.api.iaModelos())
+        // já salvo; a lista (de novo pela internet) é só para o seletor: se falhar, fica a atual
+        setModelos(await window.api.iaModelos().catch(() => [s.modelo]))
         setMsg('✓ Gemini conectado. Modelo: ' + s.modelo)
       } else setMsg('✓ Modo manual ativado.')
       setChave('')
