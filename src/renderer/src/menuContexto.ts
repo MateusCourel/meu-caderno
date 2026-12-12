@@ -6,6 +6,7 @@ import {
 } from './historico'
 import type { EditorDaPagina } from './historico'
 import { nomeDoBloco, salvarAnexoDoCofre } from './salvarComo'
+import type { Formato } from './salvarComo'
 
 /* =========================================================
    MENU DO BOTÃO DIREITO — lado da interface
@@ -13,7 +14,8 @@ import { nomeDoBloco, salvarAnexoDoCofre } from './salvarComo'
    - responde o que há no lugar clicado: se é o editor de blocos da página aberta e se dá para
      desfazer/refazer (o Desfazer/Refazer nativo do Chromium não conhece o histórico do editor)
    - faz as ações que precisam da interface: Desfazer/Refazer no editor (o mesmo caminho dos
-     botões ↶ ↷ e do Ctrl+Z) e "Salvar imagem como…" (o mesmo fluxo do botão ⬇)
+     botões ↶ ↷ e do Ctrl+Z) e "Salvar imagem como" (o mesmo fluxo do botão ⬇, com o formato
+     escolhido no submenu; sem formato = GIF, SVG...: o original)
    ========================================================= */
 
 let alvo: Node | null = null // onde foi o último clique com o botão direito
@@ -45,6 +47,10 @@ function nomeDaImagem(url: string): string {
   return (aberto && procurar(aberto.editor.document)) || 'imagem'
 }
 
+/** formato escolhido no submenu "Salvar imagem como" (só os três que o ⬇ oferece) */
+const formatoDoMenu = (f: string | undefined): Formato | undefined =>
+  f === 'png' || f === 'jpeg' || f === 'webp' ? f : undefined
+
 let instalado = false
 export function instalarMenuContexto(): void {
   if (instalado) return
@@ -68,11 +74,11 @@ export function instalarMenuContexto(): void {
       podeRefazer: podeRefazerNaPagina(a.editor)
     }
   })
-  window.api.aoAcaoDoMenu((acao, dado) => {
+  window.api.aoAcaoDoMenu((acao, dado, extra) => {
     const a = aberto
     if (acao === 'desfazer' && a) desfazerNaPagina(a.editor, a.pagina)
     else if (acao === 'refazer' && a) refazerNaPagina(a.editor)
     else if (acao === 'salvarImagem' && dado?.startsWith('cofre://anexo/'))
-      void salvarAnexoDoCofre(dado, nomeDaImagem(dado))
+      void salvarAnexoDoCofre(dado, nomeDaImagem(dado), formatoDoMenu(extra))
   })
 }

@@ -81,8 +81,9 @@ const api = {
     })
   },
   /** menu do botão direito: desfazer/refazer no editor e "Salvar imagem como…" */
-  aoAcaoDoMenu: (fn: (acao: string, dado?: string) => void) => {
-    const ouvinte = (_e: unknown, acao: string, dado?: string): void => fn(acao, dado)
+  aoAcaoDoMenu: (fn: (acao: string, dado?: string, extra?: string) => void) => {
+    const ouvinte = (_e: unknown, acao: string, dado?: string, extra?: string): void =>
+      fn(acao, dado, extra)
     ipcRenderer.on('menu:acao', ouvinte)
     return () => {
       ipcRenderer.removeListener('menu:acao', ouvinte)

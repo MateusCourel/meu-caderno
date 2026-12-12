@@ -49,6 +49,7 @@ import {
   selecaoDeBlocos
 } from './selecaoBlocos'
 import { registrarEditor } from './moverBlocos'
+import { selecaoNaMargem } from './selecaoNaMargem'
 import { enviarArquivo } from './anexos'
 import CapaPagina from './Capa'
 import { capaAleatoria } from './capas'
@@ -122,6 +123,7 @@ function EditorPagina({
     // + o que é colado/solto entra sem U+FFFC, o "OBJ" (limparColagem.ts)
     // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
     // + destaques do Procurar na página, Ctrl+F (procurarNaPagina.ts)
+    // + arrastar a seleção de texto até a margem para no começo/fim da linha (selecaoNaMargem.ts)
     extensions: [
       ...extensoesCodigo,
       selecaoDeBlocos(),
@@ -132,7 +134,8 @@ function EditorPagina({
       reabrirMenuSugestao(),
       limparColagem(),
       arquivoNoBlocoVazio(),
-      procurarNaPagina()
+      procurarNaPagina(),
+      selecaoNaMargem()
     ],
     initialContent: inicial,
     dictionary: pt,

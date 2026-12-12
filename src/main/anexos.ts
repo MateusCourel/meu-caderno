@@ -143,6 +143,12 @@ const FORMATO_DA_EXT: Record<string, FormatoImagem> = {
 }
 /** imagens do cofre que a interface sabe converter (createImageBitmap + canvas) */
 const EXT_CONVERTIVEL = lista('png jpg jpeg webp bmp avif')
+/** o "Salvar como…" desta imagem do cofre oferece PNG/JPEG/WebP? (menu do botão direito: com
+ *  submenu de formato só as convertíveis; GIF, SVG e o resto saem no formato original) */
+export function anexoConvertivel(url: unknown): boolean {
+  const arq = arquivoDoAnexo('.', url)
+  return !!arq && EXT_CONVERTIVEL.has(extensaoDe(arq))
+}
 const FILTROS_IMAGEM: Electron.FileFilter[] = [
   { name: 'PNG', extensions: ['png'] },
   { name: 'JPEG', extensions: ['jpg', 'jpeg'] },

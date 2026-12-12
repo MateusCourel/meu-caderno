@@ -244,7 +244,7 @@ declare global {
       /** menu do botão direito: o processo principal pergunta o que há no lugar clicado */
       aoPerguntarMenu: (fn: () => EstadoMenuContexto) => void
       /** menu do botão direito: ações que a interface faz (desfazer/refazer no editor, salvar imagem) */
-      aoAcaoDoMenu: (fn: (acao: string, dado?: string) => void) => () => void
+      aoAcaoDoMenu: (fn: (acao: string, dado?: string, extra?: string) => void) => () => void
     }
   }
 }

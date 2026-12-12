@@ -7,6 +7,7 @@ import type {
   WebContents
 } from 'electron'
 import { abrirNoNavegador, linkExterno, ouvir } from './seguranca'
+import { anexoConvertivel } from './anexos'
 
 /* =========================================================
    MENU DO BOTÃO DIREITO (evento 'context-menu' da janela principal)
@@ -14,7 +15,10 @@ import { abrirNoNavegador, linkExterno, ouvir } from './seguranca'
      (desativado) e "Adicionar ao dicionário"
    - link: "Abrir link" (só http, https e mailto, no navegador: o mesmo caminho seguro da janela)
      e "Copiar endereço do link"
-   - imagem do cofre: "Salvar imagem como…" (o mesmo fluxo do botão ⬇) e "Copiar imagem"
+   - imagem do cofre: "Salvar imagem como" com o submenu de formato PNG (padrão), JPEG e WebP,
+     como o menu do botão ⬇ (a janela do Windows abre só com o filtro do formato escolhido).
+     GIF (pode ser animado), SVG e as outras que o ⬇ não converte: um item só, "Salvar imagem
+     como…", no formato original. Depois vem "Copiar imagem"
    - texto editável: Desfazer, Refazer | Recortar, Copiar, Colar, Colar sem formatação |
      Selecionar tudo. No editor de blocos, Desfazer/Refazer vão para a interface e usam o mesmo
      histórico dos botões ↶ ↷ e do Ctrl+Z (o desfazer nativo do Chromium não conhece o histórico
@@ -38,6 +42,7 @@ interface ItemDoModelo {
   rotulo: string
   ativo: boolean
   separador?: true
+  submenu?: ItemDoModelo[]
 }
 interface MenuTeste {
   /** MEU_CADERNO_TESTE_MENU ligado: o menu não aparece e o dicionário do Windows não é tocado */
@@ -45,6 +50,7 @@ interface MenuTeste {
   ultimo: ItemDoModelo[] | null
   vezes: number
   dicionario: string[]
+  /** aciona o item com esse rótulo (procura também nos submenus; "Pai > Filho" escolhe um) */
   clicar: (rotulo: string) => boolean
 }
 const menuTeste: MenuTeste | null = TESTE
@@ -82,6 +88,12 @@ function perguntarTela(wc: WebContents): Promise<EstadoDaTela | null> {
 
 /* ---------- montar o menu ---------- */
 const separador: MenuItemConstructorOptions = { type: 'separator' }
+/** submenu "Salvar imagem como": os formatos do menu do botão ⬇, PNG primeiro (o padrão) */
+const FORMATOS = [
+  { formato: 'png', rotulo: 'PNG' },
+  { formato: 'jpeg', rotulo: 'JPEG' },
+  { formato: 'webp', rotulo: 'WebP' }
+] as const
 
 function montarItens(
   wc: WebContents,
@@ -121,15 +133,25 @@ function montarItens(
     ])
   }
 
-  // 3. imagem (Salvar como… só para as do cofre, pelo mesmo fluxo do botão ⬇)
+  // 3. imagem (Salvar como… só para as do cofre, pelo mesmo fluxo e regras do botão ⬇)
   if (p.mediaType === 'image' && p.srcURL) {
     const src = p.srcURL
     const x = p.x
     const y = p.y
+    const salvar = (formato?: (typeof FORMATOS)[number]['formato']) => (): void =>
+      wc.send('menu:acao', 'salvarImagem', src, formato)
+    const salvarComo: MenuItemConstructorOptions[] = !src.startsWith('cofre://anexo/')
+      ? []
+      : anexoConvertivel(src)
+        ? [
+            {
+              label: 'Salvar imagem como',
+              submenu: FORMATOS.map((f) => ({ label: f.rotulo, click: salvar(f.formato) }))
+            }
+          ]
+        : [{ label: 'Salvar imagem como…', click: salvar() }]
     grupo([
-      ...(src.startsWith('cofre://anexo/')
-        ? [{ label: 'Salvar imagem como…', click: () => wc.send('menu:acao', 'salvarImagem', src) }]
-        : []),
+      ...salvarComo,
       { label: 'Copiar imagem', enabled: p.hasImageContents, click: () => wc.copyImageAt(x, y) }
     ])
   }
@@ -180,14 +202,36 @@ function adicionarAoDicionario(sessao: Session, palavra: string): void {
 /** guarda o modelo para os testes (fora do app empacotado) */
 function anotarParaTeste(itens: MenuItemConstructorOptions[]): void {
   if (!menuTeste) return
+  const modelo = (lista: MenuItemConstructorOptions[]): ItemDoModelo[] =>
+    lista.map((i) =>
+      i.type === 'separator'
+        ? { rotulo: '—', ativo: false, separador: true }
+        : {
+            rotulo: String(i.label ?? ''),
+            ativo: i.enabled !== false,
+            ...(Array.isArray(i.submenu) ? { submenu: modelo(i.submenu) } : {})
+          }
+    )
+  /** procura o item pelo rótulo, também nos submenus ("Pai > Filho" escolhe dentro de um) */
+  const achar = (
+    lista: MenuItemConstructorOptions[],
+    caminho: string[]
+  ): MenuItemConstructorOptions | undefined => {
+    const [primeiro, ...resto] = caminho
+    for (const i of lista) {
+      const sub = Array.isArray(i.submenu) ? i.submenu : null
+      if (i.label === primeiro) return resto.length ? (sub ? achar(sub, resto) : undefined) : i
+      if (caminho.length === 1 && sub) {
+        const achado = achar(sub, caminho)
+        if (achado) return achado
+      }
+    }
+    return undefined
+  }
   menuTeste.vezes++
-  menuTeste.ultimo = itens.map((i) =>
-    i.type === 'separator'
-      ? { rotulo: '—', ativo: false, separador: true }
-      : { rotulo: String(i.label ?? ''), ativo: i.enabled !== false }
-  )
+  menuTeste.ultimo = modelo(itens)
   menuTeste.clicar = (rotulo) => {
-    const item = itens.find((i) => i.label === rotulo)
+    const item = achar(itens, rotulo.split(' > '))
     if (!item || item.enabled === false || !item.click) return false // roles (área de transferência): nunca pelo teste
     ;(item.click as () => void)()
     return true
