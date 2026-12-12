@@ -2,8 +2,8 @@ import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { pastaPortatil } from './loja'
 import { join } from 'path'
-import { readFileSync } from 'fs'
 import { gravarAtomico } from './gravacao'
+import { avisoConfigIlegivel, lerConfig } from './configArquivo'
 import {
   camposDaChave,
   lerChave,
@@ -36,18 +36,17 @@ const arq = (): string => join(pastaPortatil() ?? app.getPath('userData'), 'meu-
 /* lê o arquivo; uma chave antiga em texto puro é criptografada e o arquivo é regravado sem ela
    (se a migração falhar, a chave antiga continua valendo como estava) */
 function carregar(): void {
-  let lido: Record<string, unknown> = {}
-  try {
-    const j = JSON.parse(readFileSync(arq(), 'utf8'))
-    if (j && typeof j === 'object') lido = j
-  } catch {
-    /* primeira vez (ou arquivo ilegível): começa sem chave */
-  }
+  const leitura = lerConfig(arq())
+  const lido: Record<string, unknown> = leitura.estado === 'ok' ? leitura.dados : {}
   cfg = {
     provedor: lido.provedor === 'gemini' ? 'gemini' : 'manual',
     modelo: typeof lido.modelo === 'string' ? lido.modelo : ''
   }
   chave = lerChave(lido.chaveCifrada, lido.chave, NOME)
+  // ilegível (truncado, mexido à mão): já virou uma cópia "…corrompido-<data>.json"; o arquivo
+  // só é regravado quando a pessoa salvar de novo nas Configurações. Nada do conteúdo vai para o log
+  if (leitura.estado === 'ilegivel')
+    chave = { ...SEM_CHAVE, aviso: avisoConfigIlegivel('do Assistente de IA', leitura.copia) }
   // a chave antiga continua valendo; o texto puro só sai do arquivo quando a proteção
   // do Windows já está gravada no disco (ver chaves.ts)
   if (chave.textoPuro)
@@ -253,6 +252,9 @@ export function registrarIA(): void {
       if (!prox.modelo || !modelos.includes(prox.modelo)) prox.modelo = modelos[0]
       if (chaveColada && chaveColada !== chave.valor) proxChave = novaChave(chaveColada, NOME)
     }
+    // config ilegível que a pessoa acabou de salvar de novo: o aviso já não vale (a chave de
+    // outro PC, que tem o valor cifrado guardado, continua avisando)
+    if (!proxChave.valor && !proxChave.cifrada) proxChave = SEM_CHAVE
     cfg = prox
     chave = proxChave
     await gravar()

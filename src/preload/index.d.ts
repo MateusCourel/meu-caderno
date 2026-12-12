@@ -89,6 +89,17 @@ declare global {
     backup: { pasta: string; ativo: boolean; ultimo?: number; erro?: string }
   }
 
+  /** problema que impede abrir o caderno (main/index.ts): a interface mostra a TelaCofre */
+  type ProblemaCofre =
+    | { tipo: 'inacessivel'; cofre: string; motivo: string }
+    | { tipo: 'config'; arquivo: string; copia: string | null; cofreRecuperado: string | null }
+
+  interface EstadoCofre {
+    problema: ProblemaCofre | null
+    /** pasta padrão do cofre (Documentos\Meu Caderno; no portátil, a pasta Cofre ao lado do .exe) */
+    padrao: string
+  }
+
   interface ResultadoBackup {
     arquivo: string
     tamanho: number
@@ -120,6 +131,10 @@ declare global {
   interface Window {
     api: {
       info: () => Promise<InfoCofre>
+      estadoCofre: () => Promise<EstadoCofre>
+      cofreTentarDeNovo: () => Promise<EstadoCofre>
+      cofreUsarPadrao: () => Promise<EstadoCofre>
+      cofreUsarRecuperado: () => Promise<EstadoCofre>
       lerIndice: () => Promise<EstadoIndice>
       salvarIndice: (indice: Indice) => Promise<void>
       reconstruirIndice: () => Promise<void>

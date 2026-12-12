@@ -1,11 +1,28 @@
 import { app, BrowserWindow, dialog, protocol, net, shell, nativeTheme, session } from 'electron'
 import { join, basename, dirname } from 'path'
-import { promises as fs, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
+import {
+  promises as fs,
+  accessSync,
+  constants as fsConst,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync
+} from 'fs'
 import { pathToFileURL } from 'url'
 import { randomBytes } from 'crypto'
 import { gzip, gunzip } from 'zlib'
 import { promisify } from 'util'
-import { aguardarFila, gravarAtomico } from './gravacao' // fila por arquivo + fsync + tentativas no renomear
+// fila por arquivo + fsync + tentativas no renomear; gravação síncrona no desligamento
+import {
+  aguardarFila,
+  bloquearArquivo,
+  copiarAtomico,
+  gravarAtomico,
+  gravarPendentesSincrono,
+  liberarArquivos
+} from './gravacao'
+import { carimbo, lerConfig, simNaoDoCampo, textoDoCampo } from './configArquivo'
 import { registrarImagens } from './imagens'
 import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
@@ -56,12 +73,25 @@ let arqConfig = ''
 let win: BrowserWindow | null = null
 let alterado = false // houve mudança desde o último backup?
 
-function carregarConfig(): void {
+/* problema que impede abrir o caderno: a interface mostra a tela "TelaCofre" no lugar do app
+   - inacessivel: a pasta do cofre não existe ou não dá para ler/gravar (pen drive, rede...)
+   - config: o arquivo de configuração existe mas está ilegível (nada é regravado até a pessoa
+     escolher a pasta do cofre) */
+type ProblemaCofre =
+  | { tipo: 'inacessivel'; cofre: string; motivo: string }
+  | { tipo: 'config'; arquivo: string; copia: string | null; cofreRecuperado: string | null }
+let problemaCofre: ProblemaCofre | null = null
+/** config ilegível ainda não resolvida: salvarConfig() não grava (não passa por cima do arquivo) */
+let configTravada = false
+/** o que deu para recuperar do texto da config ilegível (aplicado quando a pessoa escolhe) */
+let recuperado: { backupPasta?: string; backupAtivo?: boolean; atualizacao?: boolean } = {}
+let configPadrao: Config
+
+function padraoDaConfig(): Config {
   const base = PASTA_PORTATIL ?? app.getPath('userData')
-  arqConfig = join(base, PORTATIL ? 'meu-caderno-config.json' : 'config.json')
   const docs = app.getPath('documents')
   const oneDrive = process.env.OneDrive || process.env.OneDriveConsumer
-  const padrao: Config = {
+  return {
     cofre: PORTATIL ? join(base, 'Cofre') : join(docs, 'Meu Caderno'),
     backup: {
       pasta: join(oneDrive || docs, 'Backup Meu Caderno'),
@@ -69,24 +99,61 @@ function carregarConfig(): void {
     },
     atualizacaoAutomatica: true
   }
-  try {
-    const lido = JSON.parse(readFileSync(arqConfig, 'utf8')) as Partial<Config>
-    config = { ...padrao, ...lido, backup: { ...padrao.backup, ...(lido.backup || {}) } }
-    if (typeof config.atualizacaoAutomatica !== 'boolean') config.atualizacaoAutomatica = true
-  } catch {
-    config = padrao
-  }
-  salvarConfig()
-  prepararCofre()
 }
 
-function salvarConfig(): void {
+/** lê a configuração. Ilegível: guarda uma cópia, não regrava e mostra a tela de escolha.
+ *  Cofre inacessível: mostra a tela "a pasta do seu caderno não está acessível" (nunca cria a
+ *  pasta padrão nem troca a configuração sem a pessoa escolher). */
+function carregarConfig(): void {
+  const base = PASTA_PORTATIL ?? app.getPath('userData')
+  arqConfig = join(base, PORTATIL ? 'meu-caderno-config.json' : 'config.json')
+  configPadrao = padraoDaConfig()
+  const padrao = configPadrao
+  const lido = lerConfig(arqConfig)
+  if (lido.estado === 'ilegivel') {
+    const t = lido.texto
+    recuperado = {
+      backupPasta: textoDoCampo(t, 'pasta') ?? undefined,
+      backupAtivo: simNaoDoCampo(t, 'ativo') ?? undefined,
+      atualizacao: simNaoDoCampo(t, 'atualizacaoAutomatica') ?? undefined
+    }
+    // enquanto a pessoa não escolhe: nada de backup (a pasta e o cofre podem não ser os dela)
+    config = { ...padrao, backup: { ...padrao.backup, ativo: false } }
+    configTravada = true
+    problemaCofre = {
+      tipo: 'config',
+      arquivo: arqConfig,
+      copia: lido.copia,
+      cofreRecuperado: textoDoCampo(t, 'cofre')
+    }
+    return
+  }
+  configTravada = false
+  if (lido.estado === 'ok') {
+    const l = lido.dados as Partial<Config>
+    const backup = ehObjeto(l.backup) ? (l.backup as Partial<Config['backup']>) : {}
+    config = { ...padrao, ...l, backup: { ...padrao.backup, ...backup } }
+    if (typeof config.cofre !== 'string' || !config.cofre.trim()) config.cofre = padrao.cofre
+    if (typeof config.atualizacaoAutomatica !== 'boolean') config.atualizacaoAutomatica = true
+  } else config = padrao
+  void salvarConfig()
+  // primeira vez (sem config): cria a pasta padrão. Com config: a pasta tem que existir
+  verificarCofre(lido.estado === 'ausente')
+}
+
+function salvarConfig(): Promise<void> {
+  if (configTravada) {
+    console.warn('Configuração ilegível: não foi regravada (esperando a escolha da pasta do cofre)')
+    return Promise.resolve()
+  }
   try {
     mkdirSync(dirname(arqConfig), { recursive: true })
-    writeFileSync(arqConfig, JSON.stringify(config, null, 2))
-  } catch (e) {
-    console.error('Não consegui salvar a configuração', e)
+  } catch {
+    /* a gravação abaixo mostra o erro */
   }
+  return gravarAtomico(arqConfig, JSON.stringify(config, null, 2)).catch((e) =>
+    console.error('Não consegui salvar a configuração', (e as Error)?.message ?? e)
+  )
 }
 
 const cofre = (): string => config.cofre
@@ -94,9 +161,82 @@ const dirPaginas = (): string => join(cofre(), 'paginas')
 const dirAnexos = (): string => join(cofre(), 'anexos')
 const arqIndice = (): string => join(cofre(), 'indice.json')
 
-function prepararCofre(): void {
-  mkdirSync(dirPaginas(), { recursive: true })
-  mkdirSync(dirAnexos(), { recursive: true })
+/** motivo curto, em português, para a tela de cofre inacessível */
+function motivoDoCofre(e: unknown): string {
+  const codigo = (e as NodeJS.ErrnoException)?.code ?? ''
+  if (codigo === 'ENOENT' || codigo === 'ENODEV')
+    return 'a pasta não foi encontrada (pen drive ou unidade de rede desconectados, letra de unidade que mudou, ou a pasta foi movida ou apagada).'
+  if (codigo === 'EACCES' || codigo === 'EPERM')
+    return 'o Windows não deixou ler ou gravar nessa pasta (sem permissão ou bloqueada por outro programa).'
+  if (codigo === 'EROFS') return 'a unidade está protegida contra gravação.'
+  if (codigo === 'ENOTDIR') return 'o caminho aponta para um arquivo, não para uma pasta.'
+  return (e as Error)?.message || 'erro desconhecido.'
+}
+
+/** confere se o cofre pode ser usado (e cria paginas/anexos dentro dele). `podeCriar`: a própria
+ *  pasta do cofre pode ser criada (primeira vez, pasta padrão ou escolhida pela pessoa).
+ *  Problema = problemaCofre "inacessivel"; nunca lança erro. */
+function verificarCofre(podeCriar: boolean): boolean {
+  const c = cofre()
+  try {
+    if (!podeCriar && !existsSync(c)) {
+      const e = new Error('ENOENT') as NodeJS.ErrnoException
+      e.code = 'ENOENT'
+      throw e
+    }
+    mkdirSync(dirPaginas(), { recursive: true })
+    mkdirSync(dirAnexos(), { recursive: true })
+    accessSync(dirPaginas(), fsConst.R_OK | fsConst.W_OK)
+    readdirSync(dirPaginas())
+    problemaCofre = null
+    return true
+  } catch (e) {
+    problemaCofre = { tipo: 'inacessivel', cofre: c, motivo: motivoDoCofre(e) }
+    console.warn('Cofre inacessível:', c, '-', (e as NodeJS.ErrnoException)?.code ?? '')
+    return false
+  }
+}
+
+/** a pessoa escolheu a pasta do cofre (na tela de problema ou nas Configurações).
+ *  Deu certo: grava a config (resolvendo também uma config ilegível). Não deu: volta tudo como
+ *  estava e lança o erro com o motivo (a tela mostra). */
+function usarCofre(caminho: string, podeCriar: boolean): void {
+  const antes = { cofre: config.cofre, problema: problemaCofre }
+  config.cofre = caminho
+  if (!verificarCofre(podeCriar)) {
+    const p = problemaCofre as Extract<ProblemaCofre, { tipo: 'inacessivel' }>
+    config.cofre = antes.cofre
+    problemaCofre = antes.problema
+    throw new Error(`Não deu para usar a pasta "${caminho}": ${p.motivo}`)
+  }
+  if (configTravada) {
+    // config ilegível resolvida: o que deu para recuperar do texto volta; o resto fica no padrão
+    config.backup = {
+      pasta: recuperado.backupPasta ?? configPadrao.backup.pasta,
+      ativo: recuperado.backupAtivo ?? configPadrao.backup.ativo
+    }
+    config.atualizacaoAutomatica = recuperado.atualizacao ?? true
+    configTravada = false
+  }
+  liberarArquivos()
+  void salvarConfig()
+}
+
+/** SÓ PARA OS TESTES (fora do app empacotado): a pasta "escolhida" sem abrir a janela do Windows */
+const PASTA_TESTE = app.isPackaged ? '' : process.env.MEU_CADERNO_TESTE_PASTA_COFRE || ''
+
+async function escolherPastaCofre(): Promise<string | null> {
+  if (PASTA_TESTE) {
+    console.log('[teste] pasta do cofre escolhida pela variável de teste')
+    return PASTA_TESTE
+  }
+  const opcoes: Electron.OpenDialogOptions = {
+    title: 'Escolha a pasta do cofre',
+    defaultPath: problemaCofre ? app.getPath('documents') : cofre(),
+    properties: ['openDirectory', 'createDirectory']
+  }
+  const r = await (win ? dialog.showOpenDialog(win, opcoes) : dialog.showOpenDialog(opcoes))
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
 }
 
 const idValido = (id: unknown): id is string =>
@@ -117,12 +257,6 @@ type EstadoIndiceMain =
    - Anexos/imagens: copiados só uma vez (o nome é o "hash" do conteúdo, então nunca mudam)
    - Rotação: últimos 10 + 1 por dia (30 dias) + 1 por mês (12 meses)
    ========================================================= */
-function carimbo(): string {
-  const d = new Date()
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`
-}
-
 interface ResultadoBackup {
   arquivo: string
   tamanho: number
@@ -177,24 +311,30 @@ async function executarBackup(): Promise<ResultadoBackup> {
     const nome = 'caderno-' + carimbo() + '.json.gz'
     await gravarAtomico(join(dirVersoes, nome), gz)
 
+    // anexos: copiados uma vez (o nome é o hash do conteúdo). Uma cópia com tamanho diferente
+    // do original (cópia interrompida) é refeita; a cópia é atômica (temporário + renomear)
     let novosAnexos = 0
     for (const f of await fs.readdir(dirAnexos())) {
+      if (f.endsWith('.tmp')) continue // sobra de uma gravação interrompida no cofre
+      const origem = join(dirAnexos(), f)
       const d = join(dirAnexosBk, f)
-      if (!existsSync(d)) {
-        await fs.copyFile(join(dirAnexos(), f), d)
-        novosAnexos++
-      }
+      const tamOrigem = (await fs.stat(origem).catch(() => null))?.size
+      if (tamOrigem === undefined) continue
+      const tamCopia = (await fs.stat(d).catch(() => null))?.size
+      if (tamCopia === tamOrigem) continue
+      await copiarAtomico(origem, d)
+      novosAnexos++
     }
 
     await rotacionar(dirVersoes)
     config.backup.ultimo = Date.now()
     delete config.backup.erro
-    salvarConfig()
+    await salvarConfig()
     alterado = false
     return { arquivo: nome, tamanho: gz.length, novosAnexos }
   } catch (e) {
     config.backup.erro = (e as Error).message
-    salvarConfig()
+    await salvarConfig()
     throw e
   }
 }
@@ -245,6 +385,17 @@ function validarIndice(indice: unknown): string | null {
       return `os dados da página "${id}" no índice estão com formato errado.`
   }
   return null
+}
+
+/* houve mudança no cofre desde o último backup? (o índice é regravado a cada edição). Assim uma
+   sessão encerrada sem o backup de saída (desligar o Windows, travamento) ganha o backup na
+   próxima abertura: no intervalo de 30 min ou ao fechar. */
+function alteradoDesdeOUltimoBackup(): boolean {
+  try {
+    return statSync(arqIndice()).mtimeMs > (config.backup.ultimo ?? 0)
+  } catch {
+    return false
+  }
 }
 
 /* backups da pasta "versoes", do mais novo para o mais velho */
@@ -445,17 +596,19 @@ async function restaurarBackup(arquivo: string): Promise<void> {
       .rename(dirAntigo, join(cofre(), 'paginas.antes-da-restauracao-' + carimbo()))
       .catch(() => undefined) // se não der para renomear, ela fica como "paginas.antigo-..."
   alterado = true
+  liberarArquivos() // páginas excluídas de vez que voltaram com o backup podem ser gravadas de novo
 
   // 5) traz de volta anexos que estiverem faltando (pasta "anexos" ao lado da pasta "versoes").
   //    As páginas já foram restauradas: um anexo com problema não desfaz a restauração.
   const anexosBk = join(dirname(dirname(arquivo)), 'anexos')
   if (existsSync(anexosBk)) {
     for (const f of await fs.readdir(anexosBk).catch(() => [] as string[])) {
+      if (f.endsWith('.tmp')) continue
       const d = join(dirAnexos(), basename(f))
       if (!existsSync(d))
-        await fs
-          .copyFile(join(anexosBk, f), d)
-          .catch((e) => console.error('Anexo não restaurado', f, e))
+        await copiarAtomico(join(anexosBk, f), d).catch((e) =>
+          console.error('Anexo não restaurado', f, e)
+        )
     }
   }
 }
@@ -519,6 +672,33 @@ function registrarIPC(): void {
     loja: DA_LOJA,
     backup: config.backup
   }))
+
+  /* ---------- cofre inacessível / config ilegível (tela TelaCofre) ---------- */
+  const estadoCofre = (): { problema: ProblemaCofre | null; padrao: string } => ({
+    problema: problemaCofre,
+    padrao: configPadrao.cofre
+  })
+  tratar('cofre:estado', () => estadoCofre())
+  // "Tentar de novo": pen drive de volta, rede reconectada, ou config consertada à mão
+  tratar('cofre:tentarDeNovo', () => {
+    if (problemaCofre?.tipo === 'config') carregarConfig()
+    else if (problemaCofre?.tipo === 'inacessivel') verificarCofre(false)
+    if (!problemaCofre) alterado = alteradoDesdeOUltimoBackup()
+    return estadoCofre()
+  })
+  tratar('cofre:usarPadrao', () => {
+    usarCofre(configPadrao.cofre, true)
+    alterado = alteradoDesdeOUltimoBackup()
+    return estadoCofre()
+  })
+  // a pasta que estava na config ilegível (recuperada do texto): tem que existir
+  tratar('cofre:usarRecuperado', () => {
+    const c = problemaCofre?.tipo === 'config' ? problemaCofre.cofreRecuperado : null
+    if (!c) throw new Error('Não há pasta recuperada da configuração.')
+    usarCofre(c, false)
+    alterado = alteradoDesdeOUltimoBackup()
+    return estadoCofre()
+  })
 
   /* lê o índice. Se estiver inválido, NÃO sobrescreve: renomeia para indice.corrompido-<data>.json
      e avisa a interface, que mostra a tela de recuperação. */
@@ -593,9 +773,14 @@ function registrarIPC(): void {
     await gravarAtomico(join(dirPaginas(), id + '.json'), JSON.stringify({ blocos }))
     alterado = true
   })
+  // excluir de vez: bloqueia o arquivo (gravação na fila ou que chegue depois não o recria),
+  // espera a fila daquele arquivo terminar e só então apaga
   tratar('pagina:apagar', async (_e, id: unknown) => {
     if (!idValido(id)) return
-    await fs.unlink(join(dirPaginas(), id + '.json')).catch(() => undefined)
+    const arq = join(dirPaginas(), id + '.json')
+    bloquearArquivo(arq)
+    await aguardarFila(arq)
+    await fs.unlink(arq).catch(() => undefined)
     alterado = true
   })
 
@@ -615,16 +800,12 @@ function registrarIPC(): void {
   // imagem da internet (http/https) colada, arrastada, inserida por link ou no ⬇: vai para o cofre
   tratar('anexo:guardarDaWeb', (_e, url: unknown) => guardarImagemDaWeb(url))
 
+  // Configurações › Cofre e a tela de cofre inacessível / config ilegível
   tratar('cofre:escolher', async () => {
-    const r = await dialog.showOpenDialog(win!, {
-      title: 'Escolha a pasta do cofre',
-      defaultPath: cofre(),
-      properties: ['openDirectory', 'createDirectory']
-    })
-    if (r.canceled || !r.filePaths[0]) return false
-    config.cofre = r.filePaths[0]
-    prepararCofre()
-    salvarConfig()
+    const pasta = await escolherPastaCofre()
+    if (!pasta) return false
+    usarCofre(pasta, true) // não deu: lança o erro com o motivo e nada muda
+    alterado = alteradoDesdeOUltimoBackup()
     return true
   })
   tratar('cofre:abrir', () => shell.openPath(cofre()))
@@ -632,7 +813,7 @@ function registrarIPC(): void {
   tratar('backup:agora', () => fazerBackup())
   tratar('backup:ativo', (_e, ativo: boolean) => {
     config.backup.ativo = !!ativo
-    salvarConfig()
+    void salvarConfig()
   })
   tratar('backup:escolherPasta', async () => {
     const r = await dialog.showOpenDialog(win!, {
@@ -642,7 +823,7 @@ function registrarIPC(): void {
     })
     if (r.canceled || !r.filePaths[0]) return false
     config.backup.pasta = r.filePaths[0]
-    salvarConfig()
+    void salvarConfig()
     return true
   })
   tratar('backup:abrirPasta', async () => {
@@ -738,10 +919,146 @@ function fecharDeVez(): void {
   win?.close()
 }
 
+/* =========================================================
+   TELA TRAVADA OU MORTA (render-process-gone / unresponsive)
+   - o processo da interface morreu: diálogo nativo com "Recarregar" e "Fechar"
+   - a interface não responde: diálogo com "Esperar", "Recarregar" e "Fechar"
+   - X com a tela travada/morta: pergunta na hora (não espera os 10 s do pedido de salvar,
+     que nunca seria respondido)
+   ========================================================= */
+let telaMorta: 'parou' | 'travou' | null = null
+let dialogoTela = false // um diálogo desses por vez
+
+/** SÓ PARA OS TESTES (fora do app empacotado): respostas automáticas dos diálogos da tela
+ *  travada, na ordem ("esperar,cancelar,recarregar,fechar"), porque o diálogo nativo não dá
+ *  para clicar pelo teste. No app empacotado nunca vale. */
+const RESPOSTAS_TELA_TESTE =
+  !app.isPackaged && process.env.MEU_CADERNO_TESTE_RESPOSTAS_TELA
+    ? process.env.MEU_CADERNO_TESTE_RESPOSTAS_TELA.split(',').map((r) => r.trim().toLowerCase())
+    : null
+
+type RespostaTela = 'recarregar' | 'fechar' | 'esperar' | 'cancelar'
+const ROTULOS: Record<RespostaTela, string> = {
+  recarregar: 'Recarregar',
+  fechar: 'Fechar',
+  esperar: 'Esperar',
+  cancelar: 'Cancelar'
+}
+
+async function perguntarTela(
+  mensagem: string,
+  detalhe: string,
+  botoes: RespostaTela[],
+  cancelar: RespostaTela
+): Promise<RespostaTela> {
+  console.log('[tela] diálogo: ' + mensagem)
+  if (RESPOSTAS_TELA_TESTE) {
+    const r = (RESPOSTAS_TELA_TESTE.shift() as RespostaTela | undefined) ?? cancelar
+    const resposta = botoes.includes(r) ? r : cancelar
+    console.log('[tela] resposta automática (teste): ' + resposta)
+    return resposta
+  }
+  const opcoes: Electron.MessageBoxOptions = {
+    type: 'warning',
+    title: 'Meu Caderno',
+    message: mensagem,
+    detail: detalhe,
+    buttons: botoes.map((b) => ROTULOS[b]),
+    defaultId: 0,
+    cancelId: botoes.indexOf(cancelar),
+    noLink: true
+  }
+  const { response } = await (win
+    ? dialog.showMessageBox(win, opcoes)
+    : dialog.showMessageBox(opcoes))
+  return botoes[response] ?? cancelar
+}
+
+function recarregarTela(): void {
+  if (!win) return
+  fechando = false
+  console.log('[tela] recarregando a interface')
+  win.webContents.reload()
+}
+
+function agirTela(r: RespostaTela): void {
+  if (r === 'recarregar') recarregarTela()
+  else if (r === 'fechar') fecharDeVez()
+}
+
+/** a interface parou ou travou: explica e pergunta o que fazer */
+async function avisarTelaMorta(tipo: 'parou' | 'travou', motivo = ''): Promise<void> {
+  if (dialogoTela || podeFechar) return
+  dialogoTela = true
+  try {
+    const r =
+      tipo === 'parou'
+        ? await perguntarTela(
+            'A tela do Meu Caderno parou de funcionar.',
+            `Motivo: ${motivo || 'desconhecido'}.\n\nO que já tinha sido salvo está no disco; o que foi digitado nos últimos segundos pode não ter sido gravado.\n\nRecarregar abre a tela de novo. Fechar encerra o app.`,
+            ['recarregar', 'fechar'],
+            'recarregar'
+          )
+        : await perguntarTela(
+            'A tela do Meu Caderno não está respondendo.',
+            'Você pode esperar mais um pouco, recarregar a tela ou fechar o app. Recarregando ou fechando agora, o que foi digitado nos últimos segundos pode não ter sido gravado.',
+            ['esperar', 'recarregar', 'fechar'],
+            'esperar'
+          )
+    // voltou a responder enquanto o diálogo estava aberto: "Esperar" não precisa de nada
+    agirTela(r)
+  } finally {
+    dialogoTela = false
+  }
+}
+
+/** X com a tela travada/morta: pergunta na hora */
+async function fecharComTelaMorta(): Promise<void> {
+  if (dialogoTela) return
+  dialogoTela = true
+  try {
+    agirTela(
+      await perguntarTela(
+        'A tela do Meu Caderno não está respondendo.',
+        'Não dá para conferir se tudo foi salvo. O que foi digitado nos últimos segundos pode não ter sido gravado.\n\nFechar encerra o app agora; Recarregar tenta abrir a tela de novo.',
+        ['fechar', 'recarregar', 'cancelar'],
+        'cancelar'
+      )
+    )
+  } finally {
+    dialogoTela = false
+  }
+}
+
+/* =========================================================
+   DESLIGAR / REINICIAR / SAIR DO WINDOWS
+   - query-session-end: o Windows pergunta se pode encerrar. Não cancela (nunca chama
+     preventDefault) nem pergunta nada: só pede para a interface gravar na hora o que estiver
+     pendente (páginas e índice), sem esperar os temporizadores de 0,6 s / 0,4 s
+   - session-end: o Windows vai encerrar o processo. Grava de forma síncrona, na hora, a versão
+     mais nova de tudo o que ainda está na fila de gravação, e libera a janela para fechar
+   - o backup completo NÃO roda nesse momento (pode demorar e atrasar o desligamento): fica para
+     a próxima abertura (alteradoDesdeOUltimoBackup)
+   ========================================================= */
+let encerrandoSessao = false
+
+function aoPerguntarEncerrar(): void {
+  console.log('[sessao] query-session-end: gravando o que estiver pendente')
+  win?.webContents.send('app:salvar-agora')
+}
+
+function aoEncerrarSessao(): void {
+  encerrandoSessao = true
+  saindo = true // sem backup de saída agora
+  podeFechar = true // a janela fecha sem pedir para salvar de novo
+  const n = gravarPendentesSincrono()
+  console.log('[sessao] session-end: ' + n + ' arquivo(s) gravado(s) na hora')
+}
+
 /* "Reiniciar e atualizar": salva tudo pelo caminho do fechar; deu certo = a janela fecha e,
    já sem janela (nada mais pode ser digitado), window-all-closed faz o backup e roda o instalador */
 function instalarComSalvamento(): Promise<ResultadoInstalar> {
-  if (fechando || !win) return Promise.resolve('cancelado') // já está fechando
+  if (fechando || !win || telaMorta) return Promise.resolve('cancelado') // já está fechando
   fechando = true
   depoisDeSalvar = 'instalar'
   return new Promise((resolver) => {
@@ -760,7 +1077,7 @@ function terminarInstalar(r: ResultadoInstalar): void {
 async function instalarDeVez(): Promise<void> {
   // o mesmo backup de saída do before-quit, antes de o instalador começar
   saindo = true
-  if (alterado && config.backup.ativo)
+  if (alterado && config.backup.ativo && !problemaCofre)
     await fazerBackup().catch((err) => console.error('Backup antes de atualizar falhou', err))
   // 'instalando': o electron-updater fecha o app. Senão (teste, falha), fecha normalmente.
   if (aplicarAtualizacao() !== 'instalando') app.quit()
@@ -844,12 +1161,47 @@ function criarJanela(): void {
   win.on('close', (e) => {
     if (podeFechar) return
     e.preventDefault()
+    // tela travada ou morta: o pedido de salvar nunca seria respondido, então pergunta na hora
+    if (telaMorta || win?.webContents.isCrashed()) return void fecharComTelaMorta()
     if (fechando) return
     fechando = true
     pedirSalvarAntesDeFechar()
   })
   win.on('closed', () => {
     win = null
+  })
+
+  // desligar/reiniciar o Windows (ver "DESLIGAR / REINICIAR" acima). Nunca chama preventDefault
+  win.on('query-session-end', () => aoPerguntarEncerrar())
+  win.on('session-end', () => aoEncerrarSessao())
+
+  // o processo da interface morreu (travou de vez, faltou memória, foi encerrado...)
+  win.webContents.on('render-process-gone', (_e, d) => {
+    console.error(`[tela] o processo da interface parou: ${d.reason} (código ${d.exitCode})`)
+    if (podeFechar || encerrandoSessao || d.reason === 'clean-exit') return
+    telaMorta = 'parou'
+    // um pedido de salvar em andamento nunca terá resposta: cancela (o diálogo abaixo decide)
+    if (fechando) {
+      clearTimeout(timerSalvar)
+      pedidoSalvar++
+      fechando = false
+      if (depoisDeSalvar === 'instalar') terminarInstalar('cancelado')
+    }
+    void avisarTelaMorta('parou', d.reason)
+  })
+  win.on('unresponsive', () => {
+    console.warn('[tela] a interface não está respondendo')
+    if (podeFechar || encerrandoSessao) return
+    telaMorta = 'travou'
+    void avisarTelaMorta('travou')
+  })
+  win.on('responsive', () => {
+    if (telaMorta === 'travou') telaMorta = null
+    console.log('[tela] a interface voltou a responder')
+  })
+  // recarregou (ou carregou pela primeira vez): a tela está viva de novo
+  win.webContents.on('did-finish-load', () => {
+    telaMorta = null
   })
 
   const dev = urlDev()
@@ -881,52 +1233,78 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
 
-  app.whenReady().then(() => {
-    // na Store o ID do app (AUMID) vem do pacote; trocar por outro quebraria o atalho fixado
-    // na barra de tarefas e o agrupamento das janelas
-    if (!NA_LOJA_REAL) app.setAppUserModelId('com.mateus.meucaderno')
-    // câmera, microfone, notificações, localização...: negados (só copiar e tela cheia do vídeo)
-    protegerPermissoes(session.defaultSession)
-    carregarConfig()
+  app
+    .whenReady()
+    .then(() => {
+      // na Store o ID do app (AUMID) vem do pacote; trocar por outro quebraria o atalho fixado
+      // na barra de tarefas e o agrupamento das janelas
+      if (!NA_LOJA_REAL) app.setAppUserModelId('com.mateus.meucaderno')
+      // câmera, microfone, notificações, localização...: negados (só copiar e tela cheia do vídeo)
+      protegerPermissoes(session.defaultSession)
+      try {
+        carregarConfig()
+      } catch (e) {
+        // nada aqui deveria lançar erro; se lançar, a janela abre mesmo assim, com a tela do cofre
+        console.error('Erro ao preparar o cofre', e)
+        problemaCofre = {
+          tipo: 'inacessivel',
+          cofre: config?.cofre ?? '',
+          motivo: motivoDoCofre(e)
+        }
+        config ??= { ...padraoDaConfig(), backup: { ...padraoDaConfig().backup, ativo: false } }
+      }
+      if (!problemaCofre) alterado = alteradoDesdeOUltimoBackup()
 
-    protocol.handle('cofre', (req) => {
-      const nome = basename(decodeURIComponent(new URL(req.url).pathname))
-      return net.fetch(pathToFileURL(join(dirAnexos(), nome)).toString())
+      protocol.handle('cofre', (req) => {
+        const nome = basename(decodeURIComponent(new URL(req.url).pathname))
+        return net.fetch(pathToFileURL(join(dirAnexos(), nome)).toString())
+      })
+
+      registrarIPC()
+      registrarImagens()
+      registrarNotion(salvarAnexo)
+      registrarIA()
+      registrarExportar(dirAnexos)
+      registrarBusca(dirPaginas)
+      registrarAtualizacao({
+        janela: () => win,
+        automatica: () => config.atualizacaoAutomatica,
+        definirAutomatica: (ligada) => {
+          config.atualizacaoAutomatica = ligada
+          void salvarConfig()
+        },
+        instalarComSalvamento
+      })
+      criarJanela()
+
+      // backup automático a cada 30 min (só se algo mudou e o cofre está acessível)
+      setInterval(
+        () => {
+          if (alterado && config.backup.ativo && !problemaCofre)
+            fazerBackup().catch((e) => console.error('Backup falhou', e))
+        },
+        30 * 60 * 1000
+      )
     })
-
-    registrarIPC()
-    registrarImagens()
-    registrarNotion(salvarAnexo)
-    registrarIA()
-    registrarExportar(dirAnexos)
-    registrarBusca(dirPaginas)
-    registrarAtualizacao({
-      janela: () => win,
-      automatica: () => config.atualizacaoAutomatica,
-      definirAutomatica: (ligada) => {
-        config.atualizacaoAutomatica = ligada
-        salvarConfig()
-      },
-      instalarComSalvamento
+    .catch((e) => {
+      // o processo nunca pode ficar aberto sem janela (e segurando o bloqueio de instância única)
+      console.error('Erro ao abrir o app', e)
+      dialog.showErrorBox(
+        'Meu Caderno',
+        'O app não conseguiu abrir: ' + ((e as Error)?.message || 'erro desconhecido')
+      )
+      app.exit(1)
     })
-    criarJanela()
-
-    // backup automático a cada 30 min (só se algo mudou)
-    setInterval(
-      () => {
-        if (alterado && config.backup.ativo)
-          fazerBackup().catch((e) => console.error('Backup falhou', e))
-      },
-      30 * 60 * 1000
-    )
-  })
 
   app.on('before-quit', (e) => {
-    if (saindo || !alterado || !config.backup.ativo) return
+    if (saindo) return
+    const comBackup = alterado && config.backup.ativo && !problemaCofre
     e.preventDefault()
     saindo = true
-    fazerBackup()
+    // backup de saída (se precisar) e a última gravação da configuração, depois sai
+    ;(comBackup ? fazerBackup() : Promise.resolve())
       .catch((err) => console.error('Backup ao sair falhou', err))
+      .then(() => aguardarFila(arqConfig))
       .finally(() => app.quit())
   })
 

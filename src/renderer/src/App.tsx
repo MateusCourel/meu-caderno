@@ -22,6 +22,7 @@ import {
   TEMPO_MOVIDO
 } from './moverBlocos'
 import Recuperacao from './Recuperacao'
+import TelaCofre from './TelaCofre'
 import { CaixaAviso } from './CaixaAviso'
 import AvisoAtualizacao from './AvisoAtualizacao'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
@@ -108,6 +109,9 @@ export default function App(): React.JSX.Element {
   const [problemaIndice, setProblemaIndice] = useState<
     Extract<EstadoIndice, { estado: 'problema' }> | { erroLeitura: string } | null
   >(null)
+  const [problemaCofre, setProblemaCofre] = useState<
+    (EstadoCofre & { problema: ProblemaCofre }) | null
+  >(null)
   useEffect(() => {
     // fechando o app: subpágina recortada com o texto e não colada vai para a Lixeira (não pode
     // ficar sem link e fora da Lixeira); depois grava tudo
@@ -117,6 +121,12 @@ export default function App(): React.JSX.Element {
     })
     void (async () => {
       try {
+        // cofre inacessível ou configuração ilegível: a tela do cofre, antes de ler qualquer coisa
+        const e = await window.api.estadoCofre()
+        if (e.problema) {
+          setProblemaCofre({ ...e, problema: e.problema })
+          return
+        }
         const r = await window.api.lerIndice()
         if (r.estado === 'problema') {
           setProblemaIndice(r)
@@ -359,6 +369,7 @@ export default function App(): React.JSX.Element {
 
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
 
+  if (problemaCofre) return <TelaCofre estado={problemaCofre} />
   if (problemaIndice)
     return <Recuperacao problema={problemaIndice} onTentarDeNovo={() => location.reload()} />
   if (!indice) return <div className="carregando">Carregando…</div>

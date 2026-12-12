@@ -2,8 +2,8 @@ import { app, net } from 'electron'
 import { tratar } from './seguranca'
 import { pastaPortatil } from './loja'
 import { join } from 'path'
-import { readFileSync } from 'fs'
 import { gravarAtomico } from './gravacao'
+import { avisoConfigIlegivel, lerConfig } from './configArquivo'
 import {
   camposDaChave,
   lerChave,
@@ -43,14 +43,16 @@ const arqConfig = (): string =>
 /* lê o arquivo; chave antiga em texto puro é criptografada e regravada sem o texto puro
    (se a migração falhar, a chave antiga continua valendo como estava) */
 function carregar(): void {
-  let lido: Record<string, unknown> = {}
-  try {
-    const j = JSON.parse(readFileSync(arqConfig(), 'utf8'))
-    if (j && typeof j === 'object') lido = j
-  } catch {
-    /* primeira vez (ou arquivo ilegível): sem chave */
-  }
+  const leitura = lerConfig(arqConfig())
+  const lido: Record<string, unknown> = leitura.estado === 'ok' ? leitura.dados : {}
   chavePixabay = lerChave(lido.pixabayCifrada, lido.pixabay, NOME)
+  // ilegível: já virou uma cópia "…corrompido-<data>.json"; só é regravado quando a pessoa salvar
+  // a chave de novo. Nada do conteúdo vai para o log
+  if (leitura.estado === 'ilegivel')
+    chavePixabay = {
+      ...SEM_CHAVE,
+      aviso: avisoConfigIlegivel('da busca de imagens', leitura.copia)
+    }
   // a chave antiga continua valendo; o texto puro só sai do arquivo quando a proteção
   // do Windows já está gravada no disco (ver chaves.ts)
   if (chavePixabay.textoPuro)

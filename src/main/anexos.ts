@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { createHash, randomBytes } from 'crypto'
 import { basename, extname, join, resolve } from 'path'
+import { gravarAtomico } from './gravacao'
 
 /* =========================================================
    ANEXOS DO COFRE (pasta "anexos", nome = hash do conteúdo)
@@ -59,8 +60,25 @@ export async function gravarAnexo(pasta: string, dados: Uint8Array, ext: string)
       .replace(/[^a-z0-9]/g, '')
       .slice(0, 8) || 'bin')
   const arq = join(pasta, nome)
-  if (!existsSync(arq)) await fs.writeFile(arq, buf) // mesmo conteúdo = mesmo arquivo (não duplica)
+  // mesmo conteúdo = mesmo arquivo (não duplica). Mas um arquivo com esse nome que não confere
+  // (tamanho ou hash diferentes: gravação interrompida, disco cheio) é refeito com o conteúdo novo
+  if (existsSync(arq)) {
+    if (await anexoConfere(arq, buf.length, hash)) return 'cofre://anexo/' + nome
+    console.warn('Anexo com problema no cofre (tamanho ou conteúdo diferentes): refeito', nome)
+  }
+  await gravarAtomico(arq, buf) // temporário + fsync + renomear: nunca fica pela metade
   return 'cofre://anexo/' + nome
+}
+
+/** o arquivo do cofre tem mesmo o conteúdo esperado? (tamanho e o hash do nome) */
+async function anexoConfere(arq: string, tamanho: number, hash: string): Promise<boolean> {
+  try {
+    if ((await fs.stat(arq)).size !== tamanho) return false
+    const atual = await fs.readFile(arq)
+    return createHash('sha256').update(atual).digest('hex').slice(0, 32) === hash
+  } catch {
+    return false
+  }
 }
 
 /** "cofre://anexo/<arquivo>" → caminho na pasta de anexos (null se o endereço não for de anexo) */

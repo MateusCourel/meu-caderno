@@ -1965,3 +1965,8 @@ mark {
     animation: none;
   }
 }
+
+/* tela do cofre inacessível / configuração ilegível: caminhos longos quebram em qualquer ponto */
+.tela-cofre code {
+  word-break: break-all;
+}

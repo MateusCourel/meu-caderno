@@ -2,6 +2,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
   info: () => ipcRenderer.invoke('cofre:info'),
+  // cofre inacessível / configuração ilegível (tela TelaCofre)
+  estadoCofre: () => ipcRenderer.invoke('cofre:estado'),
+  cofreTentarDeNovo: () => ipcRenderer.invoke('cofre:tentarDeNovo'),
+  cofreUsarPadrao: () => ipcRenderer.invoke('cofre:usarPadrao'),
+  cofreUsarRecuperado: () => ipcRenderer.invoke('cofre:usarRecuperado'),
   lerIndice: () => ipcRenderer.invoke('indice:ler'),
   salvarIndice: (indice: unknown) => ipcRenderer.invoke('indice:salvar', indice),
   reconstruirIndice: () => ipcRenderer.invoke('indice:reconstruir'),
@@ -64,6 +69,11 @@ const api = {
   },
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
+    ipcRenderer.removeAllListeners('app:salvar-agora')
+    // o Windows vai desligar (query-session-end): grava já o que estiver pendente, sem responder
+    ipcRenderer.on('app:salvar-agora', () => {
+      salvar().catch(() => undefined) // uma falha já aparece na faixa vermelha
+    })
     // responde ao main se deu certo; se falhou, manda o motivo (o main pergunta ao usuário)
     ipcRenderer.on('app:salvar-tudo', async (_e, n: number) => {
       try {

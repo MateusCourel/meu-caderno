@@ -567,9 +567,11 @@ export function SecaoIA({ statusInicial }: { statusInicial: StatusIA }): React.J
         </p>
       )}
 
+      {/* chave salva que não pôde ser lida, ou configuração ilegível: aparece nos dois modos */}
+      {status.aviso && !status.temChave && <p className="aviso-chave">⚠ {status.aviso}</p>}
+
       {escolha === 'gemini' && (
         <>
-          {status.aviso && !status.temChave && <p className="aviso-chave">⚠ {status.aviso}</p>}
           <p className="sutil">
             Crie uma chave grátis em{' '}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
