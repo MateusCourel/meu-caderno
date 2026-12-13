@@ -223,13 +223,25 @@ claro e o escuro.
       some de vez (não vai para a Lixeira), a página que estava aberta volta e o foco volta para
       onde estava. Escrever um título ou texto antes de desfazer → ela vai para a Lixeira e o aviso
       diz isso. No editor, o Ctrl+Z continua desfazendo só o texto.
-- [ ] **Ctrl+Z na própria página recém-criada (desde a 1.1, rodada 4b):** criar uma página e, com
-      o cursor no título ou no editor dela, apertar Ctrl+Z → a página vazia some de vez (não vai
-      para a Lixeira), a página que estava aberta volta e o foco volta para onde estava, com o
-      aviso "Criação desfeita: a página vazia foi apagada". Escrever "abc" no editor (ou no título),
-      apertar Ctrl+Z até o texto sumir e mais um Ctrl+Z → desfaz a criação. Com capa, ícone trocado
-      ou texto que já não dá para desfazer, o Ctrl+Z não apaga nada. Trocar de página e voltar (ou
-      criar outra página) → o Ctrl+Z nela não apaga mais. Ctrl+Y não traz a página de volta.
+- [ ] **Ctrl+Z na própria página recém-criada (desde a 1.1, rodada 4b; aviso e refazer desde a
+      rodada 4c):** criar uma página e, com o cursor no título ou no editor dela, apertar Ctrl+Z →
+      a página vazia some de vez (não vai para a Lixeira), a página que estava aberta volta e o foco
+      volta para onde estava, com o aviso "📄 Página vazia apagada — Desfazer" (o mesmo do 🗑).
+      Escrever "abc" no editor (ou no título), apertar Ctrl+Z até o texto sumir e mais um Ctrl+Z →
+      desfaz a criação. Com capa, ícone trocado ou texto que já não dá para desfazer, o Ctrl+Z não
+      apaga nada. Trocar de página e voltar (ou criar outra página) → o Ctrl+Z nela não apaga mais.
+- [ ] **Trazer de volta a página cuja criação foi desfeita (desde a 1.1, rodada 4c):** com o aviso
+      "📄 Página vazia apagada — Desfazer" na tela (desfeita pelo aviso "Página criada", pelo Ctrl+Z
+      na árvore ou na página), Desfazer → ela volta no mesmo lugar (mesmo pai e posição), aberta e
+      com o cursor no título; um novo Ctrl+Z nela, ainda vazia, a apaga de novo. Ctrl+Shift+Z ou
+      Ctrl+Y fazem o mesmo que o Desfazer com o foco no editor da página que voltou a ficar aberta
+      (sem nada para refazer nele), na árvore ou fora de campos de texto; o Ctrl+Z com o foco na
+      árvore também. Se no editor houver texto para refazer (o ↷ ativo), o atalho refaz o texto e a
+      página não volta; no título, na busca (Ctrl+K) e no Ctrl+F o atalho fica com o campo. Volta
+      uma vez só (Desfazer e atalho juntos não a duplicam). Depois que o aviso some, o
+      Ctrl+Shift+Z/Ctrl+Y não traz mais nada. Página com título ou texto: vai para a Lixeira com
+      "Criação desfeita: a página já tinha conteúdo e foi para a Lixeira — Desfazer", e o Desfazer
+      (ou Ctrl+Shift+Z/Ctrl+Y) a tira da Lixeira no mesmo lugar, aberta.
 - [ ] **Página vazia pelo 🗑 ou Del (desde a 1.1, rodada 4b):** numa página sem título, sem texto,
       sem capa, com o ícone padrão e sem subpáginas, o 🗑 (mouse ou Tab+Enter) ou o Del na árvore
       a apagam de vez (não aparece na Lixeira e o contador não muda), com o aviso "📄 Página vazia

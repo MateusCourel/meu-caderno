@@ -4,6 +4,8 @@ import type { Block, BlockNoteEditor } from '@blocknote/core'
 import { Slice } from 'prosemirror-model'
 import type { Node as NoPM, Schema } from 'prosemirror-model'
 import { ReplaceStep, Transform } from '@tiptap/pm/transform'
+import { redoDepth } from '@tiptap/pm/history'
+import { PAINEIS_POR_CIMA } from './atalhos'
 import { atualizarBusca } from './busca'
 import { gravarPagina, gravarPaginaFechada, lerMaisRecente, motivoDoErro } from './salvamento'
 import type { Documento } from './salvamento'
@@ -156,6 +158,10 @@ export interface DesfazerAviso {
   /** ação da árvore da barra lateral (criar página, mandar para a Lixeira): continua valendo
    *  para o Ctrl+Z com o foco na árvore mesmo depois de o aviso sumir (só a última) */
   arvore?: boolean
+  /** criação de página desfeita: com o aviso na tela, Ctrl+Shift+Z / Ctrl+Y também desfazem
+   *  (trazem a página de volta), se não houver o que refazer onde está o foco (ver
+   *  instalarAtalhoRefazer) */
+  refazer?: boolean
   /** desfaz; devolve true se deu certo (o próprio desfazer mostra o aviso de erro) */
   executar: () => Promise<boolean>
 }
@@ -777,6 +783,35 @@ export function instalarAtalhoDesfazer(): () => void {
     const global =
       !!aviso.desfazer?.global && !ehCampoDeTexto(document.activeElement) && !naCaixaDeTexto(alvo)
     if (!naPagina && !global) return desfazerDaArvore(e)
+    e.preventDefault()
+    e.stopPropagation()
+    void desfazerDoAviso(aviso)
+  }
+  window.addEventListener('keydown', teclar, true)
+  return () => window.removeEventListener('keydown', teclar, true)
+}
+
+/** com o aviso de criação de página desfeita na tela (desfazer.refazer), Ctrl+Shift+Z e Ctrl+Y
+ *  fazem o mesmo que o Desfazer dele, só quando não há o que refazer onde está o foco: no editor
+ *  de uma página com algo para refazer (redoDepth, o mesmo do botão ↷), o refazer do texto; num
+ *  campo de texto (título, busca, Ctrl+F, painéis), o do campo. Uma vez só (desfazerDoAviso);
+ *  sem o aviso na tela, nada. Os outros refazer não mudam. */
+export function instalarAtalhoRefazer(): () => void {
+  const teclar = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return
+    const k = e.key.toLowerCase()
+    if (!((k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey))) return
+    const aviso = lojaAviso.ler()
+    if (!aviso?.desfazer?.refazer) return
+    if (document.querySelector(PAINEIS_POR_CIMA)) return
+    const el = document.activeElement
+    const alvo = e.target instanceof Node ? e.target : null
+    const view = [...editores.values()]
+      .map((ed) => ed.prosemirrorView)
+      .find((v) => v && el && v.dom.contains(el))
+    if (view) {
+      if (redoDepth(view.state) > 0) return // refaz o texto da página, como sempre
+    } else if (ehCampoDeTexto(el) || (alvo && naCaixaDeTexto(alvo))) return
     e.preventDefault()
     e.stopPropagation()
     void desfazerDoAviso(aviso)

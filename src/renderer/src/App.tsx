@@ -23,6 +23,7 @@ import {
   esquecerAvisoDaLixeira,
   esquecerRecorteDasPaginas,
   instalarAtalhoDesfazer,
+  instalarAtalhoRefazer,
   editorAberto,
   instalarCancelarRecorte,
   TEMPO_DESFEITO,
@@ -106,6 +107,9 @@ interface Apagada {
   doc: unknown[]
   /** o apagar do arquivo no disco (o Desfazer espera ele terminar para gravar de novo) */
   apagando: Promise<void>
+  /** criação desfeita: depois do Desfazer, reabre a página como logo depois de criar (e o
+   *  aviso aceita também Ctrl+Shift+Z / Ctrl+Y) */
+  aoVoltar?: () => void
 }
 
 export default function App(): React.JSX.Element {
@@ -299,13 +303,118 @@ export default function App(): React.JSX.Element {
     window.requestAnimationFrame(tentar)
   }, [])
 
+  /** Desfazer da página vazia apagada: a mesma página (id, ícone, favorito) no mesmo pai e na
+   *  mesma posição (pai que sumiu ou está na Lixeira: nível principal), com o arquivo de novo */
+  const voltarApagada = useCallback(
+    async (a: Apagada): Promise<boolean> => {
+      const id = a.meta.id
+      if (indiceRef.current?.paginas[id]) return false
+      await a.apagando.catch(() => {})
+      try {
+        await window.api.recriarPagina(id, a.doc.length ? a.doc : [{ type: 'paragraph' }])
+      } catch (e) {
+        console.error('a página vazia não foi gravada de novo', e) // sem arquivo = vazia também
+      }
+      alterar((i) => {
+        if (i.paginas[id]) return
+        const m = structuredClone(a.meta)
+        i.paginas[id] = m
+        if (m.pai && (!i.paginas[m.pai] || naLixeira(i, m.pai))) {
+          m.pai = null
+          i.raiz.push(id)
+          return
+        }
+        const lista = m.pai ? i.paginas[m.pai].filhos : i.raiz
+        const pos = m.pai === a.lugar.pai && a.lugar.pos >= 0 ? a.lugar.pos : lista.length
+        lista.splice(Math.min(pos, lista.length), 0, id)
+      })
+      await salvarIndiceAgora().catch(() => {})
+      if (a.aberta && indiceRef.current?.paginas[a.aberta]) abrir(a.aberta)
+      a.aoVoltar?.()
+      avisar({ tipo: 'ok', texto: 'Página vazia de volta' }, TEMPO_DESFEITO)
+      return true
+    },
+    [alterar, salvarIndiceAgora, abrir]
+  )
+
+  /** página vazia apagada de vez (🗑/Del ou criação desfeita): sai do índice (gravado na hora,
+   *  a promessa devolvida) e o arquivo é apagado, com "📄 Página vazia apagada — Desfazer" */
+  const apagarVazia = useCallback(
+    (a: Omit<Apagada, 'apagando'>): Promise<void> => {
+      const id = a.meta.id
+      alterar((i) => {
+        desligarDoPai(i, id)
+        delete i.paginas[id]
+      })
+      esquecerRecorteDasPaginas([id])
+      esquecerPagina(id)
+      const apagada: Apagada = { ...a, apagando: window.api.apagarPagina(id) }
+      const gravando = salvarIndiceAgora().catch(() => {}) // a falha já aparece na faixa vermelha
+      avisar(
+        {
+          tipo: 'ok',
+          texto: `${a.meta.icone || '📄'} Página vazia apagada`,
+          desfazer: {
+            paginas: [],
+            global: true,
+            // criação desfeita: o Ctrl+Z na árvore vale só com o aviso na tela (global), sem
+            // ficar guardado depois que ele some
+            arvore: !a.aoVoltar,
+            refazer: !!a.aoVoltar,
+            executar: () => voltarApagada(apagada)
+          }
+        },
+        TEMPO_MOVIDO
+      )
+      return gravando
+    },
+    [alterar, salvarIndiceAgora, voltarApagada]
+  )
+
+  /** Desfazer da Lixeira pela barra lateral: mesmo pai e mesma posição entre os irmãos */
+  const voltarDaLixeira = useCallback(
+    (
+      id: string,
+      lugar: { pai: string | null; pos: number },
+      aberta: string | null,
+      aoVoltar?: () => void
+    ): boolean => {
+      // já saiu da Lixeira por outro caminho (Restaurar, colar o link): nada a desfazer
+      if (!indiceRef.current?.paginas[id]?.lixeira) return false
+      alterar((i) => {
+        const p = i.paginas[id]
+        if (!p) return
+        tirarDaLixeira(i, id) // se o pai sumiu ou está na Lixeira, vai para o nível principal
+        if (p.pai !== lugar.pai || lugar.pos < 0) return
+        const irmaos = p.pai ? i.paginas[p.pai].filhos : i.raiz
+        const k = irmaos.indexOf(id)
+        if (k < 0 || k === lugar.pos) return
+        irmaos.splice(k, 1)
+        irmaos.splice(Math.min(lugar.pos, irmaos.length), 0, id)
+      })
+      if (aberta && indiceRef.current?.paginas[aberta]) abrir(aberta)
+      aoVoltar?.()
+      avisar({ tipo: 'ok', texto: 'Página tirada da Lixeira' }, TEMPO_DESFEITO)
+      return true
+    },
+    [alterar, abrir]
+  )
+
   /* Desfazer a criação de uma página (aviso "Página criada — Desfazer", Ctrl+Z com o foco na
      árvore ou, sem mais nada para desfazer, na própria página): vazia (paginaVazia de util.ts) =
-     apagada de vez, sem passar pela Lixeira; com algo escrito, capa, ícone trocado ou
-     subpáginas = vai para a Lixeira (`soSeVazia`: aí não faz nada). Volta a página que estava
-     aberta e o foco. O índice é gravado na hora (nada de página "fantasma" no disco). */
+     apagada de vez pelo mesmo apagarVazia do 🗑, com "📄 Página vazia apagada — Desfazer"; com
+     algo escrito, capa, ícone trocado ou subpáginas = vai para a Lixeira, com Desfazer
+     (`soSeVazia`: aí não faz nada). Volta a página que estava aberta e o foco. O índice é
+     gravado na hora (nada de página "fantasma" no disco). O Desfazer desse aviso (ou
+     Ctrl+Shift+Z / Ctrl+Y com ele na tela: instalarAtalhoRefazer) traz a página de volta no
+     mesmo lugar, aberta e com o foco no título, como logo depois de criar; a vazia volta a ser a
+     criadaAgora (um novo Ctrl+Z nela desfaz de novo). */
   const desfazerCriacao = useCallback(
-    async (id: string, antes: AntesDeCriar, soSeVazia = false): Promise<boolean> => {
+    async function desfazerCriacaoDe(
+      id: string,
+      antes: AntesDeCriar,
+      soSeVazia = false
+    ): Promise<boolean> {
       const p = indiceRef.current?.paginas[id]
       if (!p) return false
       let doc: unknown[] | null
@@ -321,6 +430,9 @@ export default function App(): React.JSX.Element {
       if (criadaAgora.current?.id === id) criadaAgora.current = null
       // volta o que estava na tela
       const i0 = indiceRef.current as Indice
+      const irmaos = atualP.pai && i0.paginas[atualP.pai] ? i0.paginas[atualP.pai].filhos : i0.raiz
+      const lugar = { pai: atualP.pai, pos: irmaos.indexOf(id) }
+      const meta = structuredClone(atualP)
       const aberta =
         antes.aberta &&
         antes.aberta !== id &&
@@ -343,32 +455,52 @@ export default function App(): React.JSX.Element {
           return n
         })
       }
+      // Desfazer do aviso: a página volta aberta, com o foco no título (como logo depois de criar)
+      const aoVoltar = (): void => {
+        if (!indiceRef.current?.paginas[id]) return
+        const pai = antes.expandiu
+        if (pai) setExpandidos((s) => (s.has(pai) ? s : new Set(s).add(pai)))
+        abrir(id)
+        devolverFoco({ tipo: 'titulo', pagina: id })
+        if (vazia)
+          criadaAgora.current = {
+            id,
+            antes,
+            desfazer: {
+              paginas: [],
+              global: true,
+              arvore: true,
+              executar: () => desfazerCriacaoDe(id, antes)
+            }
+          }
+      }
       if (vazia) {
-        alterar((i) => {
-          desligarDoPai(i, id)
-          delete i.paginas[id]
-        })
-        esquecerRecorteDasPaginas([id])
-        esquecerPagina(id)
-        void window.api.apagarPagina(id)
-      } else
-        alterar((i) => {
-          if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
-        })
+        await apagarVazia({ meta, lugar, aberta: null, doc: doc ?? [], aoVoltar })
+        devolverFoco(antes.foco)
+        return true
+      }
+      alterar((i) => {
+        if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
+      })
       await salvarIndiceAgora().catch(() => {}) // a falha já aparece na faixa vermelha
       devolverFoco(antes.foco)
       avisar(
-        vazia
-          ? { tipo: 'ok', texto: 'Criação desfeita: a página vazia foi apagada' }
-          : {
-              tipo: 'ok',
-              texto: 'Criação desfeita: a página já tinha conteúdo e foi para a Lixeira'
-            },
-        vazia ? TEMPO_DESFEITO : TEMPO_MOVIDO
+        {
+          tipo: 'ok',
+          texto: 'Criação desfeita: a página já tinha conteúdo e foi para a Lixeira',
+          desfazer: {
+            paginas: [],
+            global: true,
+            lixeira: [id],
+            refazer: true,
+            executar: async () => voltarDaLixeira(id, lugar, null, aoVoltar)
+          }
+        },
+        TEMPO_MOVIDO
       )
       return true
     },
-    [alterar, salvarIndiceAgora, devolverFoco]
+    [alterar, abrir, salvarIndiceAgora, devolverFoco, apagarVazia, voltarDaLixeira]
   )
 
   /** cria uma página. `comAviso`: pela barra lateral (＋ Nova página, ＋ de Nova subpágina) ou
@@ -433,7 +565,7 @@ export default function App(): React.JSX.Element {
     const aberta = agora && caminhoAte(indice, agora).some((c) => c.id === id) ? agora : null
     if (aberta) setAtual(primeiraVisivel(indice, [id]))
     if (doc !== undefined && paginaVazia(p, doc)) {
-      apagarVazia({ meta: structuredClone(p), lugar, aberta, doc: doc ?? [] })
+      void apagarVazia({ meta: structuredClone(p), lugar, aberta, doc: doc ?? [] })
       return
     }
     alterar((i) => {
@@ -453,86 +585,6 @@ export default function App(): React.JSX.Element {
       },
       TEMPO_MOVIDO
     )
-  }
-
-  /** página vazia pelo 🗑/Del: sai do índice (gravado na hora) e o arquivo é apagado */
-  const apagarVazia = (a: Omit<Apagada, 'apagando'>): void => {
-    const id = a.meta.id
-    alterar((i) => {
-      desligarDoPai(i, id)
-      delete i.paginas[id]
-    })
-    esquecerRecorteDasPaginas([id])
-    esquecerPagina(id)
-    const apagada: Apagada = { ...a, apagando: window.api.apagarPagina(id) }
-    void salvarIndiceAgora().catch(() => {}) // a falha já aparece na faixa vermelha
-    avisar(
-      {
-        tipo: 'ok',
-        texto: `${a.meta.icone || '📄'} Página vazia apagada`,
-        desfazer: {
-          paginas: [],
-          global: true,
-          arvore: true,
-          executar: () => voltarApagada(apagada)
-        }
-      },
-      TEMPO_MOVIDO
-    )
-  }
-
-  /** Desfazer da página vazia apagada: a mesma página (id, ícone, favorito) no mesmo pai e na
-   *  mesma posição (pai que sumiu ou está na Lixeira: nível principal), com o arquivo de novo */
-  const voltarApagada = async (a: Apagada): Promise<boolean> => {
-    const id = a.meta.id
-    if (indiceRef.current?.paginas[id]) return false
-    await a.apagando.catch(() => {})
-    try {
-      await window.api.recriarPagina(id, a.doc.length ? a.doc : [{ type: 'paragraph' }])
-    } catch (e) {
-      console.error('a página vazia não foi gravada de novo', e) // sem arquivo = vazia também
-    }
-    alterar((i) => {
-      if (i.paginas[id]) return
-      const m = structuredClone(a.meta)
-      i.paginas[id] = m
-      if (m.pai && (!i.paginas[m.pai] || naLixeira(i, m.pai))) {
-        m.pai = null
-        i.raiz.push(id)
-        return
-      }
-      const lista = m.pai ? i.paginas[m.pai].filhos : i.raiz
-      const pos = m.pai === a.lugar.pai && a.lugar.pos >= 0 ? a.lugar.pos : lista.length
-      lista.splice(Math.min(pos, lista.length), 0, id)
-    })
-    await salvarIndiceAgora().catch(() => {})
-    if (a.aberta && indiceRef.current?.paginas[a.aberta]) abrir(a.aberta)
-    avisar({ tipo: 'ok', texto: 'Página vazia de volta' }, TEMPO_DESFEITO)
-    return true
-  }
-
-  /** Desfazer da Lixeira pela barra lateral: mesmo pai e mesma posição entre os irmãos */
-  const voltarDaLixeira = (
-    id: string,
-    lugar: { pai: string | null; pos: number },
-    aberta: string | null
-  ): boolean => {
-    // já saiu da Lixeira por outro caminho (Restaurar, colar o link): nada a desfazer
-    if (!indiceRef.current?.paginas[id]?.lixeira) return false
-    alterar((i) => {
-      const p = i.paginas[id]
-      if (!p) return
-      tirarDaLixeira(i, id) // se o pai sumiu ou está na Lixeira, vai para o nível principal
-      if (p.pai !== lugar.pai || lugar.pos < 0) return
-      const irmaos = p.pai ? i.paginas[p.pai].filhos : i.raiz
-      const k = irmaos.indexOf(id)
-      if (k < 0 || k === lugar.pos) return
-      irmaos.splice(k, 1)
-      irmaos.splice(Math.min(lugar.pos, irmaos.length), 0, id)
-    })
-    if (aberta && indiceRef.current?.paginas[aberta]) abrir(aberta)
-    avisar({ tipo: 'ok', texto: 'Página tirada da Lixeira' }, TEMPO_DESFEITO)
-    return true
   }
 
   /* arrastar na barra lateral: antes/depois de outra página, dentro dela, ou no nível principal */
@@ -672,12 +724,16 @@ export default function App(): React.JSX.Element {
   // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
   // (aviso da Lixeira pela barra lateral: Ctrl+Z fora de campos de texto)
   useEffect(() => instalarAtalhoDesfazer(), [])
+  // Ctrl+Shift+Z / Ctrl+Y com o aviso da criação desfeita na tela = Desfazer dele (só quando não
+  // há o que refazer onde está o foco)
+  useEffect(() => instalarAtalhoRefazer(), [])
   /* Ctrl+Z no título ou no editor da página recém-criada (criadaAgora), sem mais nada para
      desfazer e com ela vazia: desfaz a criação (apagada de vez, como pelo aviso). Ouve na
      captura, depois do instalarAtalhoDesfazer (efeito anterior): o BlockNote ainda não viu a
      tecla. "Nada para desfazer" = histórico do editor vazio (undoDepth, o mesmo dos botões ↶ ↷)
      ou, no título, o campo vazio (com texto, o Ctrl+Z do próprio campo). Com a página não vazia,
-     a tecla segue como sempre (não há o que desfazer). Ctrl+Y/Ctrl+Shift+Z não recriam. */
+     a tecla segue como sempre (não há o que desfazer). Ctrl+Y/Ctrl+Shift+Z: só com o aviso da
+     criação desfeita na tela (instalarAtalhoRefazer). */
   useEffect(() => {
     const teclar = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
