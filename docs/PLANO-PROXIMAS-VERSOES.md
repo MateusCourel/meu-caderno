@@ -177,7 +177,7 @@ mais).
 | ✅ **Feito na 1.1, rodada 2 (baterias r35 e r36):** registro de erros local + "Copiar informações para suporte" (versão, Store/GitHub, Windows, últimos erros, sem conteúdo das páginas) | Sem isso não há como investigar relatos de usuários da Store                                                                                                    | P–M     |
 | ✅ **Feito na 1.1, rodada 2 (baterias r36 e r37):** ajuda: lista de atalhos (F1 ou Ctrl+/) e seção "Sobre" com versão, link de suporte e privacidade                                     | O app tem muitos atalhos e nenhum lugar que os mostre; a Store pede um canal de suporte                                                                         | P       |
 | ✅ **Feito na 1.1, rodada 3 (baterias r38 a r40):** teclado na barra lateral (itens focáveis, setas, Enter, Del, ações visíveis com foco) e contraste do `--sutil` no tema claro         | Acessibilidade básica (bugs 23–25)                                                                                                                              | M       |
-| Restaurar só uma página de um backup                                                                                                                                                     | Hoje restaurar é tudo ou nada; recuperar uma página apagada da Lixeira ou estragada obriga a voltar o caderno inteiro                                           | M       |
+| ✅ **Feito na 1.1, rodada 4 (baterias r41a, r41 a r43):** restaurar só uma página de um backup (Configurações, Ctrl+K e Lixeira; sempre como cópia nova, com ou sem subpáginas)          | Hoje restaurar é tudo ou nada; recuperar uma página apagada da Lixeira ou estragada obriga a voltar o caderno inteiro                                           | M       |
 
 ### Bom ter na 1.1
 
@@ -331,7 +331,10 @@ Notion" (pequenos). Dividida em 4 rodadas:
 **Rodada 3:** teclado na barra lateral, contraste do tema claro (`--sutil`) e acessibilidade dos
 painéis.
 
-**Rodada 4:** restaurar uma página de um backup.
+**Rodada 4:** ✅ restaurar uma página de um backup, desfazer a criação de uma página ("Página
+criada — Desfazer" e Ctrl+Z na árvore), Licenças de terceiros formatadas (e sem os pacotes que
+não vão no app) e "Última linha"/"Últimas N linhas" no texto de suporte — baterias r41a, r41,
+r42 e r43.
 
 Sugestão: publicar a 1.0.3 para o grupo privado, depois a 1.1 ainda no grupo privado, passar a
 lista de [TESTES-MANUAIS.md](TESTES-MANUAIS.md) e só então trocar a visibilidade para **Público em

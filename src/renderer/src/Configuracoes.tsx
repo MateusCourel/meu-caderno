@@ -8,6 +8,7 @@ import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 import { instalarAtualizacao, useAtualizacao } from './atualizacao'
 import { confirmar } from './Confirmar'
 import Painel from './Painel'
+import TextoLicencas from './TextoLicencas'
 import { usePrenderFoco } from './prenderFoco'
 import icone from './assets/icone.png'
 
@@ -27,6 +28,8 @@ interface Props {
   alterarIndice: AlterarIndice
   /** abre o painel "Atalhos do teclado" (por cima das Configurações) */
   onAtalhos: () => void
+  /** abre "Restaurar uma página de um backup" (por cima das Configurações) */
+  onRestaurarPagina: () => void
   onFechar: () => void
 }
 
@@ -47,6 +50,7 @@ export default function Configuracoes({
   salvarTudo,
   alterarIndice,
   onAtalhos,
+  onRestaurarPagina,
   onFechar
 }: Props): React.JSX.Element | null {
   const [info, setInfo] = useState<InfoCofre | null>(null)
@@ -324,7 +328,18 @@ export default function Configuracoes({
             <button className="botao" disabled={ocupado} onClick={restaurar}>
               Restaurar backup…
             </button>
+            <button
+              className="botao botao-restaurar-pagina"
+              disabled={ocupado}
+              onClick={onRestaurarPagina}
+            >
+              Restaurar uma página…
+            </button>
           </div>
+          <p className="sutil">
+            “Restaurar backup…” volta o caderno inteiro. “Restaurar uma página…” traz de volta só
+            uma página (com ou sem as subpáginas) como uma cópia nova, sem mexer no resto.
+          </p>
         </section>
 
         <SecaoAtualizacoes />
@@ -353,7 +368,8 @@ export default function Configuracoes({
    - "Copiar informações para suporte": mostra ANTES exatamente o texto (montado no processo
      principal, main/suporte.ts) e só copia quando a pessoa clica em "Copiar"
    - "Abrir a pasta dos registros", "Relatar um problema", "Atalhos do teclado" e
-     "Licenças de terceiros" (o AVISOS-DE-TERCEIROS.md num painel só de leitura) */
+     "Licenças de terceiros" (o AVISOS-DE-TERCEIROS.md formatado num painel só de leitura,
+     TextoLicencas.tsx) */
 function SecaoSobre({
   onAtalhos,
   mostrar
@@ -519,14 +535,7 @@ function SecaoSobre({
             </button>
           }
         >
-          <textarea
-            className="texto-leitura"
-            readOnly
-            value={licencas}
-            spellCheck={false}
-            data-foco-inicial
-            aria-label="Avisos de terceiros"
-          />
+          <TextoLicencas texto={licencas} />
         </Painel>
       )}
     </section>

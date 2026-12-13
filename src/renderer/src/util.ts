@@ -59,6 +59,33 @@ export function tirarDaLixeira(i: Indice, id: string): void {
   }
 }
 
+/** documento sem nada escrito: nenhum bloco, ou só parágrafos vazios sem blocos dentro
+ *  (o que uma página nova tem). null = a página ainda não tem arquivo */
+export function documentoVazio(doc: unknown[] | null | undefined): boolean {
+  if (!doc) return true
+  const vazio = (c: unknown): boolean =>
+    c === undefined ||
+    c === null ||
+    (typeof c === 'string' && c.trim() === '') ||
+    (Array.isArray(c) &&
+      c.every(
+        (x) =>
+          typeof x === 'object' &&
+          x !== null &&
+          (x as { type?: unknown }).type === 'text' &&
+          !String((x as { text?: unknown }).text ?? '').trim()
+      ))
+  return doc.every((b) => {
+    if (typeof b !== 'object' || b === null) return true
+    const x = b as { type?: unknown; content?: unknown; children?: unknown }
+    return (
+      (x.type === undefined || x.type === 'paragraph') &&
+      vazio(x.content) &&
+      (!Array.isArray(x.children) || x.children.length === 0)
+    )
+  })
+}
+
 export const tamanhoLegivel = (b: number): string =>
   b < 1024
     ? b + ' B'

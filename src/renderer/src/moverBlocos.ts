@@ -153,6 +153,9 @@ export interface DesfazerAviso {
   /** páginas que esta ação mandou para a Lixeira: se forem excluídas de vez ou restauradas
    *  por outro caminho, o aviso some (não há mais o que desfazer) */
   lixeira?: string[]
+  /** ação da árvore da barra lateral (criar página, mandar para a Lixeira): continua valendo
+   *  para o Ctrl+Z com o foco na árvore mesmo depois de o aviso sumir (só a última) */
+  arvore?: boolean
   /** desfaz; devolve true se deu certo (o próprio desfazer mostra o aviso de erro) */
   executar: () => Promise<boolean>
 }
@@ -199,7 +202,12 @@ function agendarFimDoAviso(ms: number): void {
   timerAviso = window.setTimeout(() => lojaAviso.mudar(null), ms)
 }
 
+/** a última ação da árvore que ainda pode ser desfeita pelo Ctrl+Z com o foco na árvore (o
+ *  histórico do editor é outro: o Ctrl+Z no editor continua desfazendo só o texto) */
+let ultimaDaArvore: DesfazerAviso | null = null
+
 export function avisar(a: Omit<AvisoMover, 'n'>, ms: number): void {
+  if (a.desfazer?.arvore) ultimaDaArvore = a.desfazer
   pausado = false
   lojaAviso.mudar({ ...a, n: ++nAviso })
   agendarFimDoAviso(ms)
@@ -529,6 +537,7 @@ export function desfazerDoAviso(a: AvisoMover): Promise<boolean> {
 async function desfazerUmaVez(fazer: () => Promise<boolean>): Promise<boolean> {
   if (desfazendo) return false
   desfazendo = true
+  if (ultimaDaArvore?.executar === fazer) ultimaDaArvore = null // não desfaz duas vezes
   fecharAviso() // o aviso some na hora (não dá para desfazer duas vezes)
   try {
     return await fazer()
@@ -717,6 +726,23 @@ export function avisoParaDesfazer(pagina: string | null, foraDoTexto: boolean): 
   return aviso.desfazer?.global && foraDoTexto ? aviso : null
 }
 
+/** Ctrl+Z com o foco na árvore da barra lateral e sem aviso da árvore na tela: desfaz a última
+ *  ação da árvore (criar página, mandar para a Lixeira), se ainda houver */
+function desfazerDaArvore(e: KeyboardEvent): void {
+  const d = ultimaDaArvore
+  const el = document.activeElement
+  if (!d || !(el instanceof HTMLElement) || !el.closest('.lateral [role="tree"]')) return
+  if (el.closest('.fundo-painel, .fundo-modal, .fundo-paleta, .fundo-confirmar')) return
+  e.preventDefault()
+  e.stopPropagation()
+  void desfazerUmaVez(d.executar)
+}
+
+/** a última ação da árvore não vale mais (ex.: a página foi excluída de vez) */
+export function esquecerDesfazerDaArvore(ids: string[]): void {
+  if (ultimaDaArvore?.lixeira?.some((p) => ids.includes(p))) ultimaDaArvore = null
+}
+
 /** enquanto o aviso com "Desfazer" está na tela, Ctrl+Z no editor da página de origem ou de
  *  destino desfaz o mover (ou a ação do aviso). Aviso "global" (Lixeira pela barra lateral):
  *  Ctrl+Z fora de campos de texto também desfaz. Fora disso, Ctrl+Z normal. */
@@ -725,14 +751,14 @@ export function instalarAtalhoDesfazer(): () => void {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
     const aviso = lojaAviso.ler()
-    if (!aviso || !(e.target instanceof Node)) return
+    if (!aviso || !(e.target instanceof Node)) return desfazerDaArvore(e)
     const alvo = e.target
     const naPagina = paginasDoAviso(aviso).some((p) =>
       editores.get(p)?.prosemirrorView?.dom.contains(alvo)
     )
     const global =
       !!aviso.desfazer?.global && !ehCampoDeTexto(document.activeElement) && !naCaixaDeTexto(alvo)
-    if (!naPagina && !global) return
+    if (!naPagina && !global) return desfazerDaArvore(e)
     e.preventDefault()
     e.stopPropagation()
     void desfazerDoAviso(aviso)
@@ -911,11 +937,13 @@ export function esquecerRecorteDasPaginas(ids: string[]): void {
   if (m && (ids.includes(m.origem) || ids.includes(m.destino))) fecharAviso()
   else if (a?.desfazer?.paginas.some((p) => ids.includes(p))) fecharAviso()
   else if (a?.desfazer?.lixeira?.some((p) => ids.includes(p))) fecharAviso()
+  esquecerDesfazerDaArvore(ids)
 }
 
 /** essas páginas saíram da Lixeira por outro caminho (colar o link de volta, Restaurar): o
  *  aviso "movida para a Lixeira — Desfazer" delas some, se todas já saíram */
 export function esquecerAvisoDaLixeira(ids: string[]): void {
+  esquecerDesfazerDaArvore(ids)
   const lixeira = lojaAviso.ler()?.desfazer?.lixeira
   if (lixeira?.length && lixeira.every((p) => ids.includes(p))) fecharAviso()
 }

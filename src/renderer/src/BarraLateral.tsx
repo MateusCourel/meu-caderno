@@ -22,6 +22,9 @@ export interface AcoesBarra {
 /** Ctrl+Shift+E (App.tsx) leva o foco para a árvore */
 export interface BarraLateralRef {
   focarArvore: () => void
+  /** foca o item da árvore com essa chave ("a-<id>" em Páginas, "f-<id>" em Favoritos), se ele
+   *  estiver na tela; devolve se conseguiu (desfazer a criação devolve o foco para ele) */
+  focarChave: (chave: string) => boolean
 }
 
 /** um item visível da árvore (Favoritos e Páginas), na ordem da tela */
@@ -70,7 +73,14 @@ export default forwardRef<BarraLateralRef, Props>(function BarraLateral(
   const digitado = useRef<{ texto: string; timer?: number }>({ texto: '' })
   useImperativeHandle(ref, () => ({
     focarArvore: () =>
-      lista.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')?.focus()
+      lista.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')?.focus(),
+    focarChave: (chave) => {
+      const el = lista.current?.querySelector<HTMLElement>(`[data-chave="${CSS.escape(chave)}"]`)
+      if (!el) return false
+      setFocado(chave)
+      el.focus()
+      return document.activeElement === el
+    }
   }))
   const sairDaArvore = (e: FocusEvent): void => {
     if (!(e.relatedTarget instanceof Node && lista.current?.contains(e.relatedTarget)))

@@ -2427,3 +2427,294 @@ textarea::placeholder {
 .bn-container .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
   color: var(--sutil);
 }
+
+/* ===== Licenças de terceiros formatadas (TextoLicencas.tsx, 1.1, rodada 4) ===== */
+.painel-licencas {
+  width: min(820px, 94vw);
+}
+.lic-corpo {
+  flex: 1;
+  min-height: 300px;
+  overflow: auto;
+  padding: 4px 12px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+:root[data-tema='escuro'] .lic-corpo {
+  color-scheme: dark; /* barras de rolagem escuras */
+}
+.painel .lic-corpo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+.lic-corpo h3,
+.lic-corpo h4 {
+  margin: 18px 0 6px;
+  line-height: 1.3;
+}
+.lic-corpo .lic-h1 {
+  font-size: 17px;
+}
+.lic-corpo .lic-h2 {
+  font-size: 15px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--borda);
+}
+.lic-corpo .lic-h3 {
+  font-size: 13px;
+  margin-top: 16px;
+}
+.lic-corpo p {
+  margin: 0 0 8px;
+}
+.lic-corpo code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--lateral);
+  font:
+    12px Consolas,
+    'Cascadia Mono',
+    monospace;
+}
+.lic-tabela {
+  border-collapse: collapse;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.lic-tabela th,
+.lic-tabela td {
+  padding: 3px 14px 3px 0;
+  border-bottom: 1px solid var(--borda);
+  text-align: left;
+  vertical-align: top;
+}
+.lic-tabela th {
+  font-weight: 600;
+}
+.lic-texto {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--lateral);
+  color: var(--texto);
+  font:
+    12px/1.45 Consolas,
+    'Cascadia Mono',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ===== Restaurar uma página de um backup (RestaurarPagina.tsx, 1.1, rodada 4) ===== */
+.painel-restaurar {
+  width: min(980px, 96vw);
+  height: min(680px, 88vh);
+}
+.painel-restaurar .painel-corpo {
+  overflow: auto;
+}
+.rp-erro {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--texto);
+  background: rgba(212, 53, 53, 0.12);
+  border: 1px solid var(--perigo);
+}
+.rp-backups,
+.rp-paginas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp-backups {
+  overflow: auto;
+}
+.rp-backup,
+.rp-pagina {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-backup:hover:not(:disabled),
+.rp-pagina:hover:not(:disabled) {
+  background: var(--hover);
+}
+.rp-backup:focus-visible,
+.rp-pagina:focus-visible,
+.rp-previa:focus-visible,
+.rp-busca:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+.rp-backup:disabled,
+.rp-pagina:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.rp-backup-data {
+  min-width: 190px;
+  font-weight: 600;
+}
+.rp-backup-info {
+  color: var(--sutil);
+}
+.rp-cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rp-cabecalho p {
+  margin: 0 0 8px;
+}
+.rp-colunas {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) 3fr;
+  gap: 16px;
+}
+.rp-esquerda,
+.rp-direita {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rp-busca {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--texto);
+  font: inherit;
+}
+.rp-busca::placeholder {
+  color: var(--sutil);
+  opacity: 1;
+}
+.rp-paginas {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 4px;
+}
+.rp-pagina {
+  padding: 4px 8px;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.rp-pagina.sel {
+  background: var(--hover);
+  font-weight: 600;
+}
+.rp-pagina-nome {
+  overflow-wrap: anywhere;
+}
+.rp-marca {
+  padding: 0 6px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  color: var(--sutil);
+  font-size: 12px;
+  font-weight: 400;
+}
+.rp-caminho {
+  flex-basis: 100%;
+  color: var(--sutil);
+  font-size: 12px;
+  font-weight: 400;
+}
+.rp-contagem {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.rp-titulo {
+  margin: 0 0 4px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.rp-situacao {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.rp-previa {
+  flex: 1;
+  min-height: 140px;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--lateral);
+}
+:root[data-tema='escuro'] .rp-previa,
+:root[data-tema='escuro'] .rp-paginas {
+  color-scheme: dark;
+}
+.rp-previa p,
+.rp-previa pre {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.rp-b-filhos {
+  padding-left: 18px;
+}
+.rp-b-titulo {
+  font-weight: 700;
+}
+.rp-previa .rp-b-h1 {
+  font-size: 18px;
+}
+.rp-previa .rp-b-h2 {
+  font-size: 16px;
+}
+.rp-b-codigo {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  font:
+    12px/1.45 Consolas,
+    'Cascadia Mono',
+    monospace;
+  white-space: pre-wrap;
+}
+.rp-b-citacao {
+  padding-left: 10px;
+  border-left: 3px solid var(--borda);
+}
+.rp-b-anexo {
+  color: var(--sutil);
+}
+.rp-b-vazio {
+  min-height: 1em;
+}
+.rp-sub {
+  margin: 8px 0 0;
+}
+.rp-explica {
+  margin: 6px 0 0;
+}
+.rp-direita > p.sutil {
+  margin-top: 6px;
+}
+.lixeira-backup {
+  margin: -4px 0 14px;
+}
+@media (max-width: 760px) {
+  .rp-colunas {
+    grid-template-columns: 1fr;
+  }
+}

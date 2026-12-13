@@ -3,6 +3,7 @@ import BarraLateral from './BarraLateral'
 import Editor from './Editor'
 import {
   esquecerPagina,
+  lerMaisRecente,
   registrarFalha,
   registrarSucesso,
   salvarPendentes,
@@ -10,6 +11,7 @@ import {
 } from './salvamento'
 import Paleta from './Paleta'
 import PainelAtalhos from './PainelAtalhos'
+import RestaurarPagina from './RestaurarPagina'
 import { PAINEIS_POR_CIMA } from './atalhos'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import {
@@ -22,6 +24,7 @@ import {
   editorAberto,
   instalarCancelarRecorte,
   TEMPO_DESFEITO,
+  TEMPO_ERRO,
   TEMPO_MOVIDO
 } from './moverBlocos'
 import Recuperacao from './Recuperacao'
@@ -36,6 +39,7 @@ import {
   caminhoAte,
   criarMeta,
   desligarDoPai,
+  documentoVazio,
   indiceVazio,
   naLixeira,
   novoId,
@@ -47,6 +51,41 @@ import {
 /* as Configurações (com a importação do Notion e a seção da IA) só são carregadas na primeira vez
    que são abertas: não pesam na abertura do app */
 const Configuracoes = lazy(() => import('./Configuracoes'))
+
+/** onde estava o foco antes de criar uma página (o Desfazer devolve o foco para lá) */
+type FocoAntes =
+  | { tipo: 'arvore'; chave: string }
+  | { tipo: 'editor'; pagina: string; bloco: string | null }
+  | { tipo: 'titulo'; pagina: string }
+  | { tipo: 'elemento'; el: HTMLElement }
+  | null
+
+/** o que estava na tela antes de criar a página (para o Desfazer voltar a isso) */
+interface AntesDeCriar {
+  aberta: string | null
+  vendoLixeira: boolean
+  foco: FocoAntes
+  /** o pai foi aberto na barra lateral só por causa da subpágina nova */
+  expandiu: string | null
+}
+
+function guardarFoco(aberta: string | null): FocoAntes {
+  const a = document.activeElement
+  if (!(a instanceof HTMLElement) || a === document.body) return null
+  const item = a.closest<HTMLElement>('[role="treeitem"]')
+  if (item?.dataset.chave) return { tipo: 'arvore', chave: item.dataset.chave }
+  if (aberta && a.closest('.bn-editor')) {
+    let bloco: string | null = null
+    try {
+      bloco = editorAberto(aberta)?.getTextCursorPosition().block.id ?? null
+    } catch {
+      /* sem cursor: só o foco volta */
+    }
+    return { tipo: 'editor', pagina: aberta, bloco }
+  }
+  if (aberta && a.matches('textarea.titulo')) return { tipo: 'titulo', pagina: aberta }
+  return { tipo: 'elemento', el: a }
+}
 
 export default function App(): React.JSX.Element {
   const [indice, setIndice] = useState<Indice | null>(null)
@@ -61,8 +100,14 @@ export default function App(): React.JSX.Element {
   const [sistemaEscuro, setSistemaEscuro] = useState(
     () => matchMedia('(prefers-color-scheme: dark)').matches
   )
+  const [restaurarAberto, setRestaurarAberto] = useState(false)
   const indiceRef = useRef<Indice | null>(null)
   const barraLateral = useRef<BarraLateralRef>(null)
+  // para as ações guardarem o que estava na tela (desfazer a criação de uma página)
+  const telaRef = useRef({ atual, vendoLixeira, expandidos })
+  useEffect(() => {
+    telaRef.current = { atual, vendoLixeira, expandidos }
+  }, [atual, vendoLixeira, expandidos])
   const timerIndice = useRef<number | undefined>(undefined)
 
   /* ---------- índice (árvore de páginas) ---------- */
@@ -189,9 +234,123 @@ export default function App(): React.JSX.Element {
     localStorage.setItem('ultimaPagina', id)
   }, [])
 
+  /** devolve o foco para onde estava antes de criar a página (espera a tela trocar) */
+  const devolverFoco = useCallback((f: FocoAntes) => {
+    if (!f) return
+    let n = 0
+    const tentar = (): void => {
+      if (f.tipo === 'arvore') {
+        if (barraLateral.current?.focarChave(f.chave)) return
+      } else if (f.tipo === 'editor') {
+        const ed = editorAberto(f.pagina)
+        if (ed?.prosemirrorView) {
+          try {
+            if (f.bloco && ed.getBlock(f.bloco)) ed.setTextCursorPosition(f.bloco, 'end')
+          } catch {
+            /* o bloco sumiu: só o foco */
+          }
+          ed.focus()
+          return
+        }
+      } else if (f.tipo === 'titulo') {
+        const t = document.querySelector<HTMLTextAreaElement>('textarea.titulo')
+        if (t && editorAberto(f.pagina)) {
+          t.focus()
+          return
+        }
+      } else if (f.el.isConnected) {
+        f.el.focus()
+        return
+      }
+      if (++n < 90) window.requestAnimationFrame(tentar)
+    }
+    window.requestAnimationFrame(tentar)
+  }, [])
+
+  /* Desfazer a criação de uma página (aviso "Página criada — Desfazer" ou Ctrl+Z com o foco na
+     árvore): vazia (sem título, sem conteúdo, sem subpáginas) = apagada de vez, sem passar pela
+     Lixeira; com algo escrito ou com subpáginas = vai para a Lixeira. Volta a página que estava
+     aberta e o foco. O índice é gravado na hora (nada de página "fantasma" no disco). */
+  const desfazerCriacao = useCallback(
+    async (id: string, antes: AntesDeCriar): Promise<boolean> => {
+      const p = indiceRef.current?.paginas[id]
+      if (!p) return false
+      const ed = editorAberto(id)
+      let doc: unknown[] | null
+      try {
+        doc = ed ? ed.document : await lerMaisRecente(id)
+      } catch {
+        doc = [{ type: 'paragraph', content: '?' }] // não deu para ler: trata como escrita (Lixeira)
+      }
+      const atualP = indiceRef.current?.paginas[id]
+      if (!atualP) return false
+      const vazia =
+        !atualP.titulo.trim() && !atualP.capa && atualP.filhos.length === 0 && documentoVazio(doc)
+      // volta o que estava na tela
+      const i0 = indiceRef.current as Indice
+      const aberta =
+        antes.aberta &&
+        antes.aberta !== id &&
+        i0.paginas[antes.aberta] &&
+        !naLixeira(i0, antes.aberta)
+          ? antes.aberta
+          : null
+      if (antes.vendoLixeira) setVendoLixeira(true)
+      if (aberta) {
+        setAtual(aberta)
+        if (!antes.vendoLixeira) setVendoLixeira(false)
+        localStorage.setItem('ultimaPagina', aberta)
+      } else if (!antes.vendoLixeira) setAtual(primeiraVisivel(i0, [id]))
+      if (antes.expandiu) {
+        const pai = antes.expandiu
+        setExpandidos((s) => {
+          if (!s.has(pai)) return s
+          const n = new Set(s)
+          n.delete(pai)
+          return n
+        })
+      }
+      if (vazia) {
+        alterar((i) => {
+          desligarDoPai(i, id)
+          delete i.paginas[id]
+        })
+        esquecerRecorteDasPaginas([id])
+        esquecerPagina(id)
+        void window.api.apagarPagina(id)
+      } else
+        alterar((i) => {
+          if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
+        })
+      await salvarIndiceAgora().catch(() => {}) // a falha já aparece na faixa vermelha
+      devolverFoco(antes.foco)
+      avisar(
+        vazia
+          ? { tipo: 'ok', texto: 'Criação desfeita: a página vazia foi apagada' }
+          : {
+              tipo: 'ok',
+              texto: 'Criação desfeita: a página já tinha conteúdo e foi para a Lixeira'
+            },
+        vazia ? TEMPO_DESFEITO : TEMPO_MOVIDO
+      )
+      return true
+    },
+    [alterar, salvarIndiceAgora, devolverFoco]
+  )
+
+  /** cria uma página. `comAviso`: pela barra lateral (＋ Nova página, ＋ de Nova subpágina) ou
+   *  pelo Ctrl+N, com o aviso "Página criada — Desfazer" */
   const novaPagina = useCallback(
-    (pai: string | null = null, titulo = '') => {
+    (pai: string | null = null, titulo = '', comAviso = false) => {
+      const tela = telaRef.current
       const id = novoId()
+      const paiOk = pai && indiceRef.current?.paginas[pai] ? pai : null
+      const antes: AntesDeCriar = {
+        aberta: tela.atual,
+        vendoLixeira: tela.vendoLixeira,
+        foco: guardarFoco(tela.vendoLixeira ? null : tela.atual),
+        expandiu: paiOk && !tela.expandidos.has(paiOk) ? paiOk : null
+      }
       alterar((i) => {
         const paiValido = pai && i.paginas[pai] ? pai : null
         i.paginas[id] = criarMeta(id, paiValido, titulo)
@@ -200,8 +359,22 @@ export default function App(): React.JSX.Element {
       })
       if (pai) setExpandidos((s) => new Set(s).add(pai))
       abrir(id)
+      if (comAviso)
+        avisar(
+          {
+            tipo: 'ok',
+            texto: 'Página criada',
+            desfazer: {
+              paginas: [], // o Ctrl+Z no editor continua sendo o desfazer do texto
+              global: true,
+              arvore: true,
+              executar: () => desfazerCriacao(id, antes)
+            }
+          },
+          TEMPO_MOVIDO
+        )
     },
-    [alterar, abrir]
+    [alterar, abrir, desfazerCriacao]
   )
 
   /* Lixeira pela barra lateral: aviso "<ícone> <título> movida para a Lixeira — Desfazer".
@@ -224,6 +397,7 @@ export default function App(): React.JSX.Element {
         desfazer: {
           paginas: [],
           global: true,
+          arvore: true,
           lixeira: [id],
           executar: async () => voltarDaLixeira(id, lugar, aberta)
         }
@@ -281,6 +455,68 @@ export default function App(): React.JSX.Element {
       p.pai = paiAlvo
     })
     if (pos === 'dentro' && alvo) setExpandidos((s) => new Set(s).add(alvo))
+  }
+
+  /* restaurar uma página de um backup (RestaurarPagina.tsx): o processo principal já gravou os
+     arquivos das páginas novas (ids novos); aqui elas entram no índice (gravado na hora), a
+     restaurada abre e aparece o aviso "Página restaurada — Desfazer" (Desfazer manda a cópia
+     para a Lixeira) */
+  const abrirRestaurar = useCallback(async () => {
+    await salvarTudo().catch(() => {}) // a prévia compara com o que está no disco
+    setRestaurarAberto(true)
+  }, [salvarTudo])
+  const fecharRestaurar = useCallback(() => setRestaurarAberto(false), [])
+  const aplicarRestauracao = (r: ResultadoRestaurarPagina): void => {
+    const atualI = indiceRef.current
+    if (!atualI || r.paginas.some((m) => atualI.paginas[m.id])) return
+    alterar((i) => {
+      for (const m of r.paginas) i.paginas[m.id] = { ...m, favorito: false }
+      delete i.paginas[r.raiz].lixeira
+      i.paginas[r.raiz].pai = null
+      i.raiz.push(r.raiz)
+    })
+    void salvarIndiceAgora().catch(() => {})
+    setRestaurarAberto(false)
+    setConfigAberta(false)
+    abrir(r.raiz)
+    devolverFoco({ tipo: 'arvore', chave: 'a-' + r.raiz })
+    const extras = [
+      r.anexosFaltando
+        ? r.anexosFaltando === 1
+          ? '1 anexo não foi encontrado no backup'
+          : `${r.anexosFaltando} anexos não foram encontrados no backup`
+        : '',
+      r.semConteudo
+        ? r.semConteudo === 1
+          ? '1 subpágina sem conteúdo no backup voltou vazia'
+          : `${r.semConteudo} subpáginas sem conteúdo no backup voltaram vazias`
+        : ''
+    ].filter(Boolean)
+    avisar(
+      {
+        tipo: 'ok',
+        texto: 'Página restaurada' + (extras.length ? ` (${extras.join('; ')})` : ''),
+        desfazer: {
+          paginas: [],
+          global: true,
+          lixeira: [r.raiz],
+          executar: async () => {
+            const i = indiceRef.current
+            if (!i?.paginas[r.raiz] || i.paginas[r.raiz].lixeira) return false
+            const aberta = telaRef.current.atual
+            if (aberta && caminhoAte(i, aberta).some((c) => c.id === r.raiz))
+              setAtual(primeiraVisivel(i, [r.raiz]))
+            alterar((x) => {
+              if (x.paginas[r.raiz]) x.paginas[r.raiz].lixeira = Date.now()
+            })
+            await salvarIndiceAgora().catch(() => {})
+            avisar({ tipo: 'ok', texto: 'A cópia restaurada foi para a Lixeira' }, TEMPO_DESFEITO)
+            return true
+          }
+        }
+      },
+      extras.length ? TEMPO_ERRO : TEMPO_MOVIDO
+    )
   }
 
   const restaurar = (id: string): void => {
@@ -360,7 +596,7 @@ export default function App(): React.JSX.Element {
       if (e.defaultPrevented || (!e.ctrlKey && !e.metaKey)) return
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
-        novaPagina(null)
+        novaPagina(null, '', true)
       } else if (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p') {
         e.preventDefault()
         setPaletaAberta((a) => !a)
@@ -446,7 +682,7 @@ export default function App(): React.JSX.Element {
         vendoLixeira={vendoLixeira}
         acoes={{
           abrir,
-          novaPagina,
+          novaPagina: (pai) => novaPagina(pai ?? null, '', true),
           paraLixeira,
           alternarFavorito: (id) =>
             alterar((i) => {
@@ -471,6 +707,16 @@ export default function App(): React.JSX.Element {
         {vendoLixeira ? (
           <div className="pagina lixeira">
             <h1>🗑 Lixeira</h1>
+            <p className="sutil lixeira-backup">
+              Já esvaziou a Lixeira?{' '}
+              <button
+                type="button"
+                className="link-botao link-procurar-backup"
+                onClick={() => void abrirRestaurar()}
+              >
+                Procurar num backup
+              </button>
+            </p>
             {lixo.length === 0 ? (
               <p className="sutil">A lixeira está vazia.</p>
             ) : (
@@ -544,6 +790,7 @@ export default function App(): React.JSX.Element {
           onNova={(titulo) => novaPagina(null, titulo)}
           onConfig={() => setConfigAberta(true)}
           onAtalhos={abrirAtalhos}
+          onRestaurarPagina={() => void abrirRestaurar()}
           onAlternarTema={() =>
             alterar((i) => {
               i.tema = escuro ? 'claro' : 'escuro'
@@ -570,11 +817,15 @@ export default function App(): React.JSX.Element {
             salvarTudo={salvarTudo}
             alterarIndice={alterar}
             onAtalhos={abrirAtalhos}
+            onRestaurarPagina={() => void abrirRestaurar()}
             onFechar={fecharConfig}
           />
         </Suspense>
       )}
       {atalhosAberto && <PainelAtalhos onFechar={fecharAtalhos} />}
+      {restaurarAberto && (
+        <RestaurarPagina onFechar={fecharRestaurar} onRestaurada={aplicarRestauracao} />
+      )}
     </div>
   )
 }

@@ -47,7 +47,11 @@ function montarTexto(dados: DadosDoCaderno): string {
     `Backup automático: ${dados.backupAtivo() ? 'ligado' : 'desligado'}`,
     `Assistente de IA: ${modoIA() === 'gemini' ? 'Gemini' : 'modo manual'}`,
     '',
-    `Últimas ${linhas.length} linhas do registro de erros:`,
+    linhas.length === 0
+      ? 'Registro de erros:'
+      : linhas.length === 1
+        ? 'Última linha do registro de erros:'
+        : `Últimas ${linhas.length} linhas do registro de erros:`,
     ...(linhas.length ? linhas : ['(registro vazio)'])
   ].join('\n')
 }

@@ -1,8 +1,8 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import { promises as fs, existsSync } from 'fs'
+import { promises as fs, createReadStream, existsSync } from 'fs'
 import { createHash, randomBytes } from 'crypto'
 import { basename, extname, join, resolve } from 'path'
-import { gravarAtomico } from './gravacao'
+import { copiarAtomico, gravarAtomico } from './gravacao'
 import { finalizarNome, limparNome } from './nomeArquivo'
 
 /* =========================================================
@@ -49,17 +49,18 @@ export function extensaoDe(nome: string): string {
   return m ? m[1].toLowerCase() : ''
 }
 
+/** extensão do nome do anexo no cofre: minúsculas, só letras e números, até 8 ("bin" se vazia) */
+const extDoCofre = (ext: string): string =>
+  String(ext)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 8) || 'bin'
+
 /** grava no cofre e devolve "cofre://anexo/<hash>.<ext>" */
 export async function gravarAnexo(pasta: string, dados: Uint8Array, ext: string): Promise<string> {
   const buf = Buffer.from(dados.buffer, dados.byteOffset, dados.byteLength)
   const hash = createHash('sha256').update(buf).digest('hex').slice(0, 32)
-  const nome =
-    hash +
-    '.' +
-    (String(ext)
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .slice(0, 8) || 'bin')
+  const nome = hash + '.' + extDoCofre(ext)
   const arq = join(pasta, nome)
   // mesmo conteúdo = mesmo arquivo (não duplica). Mas um arquivo com esse nome que não confere
   // (tamanho ou hash diferentes: gravação interrompida, disco cheio) é refeito com o conteúdo novo
@@ -69,6 +70,37 @@ export async function gravarAnexo(pasta: string, dados: Uint8Array, ext: string)
   }
   await gravarAtomico(arq, buf) // temporário + fsync + renomear: nunca fica pela metade
   return 'cofre://anexo/' + nome
+}
+
+/** traz para o cofre um anexo que está em outro lugar (o backup, na restauração de uma página)
+ *  sem ler o arquivo inteiro na memória. Mesma regra do gravarAnexo: o nome é o hash do
+ *  conteúdo; se o cofre já tem esse arquivo e ele confere (anexoConfere), não duplica; se não,
+ *  a cópia é atômica (copiarAtomico: temporário + fsync + renomear). A origem só é lida. */
+export async function trazerAnexo(
+  origem: string,
+  pasta: string,
+  ext: string
+): Promise<{ url: string; copiado: boolean }> {
+  const tamanho = (await fs.stat(origem)).size
+  const h = createHash('sha256')
+  await new Promise<void>((ok, falha) => {
+    const ler = createReadStream(origem)
+    ler.on('data', (parte) => h.update(parte))
+    ler.on('error', falha)
+    ler.on('end', () => ok())
+  })
+  const hash = h.digest('hex').slice(0, 32)
+  const nome = hash + '.' + extDoCofre(ext)
+  const arq = join(pasta, nome)
+  if (existsSync(arq) && (await anexoConfere(arq, tamanho, hash)))
+    return { url: 'cofre://anexo/' + nome, copiado: false }
+  await copiarAtomico(origem, arq)
+  // a origem mudou no meio da cópia? (não deveria: o backup não é alterado) Então não fica
+  if (!(await anexoConfere(arq, tamanho, hash))) {
+    await fs.unlink(arq).catch(() => undefined)
+    throw new Error('o anexo mudou durante a cópia')
+  }
+  return { url: 'cofre://anexo/' + nome, copiado: true }
 }
 
 /** o arquivo do cofre tem mesmo o conteúdo esperado? (tamanho e o hash do nome) */

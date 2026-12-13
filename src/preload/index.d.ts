@@ -107,6 +107,58 @@ declare global {
     padrao: string
   }
 
+  /** restaurar uma página de um backup (main/restaurarPagina.ts): um backup da lista */
+  interface ItemBackupPagina {
+    /** nome do arquivo do backup: o identificador que a tela manda de volta */
+    id: string
+    data: number | null
+    paginas: number | null
+    naLixeira: number | null
+    /** backup que não dá para usar (ilegível, vazio): aparece desabilitado com o motivo */
+    motivo: string | null
+  }
+
+  interface NoBackupPagina {
+    id: string
+    titulo: string
+    icone: string
+    filhos: string[]
+    /** a própria página estava na Lixeira do backup */
+    lixeira: boolean
+    /** ela ou uma página acima dela estava na Lixeira do backup */
+    naLixeira: boolean
+    temConteudo: boolean
+  }
+
+  interface ArvoreBackupPagina {
+    id: string
+    data: number | null
+    raiz: string[]
+    paginas: Record<string, NoBackupPagina>
+  }
+
+  interface PreviaBackupPagina {
+    titulo: string
+    icone: string
+    lixeira: boolean
+    blocos: unknown[]
+    /** a prévia mostra só o começo de uma página muito grande */
+    cortada: boolean
+    situacao: 'igual' | 'diferente' | 'naoExiste'
+    naLixeiraAtual: boolean
+    subpaginas: number
+    anexos: number
+  }
+
+  interface ResultadoRestaurarPagina {
+    /** id novo da página restaurada (as subpáginas vêm dentro dela) */
+    raiz: string
+    paginas: PaginaMeta[]
+    anexosFaltando: number
+    anexosCopiados: number
+    semConteudo: number
+  }
+
   interface ResultadoBackup {
     arquivo: string
     tamanho: number
@@ -158,6 +210,15 @@ declare global {
       escolherPastaBackup: () => Promise<boolean>
       abrirPastaBackup: () => Promise<string>
       restaurarBackup: () => Promise<boolean>
+      backupsParaPagina: () => Promise<ItemBackupPagina[]>
+      arvoreDoBackup: (backup: string) => Promise<ArvoreBackupPagina>
+      previaDoBackup: (backup: string, pagina: string) => Promise<PreviaBackupPagina>
+      restaurarPaginaDoBackup: (
+        backup: string,
+        pagina: string,
+        comSubpaginas: boolean
+      ) => Promise<ResultadoRestaurarPagina>
+      fecharBackupDaPagina: () => Promise<void>
       definirTema: (tema: Tema) => Promise<void>
       aoPedirSalvar: (salvar: () => Promise<void>) => void
       baixarImagem: (url: string) => Promise<{ dados: Uint8Array; tipo: string }>

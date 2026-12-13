@@ -10,6 +10,7 @@ Editor de anotações para desktop inspirado no Notion — **100% local**, sem c
 - Imagens comprimidas automaticamente (WebP) para o cofre não crescer à toa
 - Tema claro, escuro ou seguindo o sistema
 - **Backup automático** compactado (.json.gz) com rotação de versões e restauração
+- **Restaurar só uma página** de um backup (com ou sem as subpáginas), sempre como cópia nova, sem mexer no resto do caderno
 - **Importação do Notion** (exportação Markdown & CSV), incluindo subpáginas, imagens e bancos de dados
 - **Exportação** de páginas para PDF, Word (.docx), Markdown, HTML e texto simples
 - Versão **instaladora** e **portátil** (.exe) para Windows, e versão da **Microsoft Store**

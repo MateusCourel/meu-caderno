@@ -12,7 +12,7 @@ import {
 } from 'fs'
 import { pathToFileURL } from 'url'
 import { randomBytes } from 'crypto'
-import { gzip, gunzip } from 'zlib'
+import { gzip } from 'zlib'
 import { promisify } from 'util'
 // fila por arquivo + fsync + tentativas no renomear; gravação síncrona no desligamento
 import {
@@ -44,7 +44,16 @@ import {
 } from './seguranca'
 import { configurarCorretor, instalarMenuContexto } from './menuContexto'
 import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
-import { LIMITE_BACKUP_DESCOMPACTADO } from './limites'
+import {
+  dataDoBackup,
+  ehObjeto,
+  idValido,
+  lerPacoteDoBackup,
+  listarBackups,
+  semBOM,
+  validarIndice
+} from './backupLer'
+import { registrarRestaurarPagina } from './restaurarPagina'
 import {
   abrirAnexo,
   gravarAnexo,
@@ -55,7 +64,6 @@ import {
 } from './anexos'
 
 const gzipP = promisify(gzip)
-const gunzipP = promisify(gunzip)
 
 // registro de erros local (registro.ts): o quanto antes, para pegar os erros da abertura
 iniciarRegistro()
@@ -246,12 +254,6 @@ async function escolherPastaCofre(): Promise<string | null> {
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
 }
 
-const idValido = (id: unknown): id is string =>
-  typeof id === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(id)
-
-/* tira a marca BOM do começo (o Bloco de Notas às vezes coloca, e o JSON.parse não aceita) */
-const semBOM = (t: string): string => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t)
-
 /* resultado de 'indice:ler' (o mesmo tipo EstadoIndice de preload/index.d.ts) */
 type EstadoIndiceMain =
   | { estado: 'ok'; indice: unknown }
@@ -369,31 +371,6 @@ async function rotacionar(pasta: string): Promise<void> {
   for (const f of arqs) if (!manter.has(f)) await fs.unlink(join(pasta, f)).catch(() => undefined)
 }
 
-const ehObjeto = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
-
-/* confere o formato do índice: { raiz: id[], paginas: { [id]: { id, pai, filhos, ... } } }.
-   Devolve null se estiver tudo certo, ou o motivo (frase curta) se estiver errado. */
-function validarIndice(indice: unknown): string | null {
-  if (!ehObjeto(indice)) return 'o índice não é um objeto.'
-  if (!Array.isArray(indice.raiz) || !indice.raiz.every(idValido))
-    return 'a lista de páginas principais do índice está com formato errado.'
-  if (!ehObjeto(indice.paginas)) return 'a lista de páginas do índice está com formato errado.'
-  for (const [id, meta] of Object.entries(indice.paginas)) {
-    if (!idValido(id))
-      return `o índice tem uma página com id inválido ("${String(id).slice(0, 40)}").`
-    if (
-      !ehObjeto(meta) ||
-      meta.id !== id ||
-      !(meta.pai === null || meta.pai === undefined || idValido(meta.pai)) ||
-      !Array.isArray(meta.filhos) ||
-      !meta.filhos.every(idValido)
-    )
-      return `os dados da página "${id}" no índice estão com formato errado.`
-  }
-  return null
-}
-
 /* houve mudança no cofre desde o último backup? (o índice é regravado a cada edição). Assim uma
    sessão encerrada sem o backup de saída (desligar o Windows, travamento) ganha o backup na
    próxima abertura: no intervalo de 30 min ou ao fechar. */
@@ -403,25 +380,6 @@ function alteradoDesdeOUltimoBackup(): boolean {
   } catch {
     return false
   }
-}
-
-/* backups da pasta "versoes", do mais novo para o mais velho */
-async function listarBackups(): Promise<string[]> {
-  const dir = join(config.backup.pasta, 'versoes')
-  const arqs = await fs.readdir(dir).catch(() => [] as string[])
-  return arqs
-    .filter((f) => /^caderno-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json\.gz$/.test(f))
-    .sort()
-    .reverse()
-    .map((f) => join(dir, f))
-}
-
-/* "caderno-2026-11-29_10-20-30.json.gz" -> data em milissegundos */
-function dataDoBackup(arquivo: string): number | undefined {
-  const m = /caderno-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})/.exec(basename(arquivo))
-  if (!m) return undefined
-  const [, a, me, d, h, mi, s] = m.map(Number)
-  return new Date(a, me - 1, d, h, mi, s).getTime()
 }
 
 /* arquivos paginas/<id>.json com nome de id válido */
@@ -496,37 +454,13 @@ interface BackupValidado {
   paginas: [string, string][] // [id, conteúdo já em JSON]
 }
 
-/* lê, descompacta e confere o backup inteiro. Não mexe em nada do cofre:
-   se algo estiver errado, lança um erro com mensagem clara. */
+/* lê, descompacta e confere o backup inteiro (lerPacoteDoBackup, de backupLer.ts, e o conteúdo
+   de todas as páginas). Não mexe em nada do cofre: se algo estiver errado, lança um erro com
+   mensagem clara. */
 async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   const invalido = (motivo: string): Error =>
     new Error('Backup inválido: ' + motivo + ' Nada foi alterado no seu caderno.')
-
-  let pacote: unknown
-  try {
-    const gz = await fs.readFile(arquivo)
-    // limite para um arquivo malicioso não "explodir" na memória ao descompactar
-    const texto = (await gunzipP(gz, { maxOutputLength: LIMITE_BACKUP_DESCOMPACTADO })).toString(
-      'utf8'
-    )
-    pacote = JSON.parse(texto)
-  } catch {
-    throw invalido('o arquivo está corrompido, não é um .gz do Meu Caderno ou é grande demais.')
-  }
-
-  if (!ehObjeto(pacote) || pacote.formato !== 'meu-caderno-backup')
-    throw new Error(
-      'Esse arquivo não é um backup do Meu Caderno. Nada foi alterado no seu caderno.'
-    )
-
-  // índice: { raiz: string[], paginas: { [id]: { id, pai, filhos, ... } } }
-  const indice = pacote.indice
-  if (!ehObjeto(indice)) throw invalido('o índice das páginas está ausente.')
-  const motivoIndice = validarIndice(indice)
-  if (motivoIndice) throw invalido(motivoIndice)
-
-  // conteúdo das páginas: { [id]: { blocos: [...] } }
-  if (!ehObjeto(pacote.paginas)) throw invalido('o conteúdo das páginas está ausente.')
+  const pacote = await lerPacoteDoBackup(arquivo)
   const paginas: [string, string][] = []
   for (const [id, conteudo] of Object.entries(pacote.paginas)) {
     if (!idValido(id))
@@ -535,8 +469,7 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
       throw invalido(`o conteúdo da página "${id}" está com formato errado.`)
     paginas.push([id, JSON.stringify(conteudo)])
   }
-
-  return { indice, paginas }
+  return { indice: pacote.indice, paginas }
 }
 
 async function restaurarBackup(arquivo: string): Promise<void> {
@@ -711,7 +644,7 @@ function registrarIPC(): void {
      e avisa a interface, que mostra a tela de recuperação. */
   tratar('indice:ler', async () => {
     const problema = async (motivo: string, copia?: string): Promise<EstadoIndiceMain> => {
-      const backups = await listarBackups()
+      const backups = await listarBackups(config.backup.pasta)
       return {
         estado: 'problema',
         motivo,
@@ -850,7 +783,7 @@ function registrarIPC(): void {
   })
   /* restaura o backup mais recente que estiver válido (usado na tela de recuperação) */
   tratar('backup:restaurarUltimo', async () => {
-    const backups = await listarBackups()
+    const backups = await listarBackups(config.backup.pasta)
     if (backups.length === 0)
       throw new Error('Nenhum backup encontrado em "' + join(config.backup.pasta, 'versoes') + '".')
     for (const arq of backups) {
@@ -865,6 +798,18 @@ function registrarIPC(): void {
     throw new Error(
       'Nenhum dos ' + backups.length + ' backups encontrados está válido. Nada foi alterado.'
     )
+  })
+
+  // restaurar UMA página de um backup, como cópia nova (restaurarPagina.ts): a tela manda só o
+  // nome do backup e o id da página; o backup é só lido
+  registrarRestaurarPagina({
+    pastaBackup: () => config.backup.pasta,
+    dirPaginas,
+    dirAnexos,
+    arqIndice,
+    marcarAlterado: () => {
+      alterado = true
+    }
   })
 
   tratar('tema:definir', (_e, tema: string) => {

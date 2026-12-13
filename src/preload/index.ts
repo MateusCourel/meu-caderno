@@ -22,6 +22,14 @@ const api = {
   escolherPastaBackup: () => ipcRenderer.invoke('backup:escolherPasta'),
   abrirPastaBackup: () => ipcRenderer.invoke('backup:abrirPasta'),
   restaurarBackup: () => ipcRenderer.invoke('backup:restaurar'),
+  // restaurar UMA página de um backup: só o nome do backup e o id da página (nunca caminhos)
+  backupsParaPagina: () => ipcRenderer.invoke('backupPagina:listar'),
+  arvoreDoBackup: (backup: string) => ipcRenderer.invoke('backupPagina:arvore', backup),
+  previaDoBackup: (backup: string, pagina: string) =>
+    ipcRenderer.invoke('backupPagina:previa', backup, pagina),
+  restaurarPaginaDoBackup: (backup: string, pagina: string, comSubpaginas: boolean) =>
+    ipcRenderer.invoke('backupPagina:restaurar', backup, pagina, comSubpaginas),
+  fecharBackupDaPagina: () => ipcRenderer.invoke('backupPagina:fechar'),
   definirTema: (tema: string) => ipcRenderer.invoke('tema:definir', tema),
   baixarImagem: (url: string) => ipcRenderer.invoke('web:baixarImagem', url),
   listarGaleria: (pagina: number) => ipcRenderer.invoke('galeria:listar', pagina),

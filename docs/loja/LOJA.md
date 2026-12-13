@@ -69,6 +69,7 @@ Escreva sem distração
 Seus dados, no seu computador
 • As páginas ficam em arquivos na pasta Documentos\Meu Caderno (ou na pasta que você escolher).
 • Backup automático compactado, com várias versões guardadas e restauração em poucos cliques.
+• Restaure só uma página de um backup (com ou sem as subpáginas), sem mexer no resto do caderno.
 • Exportação de páginas para PDF, Word (.docx), Markdown, HTML e texto.
 • Importação de páginas exportadas do Notion (Markdown & CSV), com subpáginas e imagens.
 
@@ -93,6 +94,7 @@ por conta própria, o assistente ou a busca de imagens.
 8. Exportação para PDF, Word, Markdown, HTML e texto
 9. Importação de exportações do Notion (Markdown & CSV)
 10. Assistente opcional com a sua chave do Google Gemini
+11. Restaurar só uma página de um backup, como cópia nova
 
 ### Palavras-chave (termos de pesquisa)  [CONFERIR: até 7 termos; limite de caracteres/palavras]
 
@@ -105,6 +107,19 @@ Primeira versão do Meu Caderno na Microsoft Store.
 • Backup automático e exportação para PDF, Word, Markdown, HTML e texto.
 • Importação de exportações do Notion.
 • Nesta versão, as atualizações chegam pela própria Microsoft Store.
+
+### Notas da versão 1.1 ("O que há de novo", para colar no Partner Center)
+
+584 caracteres (limite que se pediu: ~800). [CONFERIR o limite do campo na hora]
+
+O que há de novo na 1.1
+• Botão direito com Recortar, Copiar, Colar e as sugestões do corretor ortográfico.
+• Procurar na página (Ctrl+F).
+• Restaurar só uma página de um backup, com ou sem as subpáginas, sem mexer no resto do caderno.
+• Desfazer a criação de uma página logo depois de criá-la.
+• Lista de atalhos do teclado (F1) e seção "Sobre e suporte" nas Configurações.
+• Registro de erros que fica só no seu computador e botão para copiar as informações para o suporte (sem o conteúdo das páginas).
+• Barra lateral e painéis usáveis só pelo teclado, e textos com mais contraste.
 
 ### Outros campos
 

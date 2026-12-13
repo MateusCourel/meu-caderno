@@ -103,6 +103,32 @@ Antes de começar:
       Meu Caderno. Nada foi alterado".
 - [ ] Desligar o backup automático e ligar de novo → a opção fica gravada depois de reabrir.
 
+### 7.1 Restaurar uma página de um backup (desde a 1.1)
+
+Antes: ter uma página com uma imagem e um arquivo anexado e uma subpágina, fazer "Fazer backup
+agora", depois mudar o texto dela (ou mandá-la para a Lixeira e esvaziar).
+
+- [ ] Abrir de três jeitos: Configurações › Backup › "Restaurar uma página…"; Ctrl+K › "Restaurar
+      página de um backup"; na Lixeira, o link "Procurar num backup".
+- [ ] **Passo 1:** os backups aparecem do mais novo para o mais antigo, com data e hora legíveis e
+      o número de páginas. Um backup que não dá para ler aparece desativado com "Não foi possível
+      ler este backup".
+- [ ] **Passo 2:** escolher um backup → aparece a árvore dele (as páginas que estavam na Lixeira
+      vêm marcadas). Digitar parte de um título no campo de busca filtra a lista.
+- [ ] Escolher a página → a prévia mostra o conteúdo (só leitura: não dá para editar) e diz se ela
+      está "Igual à atual", "Diferente da atual" ou "Não existe mais no caderno".
+- [ ] "Restaurar cópia" **sem** marcar "Junto com as subpáginas" → abre uma página nova no topo da
+      barra lateral, "<título> (restaurada de DD/MM/AAAA)", sem as subpáginas (no lugar delas, uma
+      linha "(subpágina não restaurada junto)"). A página atual com o mesmo nome continua igual.
+- [ ] De novo, **marcando** "Junto com as subpáginas" → a cópia vem com as subpáginas dentro dela.
+- [ ] A imagem e o arquivo anexado aparecem na cópia e abrem.
+- [ ] Aviso "Página restaurada — Desfazer": clicar em Desfazer → a cópia vai para a Lixeira; a
+      página atual continua lá, sem mudança.
+- [ ] Na pasta de backup, nada mudou (os arquivos do backup continuam com a mesma data de
+      modificação).
+- [ ] Teclado: Tab e Shift+Tab não saem do painel, ↑ ↓ andam na lista de páginas, Esc fecha e o foco
+      volta para o botão que abriu.
+
 ## 8. Temas
 
 - [ ] Configurações › Tema: Claro, Escuro e Sistema; trocar o tema do Windows com "Sistema" → o app
@@ -191,6 +217,12 @@ claro e o escuro.
 - [ ] **Agir na árvore:** Enter ou Espaço abrem a página (o foco continua na árvore). Del manda
       para a Lixeira com o aviso "… movida para a Lixeira — Desfazer" e o foco vai para a página
       de baixo; Desfazer (ou Ctrl+Z com o foco na árvore) devolve a página ao mesmo lugar.
+- [ ] **Desfazer a criação de uma página (desde a 1.1, rodada 4):** "＋ Nova página", o ＋ de uma
+      página (com o mouse e pelo Tab) e Ctrl+N mostram o aviso "Página criada — Desfazer".
+      Desfazer logo em seguida (pelo aviso ou com Ctrl+Z com o foco na árvore) → a página vazia
+      some de vez (não vai para a Lixeira), a página que estava aberta volta e o foco volta para
+      onde estava. Escrever um título ou texto antes de desfazer → ela vai para a Lixeira e o aviso
+      diz isso. No editor, o Ctrl+Z continua desfazendo só o texto.
 - [ ] **Ações do item:** com o foco numa página, ☆ ＋ 🗑 aparecem (sem o mouse por cima); Tab passa
       por elas (Favoritar, Nova subpágina, Lixeira) e Enter aciona; o Tab seguinte sai para a
       Lixeira do rodapé. Shift+Tab volta.
