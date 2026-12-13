@@ -110,13 +110,13 @@ Primeira versão do Meu Caderno na Microsoft Store.
 
 ### Notas da versão 1.1 ("O que há de novo", para colar no Partner Center)
 
-584 caracteres (limite que se pediu: ~800). [CONFERIR o limite do campo na hora]
+623 caracteres (limite que se pediu: ~800). [CONFERIR o limite do campo na hora]
 
 O que há de novo na 1.1
 • Botão direito com Recortar, Copiar, Colar e as sugestões do corretor ortográfico.
 • Procurar na página (Ctrl+F).
 • Restaurar só uma página de um backup, com ou sem as subpáginas, sem mexer no resto do caderno.
-• Desfazer a criação de uma página logo depois de criá-la.
+• Desfazer a criação de uma página com Ctrl+Z, e páginas vazias apagadas sem passar pela Lixeira.
 • Lista de atalhos do teclado (F1) e seção "Sobre e suporte" nas Configurações.
 • Registro de erros que fica só no seu computador e botão para copiar as informações para o suporte (sem o conteúdo das páginas).
 • Barra lateral e painéis usáveis só pelo teclado, e textos com mais contraste.

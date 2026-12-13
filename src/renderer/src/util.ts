@@ -86,6 +86,19 @@ export function documentoVazio(doc: unknown[] | null | undefined): boolean {
   })
 }
 
+/** página vazia (desfazer a criação, Ctrl+Z na página recém-criada, 🗑/Del da barra lateral):
+ *  sem título, documento vazio (sem anexos: imagem e arquivo são blocos), sem capa, com o ícone
+ *  padrão e sem subpáginas (nem na Lixeira: elas continuam em `filhos`) */
+export function paginaVazia(p: PaginaMeta, doc: unknown[] | null | undefined): boolean {
+  return (
+    !p.titulo.trim() &&
+    !p.capa &&
+    (!p.icone || p.icone === '📄') &&
+    p.filhos.length === 0 &&
+    documentoVazio(doc)
+  )
+}
+
 export const tamanhoLegivel = (b: number): string =>
   b < 1024
     ? b + ' B'

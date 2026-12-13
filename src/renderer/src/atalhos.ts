@@ -53,7 +53,11 @@ export const ATALHOS: Atalho[] = [
     descricao: 'Ir para a barra lateral (lá, Esc volta para a página)'
   },
 
-  { grupo: 'Editor', teclas: 'Ctrl+Z', descricao: 'Desfazer' },
+  {
+    grupo: 'Editor',
+    teclas: 'Ctrl+Z',
+    descricao: 'Desfazer (logo depois de criar uma página, com ela ainda vazia: desfaz a criação)'
+  },
   { grupo: 'Editor', teclas: 'Ctrl+Y ou Ctrl+Shift+Z', descricao: 'Refazer' },
   { grupo: 'Editor', teclas: 'Ctrl+B', descricao: 'Negrito' },
   { grupo: 'Editor', teclas: 'Ctrl+I', descricao: 'Itálico' },

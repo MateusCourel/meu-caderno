@@ -21,6 +21,7 @@ import {
   copiarAtomico,
   gravarAtomico,
   gravarPendentesSincrono,
+  liberarArquivo,
   liberarArquivos
 } from './gravacao'
 import { carimbo, lerConfig, simNaoDoCampo, textoDoCampo } from './configArquivo'
@@ -721,6 +722,16 @@ function registrarIPC(): void {
     bloquearArquivo(arq)
     await aguardarFila(arq)
     await fs.unlink(arq).catch(() => undefined)
+    alterado = true
+  })
+  // Desfazer de uma página vazia apagada de vez pela barra lateral: espera o apagar terminar,
+  // libera o arquivo (o apagar o bloqueou) e grava de novo
+  tratar('pagina:recriar', async (_e, id: unknown, blocos: unknown) => {
+    if (!idValido(id)) throw new Error('id inválido')
+    const arq = join(dirPaginas(), id + '.json')
+    await aguardarFila(arq)
+    liberarArquivo(arq)
+    await gravarAtomico(arq, JSON.stringify({ blocos }))
     alterado = true
   })
 

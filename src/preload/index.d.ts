@@ -202,6 +202,8 @@ declare global {
       lerPagina: (id: string) => Promise<any[] | null>
       salvarPagina: (id: string, blocos: unknown) => Promise<void>
       apagarPagina: (id: string) => Promise<void>
+      /** Desfazer de uma página vazia apagada de vez: grava o arquivo de novo */
+      recriarPagina: (id: string, blocos: unknown) => Promise<void>
       salvarAnexo: (dados: Uint8Array, ext: string) => Promise<string>
       escolherCofre: () => Promise<boolean>
       abrirCofre: () => Promise<string>

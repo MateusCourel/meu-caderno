@@ -534,6 +534,24 @@ export function desfazerDoAviso(a: AvisoMover): Promise<boolean> {
   return d ? desfazerUmaVez(d.executar) : Promise.resolve(false)
 }
 
+/** desfaz uma ação com "Desfazer" fora do aviso (ex.: Ctrl+Z na página recém-criada), uma vez
+ *  só: ela sai do Ctrl+Z da árvore e o aviso dela (se ainda estiver na tela) some; o aviso de
+ *  outra ação fica. `fazer`: outro jeito de desfazer a mesma ação (padrão: o do aviso) */
+export async function desfazerAcao(
+  d: DesfazerAviso,
+  fazer: () => Promise<boolean> = d.executar
+): Promise<boolean> {
+  if (desfazendo) return false
+  desfazendo = true
+  if (ultimaDaArvore === d) ultimaDaArvore = null
+  if (lojaAviso.ler()?.desfazer === d) fecharAviso()
+  try {
+    return await fazer()
+  } finally {
+    desfazendo = false
+  }
+}
+
 async function desfazerUmaVez(fazer: () => Promise<boolean>): Promise<boolean> {
   if (desfazendo) return false
   desfazendo = true

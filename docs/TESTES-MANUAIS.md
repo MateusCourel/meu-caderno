@@ -117,8 +117,8 @@ agora", depois mudar o texto dela (ou mandá-la para a Lixeira e esvaziar).
       vêm marcadas). Digitar parte de um título no campo de busca filtra a lista.
 - [ ] Escolher a página → a prévia mostra o conteúdo (só leitura: não dá para editar) e diz se ela
       está "Igual à atual", "Diferente da atual" ou "Não existe mais no caderno".
-- [ ] "Restaurar cópia" **sem** marcar "Junto com as subpáginas" → abre uma página nova no topo da
-      barra lateral, "<título> (restaurada de DD/MM/AAAA)", sem as subpáginas (no lugar delas, uma
+- [ ] "Restaurar cópia" **sem** marcar "Junto com as subpáginas" → abre uma página nova no fim da
+      lista de páginas da barra lateral, "<título> (restaurada de DD/MM/AAAA)", sem as subpáginas (no lugar delas, uma
       linha "(subpágina não restaurada junto)"). A página atual com o mesmo nome continua igual.
 - [ ] De novo, **marcando** "Junto com as subpáginas" → a cópia vem com as subpáginas dentro dela.
 - [ ] A imagem e o arquivo anexado aparecem na cópia e abrem.
@@ -223,6 +223,20 @@ claro e o escuro.
       some de vez (não vai para a Lixeira), a página que estava aberta volta e o foco volta para
       onde estava. Escrever um título ou texto antes de desfazer → ela vai para a Lixeira e o aviso
       diz isso. No editor, o Ctrl+Z continua desfazendo só o texto.
+- [ ] **Ctrl+Z na própria página recém-criada (desde a 1.1, rodada 4b):** criar uma página e, com
+      o cursor no título ou no editor dela, apertar Ctrl+Z → a página vazia some de vez (não vai
+      para a Lixeira), a página que estava aberta volta e o foco volta para onde estava, com o
+      aviso "Criação desfeita: a página vazia foi apagada". Escrever "abc" no editor (ou no título),
+      apertar Ctrl+Z até o texto sumir e mais um Ctrl+Z → desfaz a criação. Com capa, ícone trocado
+      ou texto que já não dá para desfazer, o Ctrl+Z não apaga nada. Trocar de página e voltar (ou
+      criar outra página) → o Ctrl+Z nela não apaga mais. Ctrl+Y não traz a página de volta.
+- [ ] **Página vazia pelo 🗑 ou Del (desde a 1.1, rodada 4b):** numa página sem título, sem texto,
+      sem capa, com o ícone padrão e sem subpáginas, o 🗑 (mouse ou Tab+Enter) ou o Del na árvore
+      a apagam de vez (não aparece na Lixeira e o contador não muda), com o aviso "📄 Página vazia
+      apagada — Desfazer". Desfazer (pelo aviso ou Ctrl+Z com o foco na árvore) → ela volta no
+      mesmo lugar (mesmo pai e mesma posição, favorita se era). Se o pai foi para a Lixeira antes,
+      ela volta no nível principal. Uma página com qualquer coisa (uma letra, título, capa, ícone
+      trocado ou subpágina) vai para a Lixeira como antes.
 - [ ] **Ações do item:** com o foco numa página, ☆ ＋ 🗑 aparecem (sem o mouse por cima); Tab passa
       por elas (Favoritar, Nova subpágina, Lixeira) e Enter aciona; o Tab seguinte sai para a
       Lixeira do rodapé. Shift+Tab volta.

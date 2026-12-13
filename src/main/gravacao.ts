@@ -211,6 +211,11 @@ export function bloquearArquivo(arq: string): void {
   bloqueados.add(chaveDaFila(arq))
 }
 
+/** Desfazer de uma página vazia apagada de vez: aquele arquivo volta a poder ser gravado */
+export function liberarArquivo(arq: string): void {
+  bloqueados.delete(chaveDaFila(arq))
+}
+
 /** restaurar um backup pode trazer de volta páginas excluídas: elas voltam a poder ser gravadas */
 export function liberarArquivos(): void {
   bloqueados.clear()

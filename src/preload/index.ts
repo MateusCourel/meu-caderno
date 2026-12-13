@@ -14,6 +14,7 @@ const api = {
   lerPagina: (id: string) => ipcRenderer.invoke('pagina:ler', id),
   salvarPagina: (id: string, blocos: unknown) => ipcRenderer.invoke('pagina:salvar', id, blocos),
   apagarPagina: (id: string) => ipcRenderer.invoke('pagina:apagar', id),
+  recriarPagina: (id: string, blocos: unknown) => ipcRenderer.invoke('pagina:recriar', id, blocos),
   salvarAnexo: (dados: Uint8Array, ext: string) => ipcRenderer.invoke('anexo:salvar', dados, ext),
   escolherCofre: () => ipcRenderer.invoke('cofre:escolher'),
   abrirCofre: () => ipcRenderer.invoke('cofre:abrir'),
