@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Block, BlockNoteEditor, PartialBlock } from '@blocknote/core'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
+import { usePrenderFoco } from './prenderFoco'
 
 /* =========================================================
    ASSISTENTE DE IA DA PÁGINA
@@ -169,12 +170,10 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
       setProvedor(s.provedor === 'gemini' && s.temChave ? 'gemini' : 'manual')
       setAvisoChave(s.provedor === 'gemini' && !s.temChave ? s.aviso : '')
     })
-    const esc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onFechar()
-    }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [onFechar])
+  }, [])
+  // diálogo: foco preso dentro, Esc fecha e o foco volta para onde estava (prenderFoco.ts)
+  const caixa = useRef<HTMLDivElement>(null)
+  usePrenderFoco(caixa, onFechar)
 
   /* ---------- 1. monta o pedido ---------- */
   const preparar = async (modo: Modo): Promise<Pedido> => {
@@ -372,11 +371,19 @@ export default function Assistente({ editor, titulo, onFechar }: Props): React.J
 
   return (
     <div className="fundo-modal" onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
-      <div className="modal modal-ia">
+      <div
+        ref={caixa}
+        className="modal modal-ia"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-assistente"
+      >
         <div className="modal-topo">
-          <h2>✨ Assistente de IA</h2>
-          <button className="fechar" onClick={onFechar}>
-            ✕
+          <h2 id="titulo-assistente">
+            <span aria-hidden="true">✨</span> Assistente de IA
+          </h2>
+          <button className="fechar" aria-label="Fechar" title="Fechar (Esc)" onClick={onFechar}>
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         <p className="sutil">

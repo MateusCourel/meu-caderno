@@ -336,7 +336,7 @@ function EditorPagina({
             <span key={p.id}>
               {n > 0 && <span className="sep">/</span>}
               <button onClick={() => acoes.abrir(p.id)} title={p.titulo || 'Sem título'}>
-                {p.icone} {p.titulo || 'Sem título'}
+                <span aria-hidden="true">{p.icone}</span> {p.titulo || 'Sem título'}
               </button>
             </span>
           ))}
@@ -363,7 +363,7 @@ function EditorPagina({
           title="Assistente de IA (Ctrl+J)"
           onClick={() => setAssistente(true)}
         >
-          ✨ Assistente
+          <span aria-hidden="true">✨</span> Assistente
         </button>
       </div>
       {assistente && (
@@ -387,7 +387,7 @@ function EditorPagina({
           {!meta.capa && (
             <div className="cabecalho-acoes">
               <button onClick={() => acoes.definirCapa(id, capaAleatoria())}>
-                🖼 Adicionar capa
+                <span aria-hidden="true">🖼</span> Adicionar capa
               </button>
             </div>
           )}
@@ -567,8 +567,20 @@ function SeletorIcone({
     const fora = (e: MouseEvent): void => {
       if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false)
     }
+    // Esc fecha a grade e devolve o foco ao botão do ícone
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.isComposing || !caixa.current?.contains(e.target as Node)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setAberto(false)
+      caixa.current.querySelector<HTMLElement>('.icone-grande')?.focus()
+    }
     document.addEventListener('mousedown', fora)
-    return () => document.removeEventListener('mousedown', fora)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', fora)
+      document.removeEventListener('keydown', esc)
+    }
   }, [aberto])
 
   const escolher = (i: string): void => {
@@ -578,11 +590,18 @@ function SeletorIcone({
 
   return (
     <div className="seletor-icone" ref={caixa}>
-      <button className="icone-grande" title="Trocar ícone" onClick={() => setAberto(!aberto)}>
-        {icone || '📄'}
+      <button
+        className="icone-grande"
+        title="Trocar ícone"
+        aria-label="Trocar ícone da página"
+        aria-haspopup="dialog"
+        aria-expanded={aberto}
+        onClick={() => setAberto(!aberto)}
+      >
+        <span aria-hidden="true">{icone || '📄'}</span>
       </button>
       {aberto && (
-        <div className="popover">
+        <div className="popover" role="dialog" aria-label="Escolher ícone">
           <GradeEmojis onEscolher={escolher} />
         </div>
       )}

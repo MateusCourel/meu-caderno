@@ -126,7 +126,13 @@ export default function SeletorCapa({
   }
 
   return (
-    <div className="seletor-capa" ref={caixa} onMouseDown={(e) => e.stopPropagation()}>
+    <div
+      className="seletor-capa"
+      ref={caixa}
+      role="dialog"
+      aria-label="Escolher capa"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
       <div className="abas">
         {(['galeria', 'enviar', 'link'] as Aba[]).map((a) => (
           <button key={a} className={aba === a ? 'sel' : ''} onClick={() => setAba(a)}>

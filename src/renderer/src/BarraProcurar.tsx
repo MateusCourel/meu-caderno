@@ -166,7 +166,7 @@ export default function BarraProcurar({
         onMouseDown={(e) => e.preventDefault()} // o foco fica no campo
         onClick={() => ir(-1)}
       >
-        ↑
+        <span aria-hidden="true">↑</span>
       </button>
       <button
         className="procura-proximo"
@@ -176,7 +176,7 @@ export default function BarraProcurar({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => ir(1)}
       >
-        ↓
+        <span aria-hidden="true">↓</span>
       </button>
       <button
         className="procura-fechar"
@@ -184,7 +184,7 @@ export default function BarraProcurar({
         aria-label="Fechar a busca"
         onClick={fechar}
       >
-        ✕
+        <span aria-hidden="true">✕</span>
       </button>
     </div>
   )

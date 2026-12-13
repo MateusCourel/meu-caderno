@@ -4,6 +4,7 @@ import '@blocknote/mantine/style.css'
 import './estilo.css'
 import App from './App'
 import { instalarMenuContexto } from './menuContexto'
+import { instalarFocoPeloMouse } from './prenderFoco'
 
 /* Soltar um arquivo ou link fora do editor/barra lateral faria o Chromium abrir esse
    item no lugar do app. Quem aceita o arraste (editor, barra lateral) já cancela o
@@ -19,6 +20,9 @@ window.addEventListener('drop', (e) => {
 
 // menu do botão direito: o processo principal monta, a interface diz o que há no lugar clicado
 instalarMenuContexto()
+
+// título da página: contorno de foco só quando o foco vem pelo teclado (estilo.css)
+instalarFocoPeloMouse()
 
 // erros não tratados da interface vão para o registro local (o processo principal tira o que
 // pode ser texto de página, chaves e a pasta do usuário: main/registro.ts). Nada vai à internet.

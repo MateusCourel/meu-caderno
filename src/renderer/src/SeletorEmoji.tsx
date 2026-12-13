@@ -67,15 +67,22 @@ export function GradeEmojis({
   const [proprio, setProprio] = useState('')
   return (
     <>
-      <div className="grade-emojis">
+      <div className="grade-emojis" role="group" aria-label="Emojis">
         {EMOJIS.map((e) => (
-          <button key={e} type="button" title={e} onClick={() => onEscolher(e)}>
+          <button
+            key={e}
+            type="button"
+            title={e}
+            aria-label={'Emoji ' + e}
+            onClick={() => onEscolher(e)}
+          >
             {e}
           </button>
         ))}
       </div>
       <input
         placeholder="Ou cole qualquer emoji (Win + .)"
+        aria-label="Ou cole qualquer emoji (Win + .) e aperte Enter"
         value={proprio}
         autoFocus={autoFocus}
         onChange={(e) => setProprio(e.target.value)}

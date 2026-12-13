@@ -8,6 +8,7 @@ import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 import { instalarAtualizacao, useAtualizacao } from './atualizacao'
 import { confirmar } from './Confirmar'
 import Painel from './Painel'
+import { usePrenderFoco } from './prenderFoco'
 import icone from './assets/icone.png'
 
 /** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
@@ -72,12 +73,10 @@ export default function Configuracoes({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o cofre ao abrir (ver ROADMAP, item 12)
     void atualizar()
-    const esc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onFechar()
-    }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [onFechar])
+  }, [])
+  // diálogo: foco preso dentro, Esc fecha e o foco volta para onde estava (prenderFoco.ts)
+  const caixa = useRef<HTMLDivElement>(null)
+  usePrenderFoco(caixa, onFechar, { pronto: !!info && !!statusIA })
 
   const tarefa = async (f: () => Promise<void>): Promise<void> => {
     setOcupado(true)
@@ -187,11 +186,17 @@ export default function Configuracoes({
 
   return (
     <div className="fundo-modal" onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
-      <div className="modal">
+      <div
+        ref={caixa}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-configuracoes"
+      >
         <div className="modal-topo">
-          <h2>Configurações</h2>
-          <button className="fechar" onClick={onFechar}>
-            ✕
+          <h2 id="titulo-configuracoes">Configurações</h2>
+          <button className="fechar" aria-label="Fechar" title="Fechar (Esc)" onClick={onFechar}>
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         {/* mensagem + detalhes: presos no topo da área visível do painel (estilo.css), para

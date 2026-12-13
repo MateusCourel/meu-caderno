@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { buscar, carregarBusca } from './busca'
+import { usePrenderFoco } from './prenderFoco'
 
 /* =========================================================
    BUSCA RÁPIDA / CENTRAL DE COMANDOS (Ctrl+K)
@@ -91,37 +92,68 @@ export default function Paleta({
   }
 
   const primeiraAcao = itens.findIndex((i) => i.tipo === 'acao')
+  // diálogo com foco preso (prenderFoco.ts); o campo é uma caixa de combinação (combobox) e o
+  // resultado escolhido com ↑↓ é anunciado pelo leitor de tela (aria-activedescendant)
+  const caixa = useRef<HTMLDivElement>(null)
+  usePrenderFoco(caixa, onFechar)
+  const idLista = useId()
 
   return (
     <div className="fundo-paleta" onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
-      <div className="paleta">
+      <div ref={caixa} className="paleta" role="dialog" aria-modal="true" aria-label="Buscar">
         <input
-          autoFocus
+          data-foco-inicial
           className="paleta-campo"
           placeholder="Buscar em todas as páginas ou digitar um comando…"
+          aria-label="Buscar em todas as páginas ou digitar um comando"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={idLista}
+          aria-activedescendant={itens[sel] ? `${idLista}-${sel}` : undefined}
           value={consulta}
           onChange={(e) => setConsulta(e.target.value)}
           onKeyDown={teclas}
         />
-        <div className="paleta-lista" ref={lista}>
+        <div
+          className="paleta-lista"
+          ref={lista}
+          id={idLista}
+          role="listbox"
+          aria-label="Resultados"
+        >
           {!consulta.trim() && primeiraAcao !== 0 && (
-            <div className="secao">Editadas recentemente</div>
+            <div className="secao" role="presentation">
+              Editadas recentemente
+            </div>
           )}
           {consulta.trim() && primeiraAcao === 0 && (
-            <div className="sutil pad">{pronto ? 'Nenhuma página encontrada.' : 'Carregando…'}</div>
+            <div className="sutil pad" role="status">
+              {pronto ? 'Nenhuma página encontrada.' : 'Carregando…'}
+            </div>
           )}
           {itens.map((item, n) => {
-            const cabecalho = n === primeiraAcao ? <div className="secao">Ações</div> : null
+            const cabecalho =
+              n === primeiraAcao ? (
+                <div className="secao" role="presentation">
+                  Ações
+                </div>
+              ) : null
             if (item.tipo === 'acao') {
               return (
-                <div key={'a' + n}>
+                <div key={'a' + n} role="none">
                   {cabecalho}
                   <div
                     className={'resultado' + (n === sel ? ' sel' : '')}
+                    id={`${idLista}-${n}`}
+                    role="option"
+                    aria-selected={n === sel}
                     onMouseMove={() => setSel(n)}
                     onClick={() => escolher(item)}
                   >
-                    <span className="res-icone">{item.icone}</span>
+                    <span className="res-icone" aria-hidden="true">
+                      {item.icone}
+                    </span>
                     <span className="res-titulo">{item.nome}</span>
                   </div>
                 </div>
@@ -132,10 +164,15 @@ export default function Paleta({
               <div
                 key={item.id}
                 className={'resultado' + (n === sel ? ' sel' : '')}
+                id={`${idLista}-${n}`}
+                role="option"
+                aria-selected={n === sel}
                 onMouseMove={() => setSel(n)}
                 onClick={() => escolher(item)}
               >
-                <span className="res-icone">{p?.icone || '📄'}</span>
+                <span className="res-icone" aria-hidden="true">
+                  {p?.icone || '📄'}
+                </span>
                 <span className="res-corpo">
                   <span className="res-titulo">
                     {p?.titulo || 'Sem título'}
@@ -153,7 +190,9 @@ export default function Paleta({
             )
           })}
         </div>
-        <div className="paleta-rodape">↑↓ navegar · Enter abrir · Esc fechar</div>
+        <div className="paleta-rodape" aria-hidden="true">
+          ↑↓ navegar · Enter abrir · Esc fechar
+        </div>
       </div>
     </div>
   )

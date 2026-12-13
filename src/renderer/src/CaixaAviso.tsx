@@ -148,7 +148,7 @@ export function CaixaAviso({
         title="Fechar"
         onClick={fechar}
       >
-        ×
+        <span aria-hidden="true">×</span>
       </button>
     </Tag>
   )

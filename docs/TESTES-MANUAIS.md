@@ -174,11 +174,43 @@ Antes de começar:
 
 ## 14. Teclado e acessibilidade
 
-- [ ] Só com o teclado: Tab percorre os botões do topo e da barra lateral com indicador de foco
-      visível (anotar onde o foco some).
-- [ ] Anotar se dá para abrir uma página da barra lateral, favoritar e mandar para a Lixeira só pelo
-      teclado (hoje só pela busca Ctrl+K).
+Desde a 1.1 (rodada 3), a barra lateral e os painéis funcionam só pelo teclado. Usar o tema
+claro e o escuro.
+
+- [ ] **Foco visível:** Tab percorre Buscar, Nova página, a árvore de páginas, Lixeira e
+      Configurações, sempre com um contorno azul no que está com o foco (anotar onde ele some).
+      Clicar com o mouse não mostra o contorno.
+- [ ] **Entrar e sair da árvore:** com o cursor no editor, Ctrl+Shift+E leva o foco para a página
+      aberta na barra lateral; Esc volta para o editor, com o cursor onde estava. Vindo de "Nova
+      página", um Tab também entra na árvore pela página aberta (ou pela primeira, se a aberta
+      estiver dentro de uma página recolhida).
+- [ ] **Andar na árvore:** ↑ ↓ (passa de Favoritos para Páginas), Home e End; → expande e, se já
+      estiver expandida, vai para a primeira subpágina; ← recolhe e, se já estiver recolhida (ou
+      não tiver subpáginas), vai para a página de cima. Digitar uma letra pula para a próxima
+      página que começa com ela (a mesma letra de novo vai para a seguinte).
+- [ ] **Agir na árvore:** Enter ou Espaço abrem a página (o foco continua na árvore). Del manda
+      para a Lixeira com o aviso "… movida para a Lixeira — Desfazer" e o foco vai para a página
+      de baixo; Desfazer (ou Ctrl+Z com o foco na árvore) devolve a página ao mesmo lugar.
+- [ ] **Ações do item:** com o foco numa página, ☆ ＋ 🗑 aparecem (sem o mouse por cima); Tab passa
+      por elas (Favoritar, Nova subpágina, Lixeira) e Enter aciona; o Tab seguinte sai para a
+      Lixeira do rodapé. Shift+Tab volta.
+- [ ] **Painéis:** Configurações (Ctrl+,), Assistente (Ctrl+J), busca (Ctrl+K), "Mover para…"
+      (Ctrl+Shift+P) e Atalhos (F1): Tab e Shift+Tab várias vezes nunca saem do painel; Esc fecha
+      e o foco volta para onde estava (editor ou o botão que abriu). Atalhos aberto pelas
+      Configurações: o Esc fecha só os Atalhos.
+- [ ] **Campos:** o título da página mostra o contorno quando o foco chega pelo teclado (Tab a
+      partir do ícone, Ctrl+N), mas não quando é clicado; os campos da busca e das Configurações
+      ficam com a borda (ou a linha) azul.
 - [ ] Nos avisos, Tab chega ao × e Esc fecha só o aviso.
+- [ ] **Leitura:** textos cinza (datas da Lixeira, "Favoritos"/"Páginas", contador do Ctrl+F,
+      dicas, placeholders) estão fáceis de ler nos dois temas, inclusive com o brilho da tela baixo.
+- [ ] **Narrador do Windows (teste curto):** Ctrl+Win+Enter liga (e desliga no fim). Na barra
+      lateral (Ctrl+Shift+E): ao andar com ↑ ↓, ele lê o nome da página, "item de árvore", se está
+      expandido ou recolhido, o nível e se é a página aberta (selecionado); "Favoritos" e "Páginas"
+      aparecem como o nome das duas árvores. Tab nas ações: lê "Favoritar: <página>", "Nova
+      subpágina em <página>", "Mover para a lixeira: <página>" (não "estrela branca"). Nas
+      Configurações (Ctrl+,): lê "Configurações, caixa de diálogo"; os botões só com símbolo
+      (✕) são lidos como "Fechar". Anotar o que ele lê errado ou não lê.
 - [ ] Zoom (Ctrl + / Ctrl − / Ctrl 0) → anotar se funciona.
 
 ## 15. Fechar e reabrir

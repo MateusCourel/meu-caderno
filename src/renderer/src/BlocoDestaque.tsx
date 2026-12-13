@@ -151,10 +151,11 @@ export function Destaque({ block, editor, contentRef }: PropsDestaque): React.JS
         className="destaque-emoji"
         contentEditable={false}
         title="Trocar emoji"
+        aria-label="Trocar emoji do destaque"
         aria-haspopup="dialog"
         aria-expanded={!!ancora}
       >
-        {block.props.emoji || EMOJI_PADRAO}
+        <span aria-hidden="true">{block.props.emoji || EMOJI_PADRAO}</span>
       </button>
       <div className="destaque-texto" ref={contentRef} />
       {ancora && <JanelaEmoji ancora={ancora} onEscolher={escolher} onFechar={fechar} />}

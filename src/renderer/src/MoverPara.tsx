@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as TeclaReact } from 'react'
 import { caminhoAte, naLixeira } from './util'
 import { useSaidaAnimada } from './animacao'
 import { CaixaAviso } from './CaixaAviso'
+import { usePrenderFoco } from './prenderFoco'
 import type { AvisoMover } from './moverBlocos'
 import {
   desfazerDoAviso,
@@ -80,6 +81,10 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
   useEffect(() => {
     lista.current?.querySelector('.resultado.sel')?.scrollIntoView({ block: 'nearest' })
   }, [sel])
+  // diálogo com foco preso (prenderFoco.ts), como a busca Ctrl+K
+  const caixa = useRef<HTMLDivElement>(null)
+  usePrenderFoco(caixa, fecharMoverPara)
+  const idLista = useId()
 
   if (!pedido) return null
 
@@ -111,12 +116,26 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
       className="fundo-paleta"
       onMouseDown={(e) => e.target === e.currentTarget && fecharMoverPara()}
     >
-      <div className="paleta mover-para" role="dialog" aria-label="Mover para">
-        <div className="mover-para-titulo">Mover {qtd === 1 ? 'bloco' : `${qtd} blocos`} para…</div>
+      <div
+        ref={caixa}
+        className="paleta mover-para"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idLista + '-titulo'}
+      >
+        <div className="mover-para-titulo" id={idLista + '-titulo'}>
+          Mover {qtd === 1 ? 'bloco' : `${qtd} blocos`} para…
+        </div>
         <input
-          autoFocus
+          data-foco-inicial
           className="paleta-campo"
           placeholder="Buscar página…"
+          aria-label="Buscar página de destino"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={idLista}
+          aria-activedescendant={opcoes[sel] ? `${idLista}-${sel}` : undefined}
           value={consulta}
           onChange={(e) => {
             setConsulta(e.target.value)
@@ -124,16 +143,25 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
           }}
           onKeyDown={teclas}
         />
-        <div className="paleta-lista" ref={lista}>
-          {!opcoes.length && <div className="sutil pad">Nenhuma página encontrada.</div>}
+        <div className="paleta-lista" ref={lista} id={idLista} role="listbox" aria-label="Páginas">
+          {!opcoes.length && (
+            <div className="sutil pad" role="status">
+              Nenhuma página encontrada.
+            </div>
+          )}
           {opcoes.map((o, n) => (
             <div
               key={o.id}
               className={'resultado' + (n === sel ? ' sel' : '')}
+              id={`${idLista}-${n}`}
+              role="option"
+              aria-selected={n === sel}
               onMouseMove={() => setSel(n)}
               onClick={() => escolher(o)}
             >
-              <span className="res-icone">{o.icone}</span>
+              <span className="res-icone" aria-hidden="true">
+                {o.icone}
+              </span>
               <span className="res-corpo">
                 <span className="res-titulo">
                   {o.titulo}
@@ -143,7 +171,7 @@ function Janela({ indice }: { indice: Indice }): React.JSX.Element | null {
             </div>
           ))}
         </div>
-        <div className="paleta-rodape">
+        <div className="paleta-rodape" aria-hidden="true">
           ↑↓ navegar · Enter mover para o fim da página · Esc cancelar
         </div>
       </div>

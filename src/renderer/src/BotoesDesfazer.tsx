@@ -39,7 +39,7 @@ export default function BotoesDesfazer({
         onMouseDown={(e) => e.preventDefault()} // o foco fica onde estava (editor, título...)
         onClick={desfazer}
       >
-        ↶
+        <span aria-hidden="true">↶</span>
       </button>
       <button
         className="botao-ia botao-historico"
@@ -49,7 +49,7 @@ export default function BotoesDesfazer({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => refazerNaPagina(editor)}
       >
-        ↷
+        <span aria-hidden="true">↷</span>
       </button>
     </div>
   )

@@ -19,6 +19,7 @@ import {
   esquecerAvisoDaLixeira,
   esquecerRecorteDasPaginas,
   instalarAtalhoDesfazer,
+  editorAberto,
   instalarCancelarRecorte,
   TEMPO_DESFEITO,
   TEMPO_MOVIDO
@@ -28,7 +29,7 @@ import TelaCofre from './TelaCofre'
 import { CaixaAviso } from './CaixaAviso'
 import AvisoAtualizacao from './AvisoAtualizacao'
 import { configurarSubpaginas, publicarIndice } from './subpaginas'
-import type { PosicaoSoltar } from './BarraLateral'
+import type { BarraLateralRef, PosicaoSoltar } from './BarraLateral'
 import { confirmar } from './Confirmar'
 import {
   BOAS_VINDAS,
@@ -61,6 +62,7 @@ export default function App(): React.JSX.Element {
     () => matchMedia('(prefers-color-scheme: dark)').matches
   )
   const indiceRef = useRef<Indice | null>(null)
+  const barraLateral = useRef<BarraLateralRef>(null)
   const timerIndice = useRef<number | undefined>(undefined)
 
   /* ---------- índice (árvore de páginas) ---------- */
@@ -387,6 +389,26 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', teclas)
     return () => window.removeEventListener('keydown', teclas)
   }, [])
+  // Ctrl+Shift+E leva o foco para a árvore da barra lateral (Esc nela volta para o editor).
+  // Livre no BlockNote/Tiptap, nos menus do app e no Windows; não age com um painel por cima
+  useEffect(() => {
+    const teclas = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.isComposing || e.altKey) return
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.code !== 'KeyE') return
+      e.preventDefault()
+      if (document.querySelector(PAINEIS_POR_CIMA)) return
+      barraLateral.current?.focarArvore()
+    }
+    window.addEventListener('keydown', teclas)
+    return () => window.removeEventListener('keydown', teclas)
+  }, [])
+  /** Esc na árvore: o editor da página aberta (com o cursor onde estava) ou, na Lixeira ou sem
+   *  página, o primeiro botão da área principal */
+  const voltarAoEditor = (): void => {
+    const view = atual && !vendoLixeira ? editorAberto(atual)?.prosemirrorView : undefined
+    if (view) view.focus()
+    else document.querySelector<HTMLElement>('.principal button, .principal textarea')?.focus()
+  }
   const abrirAtalhos = useCallback(() => setAtalhosAberto(true), [])
   const fecharAtalhos = useCallback(() => setAtalhosAberto(false), [])
 
@@ -417,6 +439,7 @@ export default function App(): React.JSX.Element {
         </CaixaAviso>
       )}
       <BarraLateral
+        ref={barraLateral}
         indice={indice}
         atual={atual}
         expandidos={expandidos}
@@ -439,7 +462,8 @@ export default function App(): React.JSX.Element {
           mover: moverPagina,
           abrirBusca: () => setPaletaAberta(true),
           verLixeira: () => setVendoLixeira(true),
-          abrirConfig: () => setConfigAberta(true)
+          abrirConfig: () => setConfigAberta(true),
+          voltarAoEditor
         }}
       />
 

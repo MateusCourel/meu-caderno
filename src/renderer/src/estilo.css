@@ -3,11 +3,19 @@
   --bg: #ffffff;
   --lateral: #f7f7f5;
   --texto: #37352f;
-  --sutil: #91918e;
+  /* texto secundário: 5,58:1 no fundo (#fff) e 5,20:1 na barra lateral (#f7f7f5); era #91918e
+     (3,16:1 e 2,95:1). Mesmo cinza-quente, mais escuro (1.1, rodada 3) */
+  --sutil: #696864;
   --hover: rgba(55, 53, 47, 0.08);
   --borda: #e9e9e7;
-  --destaque: #2383e2;
-  --perigo: #e03e3e;
+  /* azul e vermelho um pouco mais escuros (1.1, rodada 3): links e botões com texto branco
+     passam de 4,5:1. Azul: 4,75:1 no branco (era #2383e2, 3,88:1); vermelho: 4,82:1 (era
+     #e03e3e, 4,26:1) */
+  --destaque: #1c74cc;
+  --perigo: #d43535;
+  /* fundo dos botões com texto branco (primário, perigoso, opção marcada) */
+  --destaque-fundo: var(--destaque);
+  --perigo-fundo: var(--perigo);
   --modal: #ffffff;
   --sombra: 0 10px 40px rgba(15, 15, 15, 0.2);
   /* Procurar na página (Ctrl+F): resultados e o resultado atual */
@@ -19,15 +27,22 @@
   --bg: #191919;
   --lateral: #202020;
   --texto: #e3e3e1;
-  --sutil: #8a8a87;
+  /* 6,71:1 no fundo (#191919), 6,21:1 na barra lateral (#202020) e 5,85:1 nos painéis
+     (#252525); era #8a8a87 (4,43:1 nos painéis) */
+  --sutil: #a0a09d;
   --hover: rgba(255, 255, 255, 0.07);
   --borda: #2f2f2f;
   --destaque: #529cca;
   --perigo: #ff6b6b;
+  /* o azul e o vermelho claros do tema escuro (links e avisos, ≥ 5:1 no fundo escuro) não
+     aguentam texto branco por cima (3,01:1 e 2,78:1): os botões usam os do tema claro */
+  --destaque-fundo: #1c74cc;
+  --perigo-fundo: #d43535;
   --modal: #252525;
   --sombra: 0 10px 40px rgba(0, 0, 0, 0.6);
   --procura-achado: rgba(250, 204, 21, 0.28);
-  --procura-atual: rgba(251, 146, 60, 0.62);
+  /* 0,42 (era 0,62): o texto do resultado atual fica em 4,7:1 (era 3,0:1) */
+  --procura-atual: rgba(251, 146, 60, 0.42);
   --procura-atual-borda: #fdba74;
 }
 
@@ -308,7 +323,8 @@ input {
 }
 .titulo::placeholder {
   color: var(--sutil);
-  opacity: 0.5;
+  /* texto grande (40px): pelo menos 3:1 nos dois temas (era 0,5) */
+  opacity: 0.75;
 }
 
 /* o editor usa o fundo da página */
@@ -396,8 +412,8 @@ input {
   cursor: default;
 }
 .botao.primario {
-  background: var(--destaque);
-  border-color: var(--destaque);
+  background: var(--destaque-fundo);
+  border-color: var(--destaque-fundo);
   color: #fff;
 }
 .botao.primario:hover {
@@ -470,12 +486,12 @@ input {
   font-weight: 500;
 }
 .confirmar-botoes .botao.primario {
-  background: var(--destaque);
-  border-color: var(--destaque);
+  background: var(--destaque-fundo);
+  border-color: var(--destaque-fundo);
 }
 .confirmar-botoes .botao.perigoso {
-  background: var(--perigo);
-  border-color: var(--perigo);
+  background: var(--perigo-fundo);
+  border-color: var(--perigo-fundo);
 }
 .confirmar-botoes .botao.primario:hover,
 .confirmar-botoes .botao.perigoso:hover {
@@ -563,7 +579,7 @@ input {
   border-left: 1px solid var(--borda);
 }
 .segmentado button.sel {
-  background: var(--destaque);
+  background: var(--destaque-fundo);
   color: #fff;
 }
 .caminho {
@@ -2231,8 +2247,8 @@ mark {
 }
 .painel-rodape .botao.primario {
   color: #fff;
-  background: var(--destaque);
-  border-color: var(--destaque);
+  background: var(--destaque-fundo);
+  border-color: var(--destaque-fundo);
 }
 .painel .botao:focus-visible,
 .painel .fechar:focus-visible,
@@ -2349,4 +2365,65 @@ mark {
   outline: 2px solid var(--destaque);
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+/* ===== teclado e leitor de tela (1.1, rodada 3) =====
+   Indicador de foco só pelo teclado (:focus-visible), no azul do app; com o mouse nada muda. */
+/* barra lateral: itens da árvore, ações (☆ ＋ 🗑) e botões de cima e de baixo */
+.item:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+/* as ações do item aparecem também com o foco do teclado (não só com o mouse por cima) */
+.item:focus-visible .acoes,
+.item[data-acoes-teclado] .acoes,
+.item:has(.acoes button:focus-visible) .acoes {
+  display: flex;
+}
+.acoes button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -1px;
+  color: var(--texto);
+}
+.lat-botao:focus-visible,
+.botao-busca:focus-visible,
+.fechar:focus-visible,
+.botao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+/* campos com borda (busca da capa, chaves, menus): a borda fica azul */
+.campo:focus-visible,
+.popover input:focus-visible,
+.menu-linguagem-busca:focus-visible {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 1px var(--destaque);
+}
+/* campo da busca Ctrl+K e do "Mover para…": linha azul embaixo */
+.paleta-campo:focus-visible {
+  box-shadow: inset 0 -2px 0 var(--destaque);
+}
+/* título da página: contorno discreto só quando o foco chega pelo teclado (Tab, Ctrl+N...);
+   clicado com o mouse continua sem contorno (data-foco-mouse: prenderFoco.ts) */
+.titulo:focus:not([data-foco-mouse]) {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* botões que só aparecem com o mouse por cima (Adicionar capa, Trocar capa...): aparecem
+   também quando um deles recebe o foco do teclado */
+.cabecalho-acoes:focus-within,
+.capa-acoes:focus-within {
+  opacity: 1;
+}
+/* placeholders: o cinza padrão do Chromium (#757575) fica em 3,3:1 nos painéis escuros */
+input::placeholder,
+textarea::placeholder {
+  color: var(--sutil);
+  opacity: 1;
+}
+/* placeholder do editor na linha vazia ("Digite texto ou use '/' para comandos"): o cinza do
+   BlockNote (--bn-colors-side-menu, #cfcfcf) fica em 1,5:1 no branco */
+.bn-container .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+  color: var(--sutil);
 }

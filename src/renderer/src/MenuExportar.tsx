@@ -71,7 +71,11 @@ export default function MenuExportar({ editor, titulo, icone }: Props): React.JS
         onClick={() => setAberto(!aberto)}
         title="Exportar esta página"
       >
-        {ocupado || '⬇ Exportar'}
+        {ocupado || (
+          <>
+            <span aria-hidden="true">⬇</span> Exportar
+          </>
+        )}
       </button>
 
       {aberto && (
