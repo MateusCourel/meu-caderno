@@ -10,6 +10,13 @@ computador: sem conta, sem anúncios e sem telemetria.
 
 ![Meu Caderno com a página "Bem-vindo ao Meu Caderno" aberta no tema claro](docs/imagens/principal-claro.png)
 
+## Por que criei
+
+Eu usava o Notion para as anotações da faculdade e dos projetos, até bater no limite do plano
+gratuito e ficar sem espaço. Em vez de pagar ou espalhar tudo em vários apps, criei o meu próprio
+caderno: funciona sem internet, guarda os dados no seu computador e o único limite é o seu disco.
+Com a importação do Notion, trouxe todas as minhas páginas para ele.
+
 ## Recursos
 
 **Editor**
