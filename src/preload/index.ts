@@ -104,6 +104,18 @@ const api = {
   suporteTexto: () => ipcRenderer.invoke('suporte:texto'),
   suporteCopiar: () => ipcRenderer.invoke('suporte:copiar'),
   abrirRegistros: () => ipcRenderer.invoke('suporte:abrirRegistros'),
+  /** Ctrl + roda do mouse: 1 = aumentar, -1 = diminuir (o processo principal muda o zoom) */
+  zoomRoda: (direcao: number) => ipcRenderer.send('zoom:roda', direcao),
+  /** o zoom mudou (em %): para o aviso "110%" */
+  aoMudarZoom: (fn: (porcento: number) => void) => {
+    const ouvinte = (_e: unknown, p: unknown): void => {
+      if (typeof p === 'number') fn(p)
+    }
+    ipcRenderer.on('zoom:mudou', ouvinte)
+    return () => {
+      ipcRenderer.removeListener('zoom:mudou', ouvinte)
+    }
+  },
   licencasTerceiros: () => ipcRenderer.invoke('sobre:licencas'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')

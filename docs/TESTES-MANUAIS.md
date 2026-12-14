@@ -272,7 +272,7 @@ claro e o escuro.
       subpágina em <página>", "Mover para a lixeira: <página>" (não "estrela branca"). Nas
       Configurações (Ctrl+,): lê "Configurações, caixa de diálogo"; os botões só com símbolo
       (✕) são lidos como "Fechar". Anotar o que ele lê errado ou não lê.
-- [ ] Zoom (Ctrl + / Ctrl − / Ctrl 0) → anotar se funciona.
+- [ ] Zoom: ver a seção 16 (desde a 1.1.1).
 
 ## 15. Fechar e reabrir
 
@@ -284,3 +284,54 @@ claro e o escuro.
 - [ ] Com o app aberto e uma edição recente, reiniciar o Windows → ao voltar, anotar se o último
       texto ficou (risco conhecido, plano bug 3).
 - [ ] Gerenciador de Tarefas: depois de fechar, não sobra processo "Meu Caderno".
+
+## 16. Novidades da 1.1.1
+
+### 16.1 Zoom com Ctrl
+
+- [ ] Ctrl + roda do mouse para cima / para baixo → a janela inteira aumenta / diminui e aparece
+      um aviso pequeno no alto ("110%", "125%"…) que some em ~1,5 s. Nos dois temas.
+- [ ] Ctrl e a tecla **+/=** ao lado do Backspace (com e sem Shift), Ctrl e o **+** do teclado
+      numérico → aumenta. Ctrl e **−** (normal e do numérico) → diminui. **Ctrl+0** (e o 0 do
+      numérico) → volta a 100%.
+- [ ] Passos: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200%. Não passa de 50% nem de 200% (o
+      aviso mostra "50%" / "200%").
+- [ ] Com o cursor no meio de um texto: o zoom muda e o cursor continua no mesmo lugar (nada é
+      digitado). Também com o foco no título, na barra lateral, no Ctrl+K, no F1, nas Configurações e
+      no Ctrl+F.
+- [ ] Ctrl + roda em cima da barra lateral (com muitas páginas) ou do F1: muda o zoom e a lista
+      **não** rola junto. Sem Ctrl, a roda rola normalmente.
+- [ ] Em 150% e em 67%: menu "/", barra de formatação (selecionar texto), ⠿, Ctrl+F, Ctrl+K,
+      capas e o Assistente ficam no lugar certo e dá para clicar em tudo.
+- [ ] Fechar e abrir de novo → o app volta com o mesmo zoom.
+- [ ] Touchpad (se tiver): o gesto de pinça ou dois dedos com Ctrl muda o zoom em passos, sem pular
+      vários de uma vez.
+- [ ] AltGr (ex.: AltGr+= para digitar um símbolo) no editor **não** muda o zoom.
+
+### 16.2 Ctrl+Z / Ctrl+Y com o foco fora de qualquer campo
+
+- [ ] Digitar algo no texto de uma página, clicar numa área vazia (barra do topo, ao lado do nome
+      da página) e apertar **Ctrl+Z** → desfaz a digitação da página, como o botão ↶. **Ctrl+Y** (ou
+      Ctrl+Shift+Z) → refaz, como o ↷.
+- [ ] Digitar no **título**, clicar numa área vazia e apertar Ctrl+Z → o título **não** perde
+      letras (antes perdia). Dentro do título, o Ctrl+Z continua desfazendo o título.
+- [ ] Com o foco num campo do Ctrl+K, do Ctrl+F ou das Configurações, o Ctrl+Z desfaz só o campo.
+- [ ] Mandar uma página para a Lixeira pelo 🗑 da barra lateral, clicar numa área vazia e apertar
+      Ctrl+Z → a página volta (e o texto da página aberta não muda junto).
+- [ ] Ctrl+N (página nova, vazia), clicar numa área vazia e apertar Ctrl+Z → a página nova some
+      (como o ↶); Ctrl+Y → ela volta. Com título ou texto, nada acontece.
+- [ ] Com a **Lixeira** aberta (sem página), clicar numa área vazia e apertar Ctrl+Z / Ctrl+Y → nada
+      acontece.
+- [ ] Selecionar um texto, trocar o tipo do bloco pela barra de formatação (ex.: Texto → Título 1)
+      e apertar Ctrl+Z logo depois → o bloco volta ao tipo anterior (como antes).
+
+### 16.3 Pasta dos registros (só na versão da Store)
+
+- [ ] Configurações › Sobre e suporte › **Abrir a pasta dos registros** → o Explorador abre uma
+      pasta **com** o arquivo `meu-caderno.log`. Anotar o caminho:
+      `%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_…\LocalCache\Roaming\meu-caderno\registros`
+      (PC que nunca teve a versão do GitHub) ou `%APPDATA%\meu-caderno\registros` (PC que já tinha).
+- [ ] O `meu-caderno.log` aberto tem as linhas de hoje (início da versão 1.1.1 · Microsoft Store).
+- [ ] **Copiar informações para suporte** continua sem o nome do seu usuário (aparece
+      `%USERPROFILE%`) e sem caminhos de pastas.
+- [ ] Na versão do GitHub (instalador ou portátil), o mesmo botão abre a pasta de sempre.

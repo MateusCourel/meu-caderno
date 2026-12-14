@@ -1,6 +1,6 @@
 # Política de privacidade do Meu Caderno
 
-Última atualização: 7 de dezembro de 2026
+Última atualização: 14 de dezembro de 2026
 
 O Meu Caderno é um app de anotações para Windows que funciona no seu computador. Esta página
 explica, em linguagem simples, o que fica no seu computador e o que pode sair dele.
@@ -78,7 +78,9 @@ para os registros (logs) do app, e só são enviadas ao serviço a que pertencem
 
 **Registro de erros:** para ajudar a investigar problemas, o app guarda um registro de erros só no
 seu computador, na pasta `registros` dos dados do app (`%APPDATA%\meu-caderno\registros`; na versão
-portátil, ao lado do programa). Entram mensagens de erro e aviso, a abertura e o fechamento do app e
+portátil, ao lado do programa; na versão da Microsoft Store, o Windows pode guardá-la na pasta
+privada do app, `%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_…\LocalCache\Roaming\meu-caderno\registros`,
+e o botão "Abrir a pasta dos registros" abre a pasta certa). Entram mensagens de erro e aviso, a abertura e o fechamento do app e
 as versões do app e do Windows; nunca entram o texto ou os títulos das suas páginas, as
 configurações, as chaves de API nem o que você colou ou importou (a sua pasta de usuário aparece
 como `%USERPROFILE%`). Nada é enviado automaticamente: o registro só sai do computador se você

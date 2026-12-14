@@ -3,7 +3,7 @@
    É o ÚNICO lugar com a lista: mudou um atalho no código, mude aqui também.
    Cada um foi conferido no código (onde está, entre parênteses):
    - Geral: App.tsx (Ctrl+N, Ctrl+K/Ctrl+P, Ctrl+,, F1, Ctrl+/, Ctrl+Shift+E), Editor.tsx (Ctrl+F, Ctrl+J),
-     BarraProcurar.tsx (F3/Shift+F3)
+     BarraProcurar.tsx (F3/Shift+F3), main/zoom.ts e AvisoZoom.tsx (zoom: Ctrl+roda, Ctrl+=/+/-/0)
    - Editor: BlockNote/Tiptap (negrito Mod-b, itálico Mod-i, sublinhado Mod-u, código Mod-e,
      tachado Mod-Shift-s, listas Mod-Shift-6/7/8/9, Tab/Shift-Tab, Shift-Mod-ArrowUp/Down,
      Mod-z, Mod-y e Shift-Mod-z), Editor.tsx (Ctrl+D), selecaoBlocos.ts (Ctrl+Shift+P),
@@ -52,6 +52,17 @@ export const ATALHOS: Atalho[] = [
     teclas: 'Ctrl+Shift+E',
     descricao: 'Ir para a barra lateral (lá, Esc volta para a página)'
   },
+  {
+    grupo: 'Geral',
+    teclas: 'Ctrl++ ou Ctrl+roda do mouse para cima',
+    descricao: 'Aumentar o zoom (a tecla +/= ao lado do Backspace ou o + do teclado numérico)'
+  },
+  {
+    grupo: 'Geral',
+    teclas: 'Ctrl+- ou Ctrl+roda do mouse para baixo',
+    descricao: 'Diminuir o zoom (de 50% a 200%)'
+  },
+  { grupo: 'Geral', teclas: 'Ctrl+0', descricao: 'Voltar o zoom para 100%' },
 
   {
     grupo: 'Editor',

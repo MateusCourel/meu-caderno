@@ -121,6 +121,15 @@ O que há de novo na 1.1
 • Registro de erros que fica só no seu computador e botão para copiar as informações para o suporte (sem o conteúdo das páginas).
 • Barra lateral e painéis usáveis só pelo teclado, e textos com mais contraste.
 
+### Notas da versão 1.1.1 ("O que há de novo")
+
+368 caracteres (limite que se pediu: ~500). [CONFERIR o limite do campo na hora]
+
+O que há de novo na 1.1.1
+• Zoom: Ctrl + roda do mouse, Ctrl + e Ctrl − aumentam ou diminuem (de 50% a 200%) e Ctrl 0 volta a 100%. O zoom escolhido fica guardado.
+• Ctrl+Z e Ctrl+Y depois de clicar numa área vazia desfazem e refazem na página aberta, como os botões ↶ ↷.
+• Correção: "Abrir a pasta dos registros" agora abre a pasta certa na versão da Microsoft Store.
+
 ### Outros campos
 
 | Campo | Sugestão |
@@ -206,6 +215,7 @@ O que isso significa para o Meu Caderno:
 | Configurações (`config.json`: pasta do cofre, backup, atualização) | `%APPDATA%\meu-caderno` | Se já existir (versão do GitHub instalada antes), a Store **lê** o real e, como é gravado direto no arquivo, **altera o real**. Se não existir, nasce na pasta privada |
 | Chaves (`meu-caderno-ia.json`, `meu-caderno-imagens.json`) | `%APPDATA%\meu-caderno`, cifradas pelo `safeStorage` | A Store lê as do GitHub, se existirem. Elas são gravadas com arquivo temporário + renomear: a versão nova provavelmente fica na pasta privada e passa a valer só para a Store |
 | `Local State` (a chave do Chromium que cifra as chaves, protegida pelo DPAPI do usuário do Windows) | `%APPDATA%\meu-caderno` | A Store lê a do GitHub, se existir, e continua usando a mesma chave; ao regravar, a cópia provavelmente fica na pasta privada |
+| Registro de erros (`registros\meu-caderno.log`) | `%APPDATA%\meu-caderno\registros` | Se a pasta já existir (versão do GitHub usada antes), o app continua gravando no arquivo real. Se não existir, nasce na pasta privada (`...\LocalCache\Roaming\meu-caderno\registros`). Desde a 1.1.1, "Abrir a pasta dos registros" abre a pasta onde o `meu-caderno.log` está de verdade (primeiro a privada, depois a real; ver abaixo) |
 | Cache, sessão e `importacao-temp` | `%APPDATA%\meu-caderno` | Pasta privada (descartável) |
 
 Com as duas versões instaladas (GitHub e Store), no mesmo usuário do Windows:
@@ -224,6 +234,18 @@ Com as duas versões instaladas (GitHub e Store), no mesmo usuário do Windows:
   a edição uma da outra.
 - **Desinstalar a Store** apaga só a pasta privada (configurações e chaves salvas só por ela). O
   cofre e os backups continuam intactos.
+
+**Abrir a pasta dos registros na Store (1.1.1)**: o Explorador roda fora do pacote e vê o
+`%APPDATA%` real, então abrir `%APPDATA%\meu-caderno\registros` mostrava uma pasta vazia ou
+inexistente quando o Windows tinha gravado o registro na pasta privada. Agora o app (`suporte.ts`,
+`loja.ts`) procura o `meu-caderno.log` primeiro na pasta privada do pacote
+(`%LOCALAPPDATA%\Packages\MateusCourel.MeuCaderno_<código>\LocalCache\Roaming\meu-caderno\registros`;
+a pasta `Packages` não é virtualizada) e abre essa pasta se o log estiver lá; senão, abre a real
+(como antes); sem log em nenhuma, cria a pasta pelo caminho normal e abre a que passou a existir.
+O `<código>` vem da pasta do `.exe` (`WindowsApps\MateusCourel.MeuCaderno_<versão>_<arq>__<código>`)
+ou das pastas `MateusCourel.MeuCaderno_*` em `Packages`. Só na Store: instalador e portátil abrem a
+pasta de sempre. [CONFERIR numa instalação da Store sem `%APPDATA%\meu-caderno`: o botão abre a
+pasta em `Packages\...\LocalCache\Roaming\meu-caderno\registros`, com o `meu-caderno.log`]
 
 O que **não** muda na Store: as chaves continuam só no processo principal — nunca vão para a tela,
 para o cofre, para o backup nem para os logs (`src/main/chaves.ts`); o backup copia só o cofre.

@@ -3,6 +3,7 @@ import '@blocknote/core/fonts/inter.css'
 import '@blocknote/mantine/style.css'
 import './estilo.css'
 import App from './App'
+import AvisoZoom from './AvisoZoom'
 import { instalarMenuContexto } from './menuContexto'
 import { instalarFocoPeloMouse } from './prenderFoco'
 
@@ -61,4 +62,10 @@ window.addEventListener('unhandledrejection', (e) => {
   enviarErro('promessa', r, `(motivo do tipo ${r === null ? 'null' : typeof r}, sem o conteúdo)`)
 })
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <>
+    <App />
+    {/* zoom da janela: Ctrl + roda do mouse e o aviso "110%" (as teclas: main/zoom.ts) */}
+    <AvisoZoom />
+  </>
+)

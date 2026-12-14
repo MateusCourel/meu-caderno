@@ -44,6 +44,7 @@ import {
   caminhoIndexHtml
 } from './seguranca'
 import { configurarCorretor, instalarMenuContexto } from './menuContexto'
+import { instalarZoom, zoomValido } from './zoom'
 import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
 import {
   dataDoBackup,
@@ -80,6 +81,8 @@ interface Config {
   backup: { pasta: string; ativo: boolean; ultimo?: number; erro?: string }
   /** verificar atualizações sozinho (~10 s depois de abrir e a cada ~4 h): atualizacao.ts */
   atualizacaoAutomatica: boolean
+  /** zoom da janela (zoom.ts): um dos passos de 50% a 200%; inválido = 100% */
+  zoom: number
 }
 
 const PASTA_PORTATIL = pastaPortatil()
@@ -113,7 +116,8 @@ function padraoDaConfig(): Config {
       pasta: join(oneDrive || docs, 'Backup Meu Caderno'),
       ativo: true
     },
-    atualizacaoAutomatica: true
+    atualizacaoAutomatica: true,
+    zoom: 1
   }
 }
 
@@ -151,6 +155,7 @@ function carregarConfig(): void {
     config = { ...padrao, ...l, backup: { ...padrao.backup, ...backup } }
     if (typeof config.cofre !== 'string' || !config.cofre.trim()) config.cofre = padrao.cofre
     if (typeof config.atualizacaoAutomatica !== 'boolean') config.atualizacaoAutomatica = true
+    config.zoom = zoomValido(config.zoom)
   } else config = padrao
   void salvarConfig()
   // primeira vez (sem config): cria a pasta padrão. Com config: a pasta tem que existir
@@ -1106,6 +1111,7 @@ function criarJanela(): void {
     title: 'Meu Caderno',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#ffffff',
     webPreferences: {
+      zoomFactor: zoomValido(config.zoom),
       preload: join(__dirname, '../preload/index.js'),
       // a página não tem Node (nem require/process); o preload só usa contextBridge e ipcRenderer
       sandbox: true,
@@ -1121,6 +1127,12 @@ function criarJanela(): void {
 
   // botão direito: corretor, recortar/copiar/colar, link e imagem (menuContexto.ts)
   instalarMenuContexto(win)
+
+  // zoom: Ctrl + roda, Ctrl + =/+/-/0 (zoom.ts); o valor fica na configuração do app
+  instalarZoom(win, config.zoom, (z) => {
+    config.zoom = z
+    void salvarConfig()
+  })
 
   // antes de fechar, pede para a interface salvar o que estiver pendente;
   // se falhar, pergunta ao usuário em vez de fechar em silêncio

@@ -323,6 +323,10 @@ declare global {
       suporteCopiar: () => Promise<boolean>
       /** abre a pasta "registros" no Explorador (devolve '' ou a mensagem de erro do Windows) */
       abrirRegistros: () => Promise<string>
+      /** Ctrl + roda do mouse: 1 = aumentar, -1 = diminuir o zoom (main/zoom.ts) */
+      zoomRoda: (direcao: number) => void
+      /** o zoom da janela mudou (em %, ex. 110): para o aviso; devolve a função que para de ouvir */
+      aoMudarZoom: (fn: (porcento: number) => void) => () => void
       /** texto do AVISOS-DE-TERCEIROS.md que vai junto com o app */
       licencasTerceiros: () => Promise<string>
     }
