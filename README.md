@@ -1,96 +1,154 @@
-# 📓 Meu Caderno
+<h1>
+  <img src="build/icon.png" width="64" alt="" align="center"/>
+  Meu Caderno
+</h1>
 
-Editor de anotações para desktop inspirado no Notion — **100% local**, sem conta, sem nuvem obrigatória e sem limite de texto.
+Caderno de anotações em blocos para Windows, com páginas e subpáginas, que guarda tudo no seu
+computador: sem conta, sem anúncios e sem telemetria.
 
-## ✨ Funcionalidades
+<a href="https://apps.microsoft.com/detail/9P8KDDMJTQTD?mode=direct"><img src="https://get.microsoft.com/images/pt-br%20dark.svg" width="200" alt="Baixe na Microsoft Store"/></a>
 
-- Editor de blocos estilo Notion (títulos, listas, tarefas, tabelas, código, citações, imagens) com menu `/`
-- Páginas e subpáginas em árvore, favoritos, busca e lixeira com restauração
-- Ícone e **capa** em cada página, com busca de imagens pelo tema da página (Pixabay) e reposicionamento
-- Imagens comprimidas automaticamente (WebP) para o cofre não crescer à toa
-- Tema claro, escuro ou seguindo o sistema
-- **Backup automático** compactado (.json.gz) com rotação de versões e restauração
-- **Restaurar só uma página** de um backup (com ou sem as subpáginas), sempre como cópia nova, sem mexer no resto do caderno
-- **Importação do Notion** (exportação Markdown & CSV), incluindo subpáginas, imagens e bancos de dados
-- **Exportação** de páginas para PDF, Word (.docx), Markdown, HTML e texto simples
-- Versão **instaladora** e **portátil** (.exe) para Windows, e versão da **Microsoft Store**
+![Meu Caderno com a página "Bem-vindo ao Meu Caderno" aberta no tema claro](docs/imagens/principal-claro.png)
 
-## 🛒 Instalar pela Microsoft Store
+## Recursos
 
-> O app foi **certificado pela Microsoft Store** e está em teste com um grupo fechado. O link
-> público vem quando ele abrir ao público; até lá, a página abaixo só abre para quem está no grupo.
+**Editor**
 
-<https://apps.microsoft.com/detail/9P8KDDMJTQTD>
+- Editor em blocos (BlockNote): títulos, listas, tarefas, listas expansíveis, tabelas, citações,
+  imagens, arquivos e blocos de código com destaque de sintaxe e botão Copiar
+- Menu `/` para inserir blocos e atalhos de Markdown no começo da linha (`#`, `##`, `###`)
+- Blocos arrastáveis, seleção de vários blocos pelo ⠿, duplicar (Ctrl+D) e mover um bloco para
+  outra página (Ctrl+Shift+P)
+- Procurar na página (Ctrl+F), sem diferenciar maiúsculas e acentos
+- Corretor ortográfico do Windows em português do Brasil, com sugestões no botão direito
+- Imagens comprimidas automaticamente (WebP) e "Salvar imagem como" PNG, JPEG ou WebP
 
-A versão da Store é assinada pela Microsoft — ela abre normalmente mesmo com o **Controle
-Inteligente de Aplicativos** (Smart App Control) ligado — e é atualizada pela própria Store
-(o app não procura atualizações no GitHub). As anotações continuam em `Documentos\Meu Caderno`,
-a mesma pasta da versão do GitHub.
+**Organização**
 
-Quem não usa a Store pode continuar com o instalador ou o portátil das
-[Releases do GitHub](https://github.com/MateusCourel/meu-caderno/releases), que se atualizam
-pelo GitHub. Detalhes de como as duas versões convivem: [docs/loja/LOJA.md](docs/loja/LOJA.md).
+- Páginas e subpáginas em árvore, com favoritos e arrastar para reorganizar
+- Ícone e capa em cada página (gradientes ou imagens: busca no Pixabay com a sua chave ou no
+  Openverse, galeria do Picsum, do computador ou por link), com reposicionamento
+- Busca em todas as páginas e comandos (Ctrl+K ou Ctrl+P)
+- Lixeira com restauração; desfazer a criação de uma página que ainda está vazia (Ctrl+Z)
 
-## 🔒 Privacidade
+**Seus dados**
 
-Sem conta, sem anúncios, sem telemetria. Veja a [política de privacidade](PRIVACIDADE.md).
+- Backup automático compactado (`.json.gz`), com várias versões guardadas e restauração
+- Restaurar só uma página de um backup, com ou sem as subpáginas, sempre como cópia nova
+- Importação do Notion (exportação Markdown & CSV), com subpáginas, imagens e bancos de dados
+- Exportação de páginas para PDF, Word (.docx), Markdown, HTML e texto
 
-## 🛠️ Tecnologias
+**Assistente de IA (opcional)**
 
-Electron · React · TypeScript · Vite (electron-vite) · BlockNote · fflate
+- Organizar, melhorar o texto ou resumir a página aberta (Ctrl+J)
+- Modo manual, sem chave: o app monta o pedido, você cola no serviço de IA que preferir e traz a
+  resposta de volta
+- Modo automático com a **sua própria chave** da API do Google Gemini
 
-## 🗂️ Como os dados são guardados
+**Uso pelo teclado e acessibilidade**
 
-Tudo fica numa pasta "cofre" no computador: um arquivo `.json` por página, um índice com a árvore de páginas e uma pasta de anexos.
-As gravações são atômicas (arquivo temporário + renomear) para não corromper dados se o PC desligar no meio.
+- Lista de atalhos no F1 (ou Ctrl+/), saída de uma lista única no código
+- Barra lateral navegável pelo teclado (Ctrl+Shift+E; setas, Enter, Del), com papéis e rótulos
+  ARIA de árvore
+- Painéis com foco preso, Esc para fechar e botões de símbolo com nome em português
+- Cores dos dois temas revisadas para contraste: pelo menos 4,5:1 no texto normal e 3:1 no texto
+  grande
 
-## ▶️ Rodando o projeto
+**Temas**
 
-```bash
-npm install
-npm run dev        # abre o app em modo de desenvolvimento
-npm run build:win  # gera o instalador e a versão portátil em /dist
+- Claro, escuro ou seguindo o Windows
+
+<p align="center">
+  <img src="docs/imagens/principal-escuro.png" width="49%" alt="A mesma página no tema escuro"/>
+  <img src="docs/imagens/paleta.png" width="49%" alt="Busca Ctrl+K com o termo 'banco' digitado"/>
+</p>
+<p align="center">
+  <img src="docs/imagens/atalhos.png" width="49%" alt="Painel de atalhos do teclado aberto pelo F1"/>
+  <img src="docs/imagens/assistente.png" width="49%" alt="Painel do Assistente de IA no modo manual"/>
+</p>
+
+## Privacidade
+
+- As anotações ficam numa pasta do computador (o "cofre"): por padrão `Documentos\Meu Caderno`;
+  na versão portátil, ao lado do programa. Dá para trocar nas Configurações.
+- O app não tem servidor próprio, conta, anúncios nem telemetria.
+- Só sai algo do computador quando você usa um recurso que precisa da internet:
+  - **Assistente automático** (com a sua chave): o texto da página aberta vai para a API do Google
+    Gemini quando você clica numa ação.
+  - **Capas e imagens**: o termo buscado vai ao Pixabay (com a sua chave) ou ao Openverse; a galeria
+    usa o Picsum; imagens por link são baixadas do site de origem.
+  - **Atualizações** (só nas versões do GitHub): o app consulta as Releases do projeto; dá para
+    desligar. A versão da Store é atualizada pela própria Store.
+- As chaves de API ficam no computador, cifradas com a proteção de dados do Windows, e não vão
+  para o cofre, o backup nem os registros.
+- O registro de erros fica só no computador e não inclui o texto nem os títulos das páginas.
+
+Detalhes na [política de privacidade](PRIVACIDADE.md).
+
+## Instalação
+
+- **Microsoft Store** (recomendado): pelo selo acima. A versão da Store é assinada pela Microsoft e
+  atualizada pela Store.
+- **GitHub**: instalador e versão portátil nas
+  [Releases](https://github.com/MateusCourel/meu-caderno/releases). O `.exe` ainda não tem
+  assinatura digital, então o SmartScreen avisa na primeira vez e o Controle Inteligente de
+  Aplicativos, quando ligado, bloqueia.
+
+As duas versões usam a mesma pasta de anotações. Como elas convivem:
+[docs/loja/LOJA.md](docs/loja/LOJA.md).
+
+## Tecnologias
+
+- [Electron](https://www.electronjs.org/) 44 com [electron-vite](https://electron-vite.org/) e
+  [Vite](https://vite.dev/) 8
+- [React](https://react.dev/) 19 e [TypeScript](https://www.typescriptlang.org/) 5.9
+- [BlockNote](https://www.blocknotejs.org/) 0.57 (editor em blocos, sobre ProseMirror/Tiptap) e
+  [Mantine](https://mantine.dev/)
+- [docx](https://docx.js.org/) para exportar Word e [fflate](https://github.com/101arrowz/fflate)
+  para zip e gzip (importação do Notion e backup)
+- [electron-builder](https://www.electron.build/) (instalador NSIS, portátil e pacote da Store) e
+  [electron-updater](https://www.electron.build/auto-update)
+
+Janelas com `sandbox`, `contextIsolation` e sem Node na interface; a comunicação passa por uma ponte
+(`contextBridge`) com política de conteúdo (CSP) restrita.
+
+## Estrutura
+
+```
+src/main/       processo principal: cofre, backup, IPC, importação, exportação, IA, imagens
+src/preload/    ponte segura entre a interface e o processo principal
+src/renderer/   interface em React (editor, barra lateral, busca, configurações, assistente)
 ```
 
-## 📦 Como gerar uma versão nova
+O cofre tem um `indice.json` com a árvore de páginas, um `.json` por página em `paginas/` e os
+arquivos em `anexos/`. As gravações são atômicas (arquivo temporário + renomear) e passam por uma
+fila, para não corromper dados se o PC desligar no meio.
 
-O instalador e a versão portátil são gerados pelo GitHub Actions (workflow `Gerar versao`), num Windows do GitHub.
+## Rodar a partir do código
 
-1. Com tudo já commitado (o `npm version` recusa se houver mudança pendente), escolha o número novo e rode:
+Requer Windows e Node.js (o workflow de build usa o Node 26).
 
-   ```bash
-   npm version 1.0.1 -m "build: versao %s"   # muda package.json e package-lock.json, faz o commit e cria a tag v1.0.1
-   git push origin main                       # envia o commit
-   git push origin v1.0.1                     # envia a tag: é isto que dispara o workflow
-   ```
+```bash
+npm install        # instala as dependências (o .npmrc usa um espelho para baixar o Electron)
+npm run dev        # abre o app em modo de desenvolvimento
+npm run build:win  # gera o instalador e a versão portátil em dist/
+```
 
-2. Acompanhe em **Actions › Gerar versao** (uns 10–15 min). Se a tag não bater com a versão do `package.json`, ele para logo no começo dizendo o porquê.
-3. Em **Releases** aparece um **rascunho** "Meu Caderno 1.0.1" com o instalador (`Meu-Caderno-1.0.1-Instalador.exe`), o portátil (`Meu-Caderno-1.0.1-Portatil.exe`), o `latest.yml` e o `.blockmap`. Confira, edite as notas e clique em **Publish release**.
-4. Para baixar: <https://github.com/MateusCourel/meu-caderno/releases> (a última publicada fica em `/releases/latest`).
+> Atenção: `npm run dev` usa as mesmas configurações e o mesmo cofre do app instalado pelo
+> instalador (por padrão `Documentos\Meu Caderno`). Faça um backup antes de testar mudanças.
 
-### 🔄 Atualização automática
+## Testes e qualidade
 
-O app instalado procura versões novas sozinho (uns 10 s depois de abrir e a cada ~4 h), baixa em segundo plano e avisa **"Versão X.Y.Z pronta para instalar"**: **Reiniciar e atualizar** salva tudo antes e instala na hora; **Depois** instala quando o app for fechado. A versão portátil só avisa **"Versão X.Y.Z disponível"** e abre a página de download. Dá para desligar e para verificar na hora em **Configurações › Atualizações**. A verificação só consulta as Releases do GitHub do projeto; nenhuma anotação é enviada.
+- `npm run typecheck`: checagem de tipos do processo principal e da interface (TypeScript)
+- `npm run lint`: ESLint com as regras de TypeScript, React e React Hooks
+- O workflow [Gerar versao](.github/workflows/gerar-versao.yml) roda os dois antes de compilar e
+  empacotar; ele dispara ao enviar uma tag `vX.Y.Z` e cria uma Release em rascunho
+- Roteiro de testes manuais do app instalado: [docs/TESTES-MANUAIS.md](docs/TESTES-MANUAIS.md)
 
-- O atualizador só enxerga Releases **publicadas** (botão **Publish release**). **Rascunhos não aparecem** para ele, nem pré-lançamentos (tags com "-", ex. `v1.1.0-beta.1`). Por isso, enquanto a Release for rascunho, ninguém recebe a versão.
-- Ele compara com a versão do `package.json` do app instalado: só oferece versões **maiores** (nunca volta para uma mais velha).
-- Não apague nem renomeie o `latest.yml`, o `.blockmap` e o instalador da Release: o `latest.yml` aponta para o instalador pelo nome e traz o sha512 que o app confere antes de instalar.
-- **Teste real:** publique uma versão (ex. 1.0.2) e instale pelo instalador; depois gere e publique outra (ex. 1.0.3). Abra o app 1.0.2, espere uns 10 s (ou **Configurações › Atualizações › Verificar agora**) e use **Reiniciar e atualizar**: o app fecha, atualiza e abre de novo já na 1.0.3.
+O repositório não tem testes automatizados de ponta a ponta versionados. Planejamento e histórico
+das versões: [ROADMAP.md](ROADMAP.md).
 
-O workflow também gera o pacote da Microsoft Store (`Meu-Caderno-X.Y.Z-Store.appx`), que fica **só** no artefato `meu-caderno-store` da execução e **nunca** na Release (sem a assinatura da Store ninguém consegue instalá-lo). Ele é enviado à mão no Partner Center: passo a passo em [docs/loja/LOJA.md](docs/loja/LOJA.md).
-
-Para só testar a geração, sem criar Release: **Actions › Gerar versao › Run workflow**. Os arquivos ficam em **Artifacts** no fim da página da execução (por 30 dias).
-
-> O `.exe` ainda não tem assinatura digital: o Windows SmartScreen mostra "O Windows protegeu o computador" (clique em **Mais informações › Executar assim mesmo**) e, em PCs com o **Controle Inteligente de Aplicativos** (Smart App Control) ligado, o instalador e o portátil são bloqueados sem opção de abrir.
-
-## 🚧 Próximos passos
-
-- [x] Assistente de IA para organizar páginas sem alterar o texto
-- [x] Busca rápida no conteúdo (Ctrl+K)
-- [ ] Links entre páginas e backlinks
-- [ ] Templates e nota do dia
-
-## 📄 Licença
+## Licença
 
 [MIT](LICENSE) © 2026 Mateus Antonio Courel.
 
@@ -98,6 +156,18 @@ O app usa bibliotecas de código aberto de terceiros; o editor (BlockNote) é li
 MPL-2.0 e usado sem modificações. Lista completa e textos das licenças:
 [AVISOS-DE-TERCEIROS.md](AVISOS-DE-TERCEIROS.md).
 
+## Autor
+
+Feito por **Mateus Courel** — [github.com/MateusCourel](https://github.com/MateusCourel)
+
 ---
 
-Feito por **Mateus Antonio Courel**.
+### English summary
+
+**Meu Caderno** ("My Notebook") is a block-based note-taking app for Windows, built with Electron,
+React 19, TypeScript and BlockNote. Notes are organized in nested pages and stored only on your
+computer, with automatic compressed backups, single-page restore, Notion import and export to PDF,
+Word, Markdown, HTML and text. It has no account, ads or telemetry; an optional AI assistant works
+in manual mode or with your own Google Gemini API key. Available on the
+[Microsoft Store](https://apps.microsoft.com/detail/9P8KDDMJTQTD) (UI in Brazilian Portuguese).
+Licensed under MIT.

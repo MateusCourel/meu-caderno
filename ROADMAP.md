@@ -64,6 +64,8 @@ Parte B — correções pequenas (bugs 14, 15, 16, 21 e 22 do plano) e a caixa d
 
 ## 🧭 Versão 1.1 — antes de abrir ao público (ver [plano](docs/PLANO-PROXIMAS-VERSOES.md), seções 3 e 4)
 
+**✅ A 1.1.0 está pública na Microsoft Store desde 14/12/2026** (ID `9P8KDDMJTQTD`, <https://apps.microsoft.com/detail/9P8KDDMJTQTD>).
+
 Quatro rodadas, cada uma com as suas baterias no ambiente isolado (incluídas no todas.sh):
 
 - [x] **Rodada 1 — menu do botão direito e Procurar na página (Ctrl+F)** (baterias r32 e r33)
@@ -147,6 +149,15 @@ Quatro rodadas, cada uma com as suas baterias no ambiente isolado (incluídas no
   - [x] Baterias antigas ajustadas: **r42** (C, D, E, H: título, texto e subpágina arrastada iam para a Lixeira; agora o aviso perde o Desfazer e nada acontece; nenhuma página nova na Lixeira no fim) e **r45** (parte C: Lixeira com Desfazer/Ctrl+Shift+Z/Ctrl+Y; agora nada acontece em nenhum caminho). A **r44** não precisou mudar: ela não passa pela criação desfeita com conteúdo (o 1G já conferia que o Ctrl+Z na página com conteúdo não apaga; a Lixeira da 2F é pelo 🗑/Del). Cópias antigas: `teste42.antes-rodada4d.mjs`, `teste45.antes-rodada4d.mjs`, `todas.antes-rodada4d.sh`; `rodada4d-tudo.sh` roda tudo
   - [x] Resultado (13/12/2026, ambiente isolado, código final): `todas.sh` r1 a r46 (49 baterias) com 2512 OK, 0 falhas e nenhuma INCOMPLETA (r42: 37, r44: 155, r45: 66, r46: 56; r9: 117); `atu-todas.sh` com o servidor falso: 11 cenários, 130 OK, 0 falhas e nenhuma INCOMPLETA. Uma rodada completa anterior foi interrompida no meio da r34 pelo desligamento do PC (shutdown.exe agendado; não foi falha) e foi refeita inteira. typecheck e lint sem problemas
   - [ ] **Continua pendente (Mateus): a 1.1 está pronta para gerar a versão** (como acima)
+
+- [x] **Documentação — README novo e capturas de tela** (14/12/2026, sem mudança no código do app)
+  - [x] `README.md` reescrito: ícone, selo da Microsoft Store (HTML, link `?mode=direct`), recursos conferidos no código e nos documentos, privacidade, instalação (Store e Releases), tecnologias, estrutura, como rodar a partir do código, testes e qualidade (typecheck, lint e o workflow; sem citar as baterias do ambiente isolado, que não estão no repositório), licença, autor e um resumo em inglês
+  - [x] Capturas novas em `docs/imagens/` (1280x800, pelo CDP, no ambiente isolado com um cofre de demonstração inventado — semente `semear-readme.mjs`, script `capturar-readme.mjs`): `principal-claro.png`, `principal-escuro.png`, `paleta.png` (Ctrl+K com "banco"), `atalhos.png` (F1) e `assistente.png` (modo manual, sem chave). As capturas da Store em `docs/loja/capturas/` (07/12, versão 1.0) ficaram como estavam
+  - [ ] GIF de demonstração: não feito (não há ffmpeg nem outra ferramenta de GIF instalada)
+
+## 🩹 Versão 1.1.1 — correções
+
+- [ ] **Pasta dos registros em instalações novas pela Store**: em PCs que nunca tiveram `%APPDATA%\meu-caderno`, o botão "Abrir a pasta dos registros" pode abrir a pasta errada ou vazia por causa da virtualização do MSIX (o app grava dentro de `Packages\...\LocalCache\Roaming` e o Explorer abre o caminho real). No meu PC, que já tinha a pasta, abriu certo (`C:\Users\Mateus\AppData\Roaming\meu-caderno\registros`). Investigar e corrigir na 1.1.1.
 
 ## 🔜 Versão 1.2 — pendências
 
