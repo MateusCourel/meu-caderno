@@ -69,6 +69,8 @@ export interface AcoesEditor {
   definirCapa: (id: string, capa: Capa | undefined) => void
   abrir: (id: string) => void
   tocar: (id: string) => void
+  /** o documento da página mudou (a cada mudança: só para conferências baratas) */
+  mudou?: (id: string) => void
 }
 
 interface Props {
@@ -312,6 +314,7 @@ function EditorPagina({
 
   const aoMudar = (): void => {
     sujo.current = true
+    acoesRef.current.mudou?.(id)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(
       () =>

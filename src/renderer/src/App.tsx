@@ -26,6 +26,7 @@ import {
   instalarAtalhoRefazer,
   editorAberto,
   instalarCancelarRecorte,
+  tirarDesfazer,
   TEMPO_DESFEITO,
   TEMPO_ERRO,
   TEMPO_MOVIDO
@@ -145,6 +146,22 @@ export default function App(): React.JSX.Element {
     const c = criadaAgora.current
     if (c && (atual !== c.id || vendoLixeira)) criadaAgora.current = null
   }, [atual, vendoLixeira])
+  /* a criação com o aviso "Página criada — Desfazer" que ainda pode ser desfeita pelo aviso e
+     pelo Ctrl+Z na árvore: só enquanto a página continua vazia. Deixou de estar vazia (título,
+     texto, imagem/arquivo, capa, ícone trocado, subpágina): o aviso perde o botão Desfazer e o
+     Ctrl+Z na árvore não vale mais para ela (tirarDesfazer), de vez. Conferido quando o índice
+     muda e quando o editor dela muda (sem ler o disco) */
+  const criacaoNoAviso = useRef<{ id: string; desfazer: DesfazerAviso } | null>(null)
+  const conferirCriacaoNoAviso = useCallback((): void => {
+    const c = criacaoNoAviso.current
+    if (!c) return
+    const meta = indiceRef.current?.paginas[c.id]
+    const ed = editorAberto(c.id)
+    if (meta && !meta.lixeira && paginaVazia(meta, ed ? ed.document : null)) return
+    criacaoNoAviso.current = null
+    tirarDesfazer(c.desfazer)
+  }, [])
+  useEffect(() => conferirCriacaoNoAviso(), [indice, conferirCriacaoNoAviso])
 
   /* ---------- índice (árvore de páginas) ---------- */
   /* grava sempre o índice mais recente; se falhar, avisa na tela, tenta de novo sozinho e repassa o erro */
@@ -373,12 +390,7 @@ export default function App(): React.JSX.Element {
 
   /** Desfazer da Lixeira pela barra lateral: mesmo pai e mesma posição entre os irmãos */
   const voltarDaLixeira = useCallback(
-    (
-      id: string,
-      lugar: { pai: string | null; pos: number },
-      aberta: string | null,
-      aoVoltar?: () => void
-    ): boolean => {
+    (id: string, lugar: { pai: string | null; pos: number }, aberta: string | null): boolean => {
       // já saiu da Lixeira por outro caminho (Restaurar, colar o link): nada a desfazer
       if (!indiceRef.current?.paginas[id]?.lixeira) return false
       alterar((i) => {
@@ -393,7 +405,6 @@ export default function App(): React.JSX.Element {
         irmaos.splice(Math.min(lugar.pos, irmaos.length), 0, id)
       })
       if (aberta && indiceRef.current?.paginas[aberta]) abrir(aberta)
-      aoVoltar?.()
       avisar({ tipo: 'ok', texto: 'Página tirada da Lixeira' }, TEMPO_DESFEITO)
       return true
     },
@@ -401,33 +412,29 @@ export default function App(): React.JSX.Element {
   )
 
   /* Desfazer a criação de uma página (aviso "Página criada — Desfazer", Ctrl+Z com o foco na
-     árvore ou, sem mais nada para desfazer, na própria página): vazia (paginaVazia de util.ts) =
-     apagada de vez pelo mesmo apagarVazia do 🗑, com "📄 Página vazia apagada — Desfazer"; com
-     algo escrito, capa, ícone trocado ou subpáginas = vai para a Lixeira, com Desfazer
-     (`soSeVazia`: aí não faz nada). Volta a página que estava aberta e o foco. O índice é
+     árvore ou, sem mais nada para desfazer, na própria página): só com a página vazia
+     (paginaVazia de util.ts), apagada de vez pelo mesmo apagarVazia do 🗑, com "📄 Página vazia
+     apagada — Desfazer". Com algo escrito, capa, ícone trocado ou subpáginas, nenhum caminho
+     faz nada: desfazer a criação nunca some com uma página em que se escreveu (se não deu para
+     ler o documento, também não). Volta a página que estava aberta e o foco. O índice é
      gravado na hora (nada de página "fantasma" no disco). O Desfazer desse aviso (ou
      Ctrl+Shift+Z / Ctrl+Y com ele na tela: instalarAtalhoRefazer) traz a página de volta no
      mesmo lugar, aberta e com o foco no título, como logo depois de criar; a vazia volta a ser a
      criadaAgora (um novo Ctrl+Z nela desfaz de novo). */
   const desfazerCriacao = useCallback(
-    async function desfazerCriacaoDe(
-      id: string,
-      antes: AntesDeCriar,
-      soSeVazia = false
-    ): Promise<boolean> {
+    async function desfazerCriacaoDe(id: string, antes: AntesDeCriar): Promise<boolean> {
       const p = indiceRef.current?.paginas[id]
       if (!p) return false
       let doc: unknown[] | null
       try {
         doc = await lerDocumento(id)
       } catch {
-        doc = [{ type: 'paragraph', content: '?' }] // não deu para ler: trata como escrita (Lixeira)
+        return false // não deu para ler: trata como escrita (não desfaz)
       }
       const atualP = indiceRef.current?.paginas[id]
-      if (!atualP || atualP.lixeira) return false
-      const vazia = paginaVazia(atualP, doc)
-      if (soSeVazia && !vazia) return false
+      if (!atualP || atualP.lixeira || !paginaVazia(atualP, doc)) return false
       if (criadaAgora.current?.id === id) criadaAgora.current = null
+      if (criacaoNoAviso.current?.id === id) criacaoNoAviso.current = null
       // volta o que estava na tela
       const i0 = indiceRef.current as Indice
       const irmaos = atualP.pai && i0.paginas[atualP.pai] ? i0.paginas[atualP.pai].filhos : i0.raiz
@@ -462,45 +469,22 @@ export default function App(): React.JSX.Element {
         if (pai) setExpandidos((s) => (s.has(pai) ? s : new Set(s).add(pai)))
         abrir(id)
         devolverFoco({ tipo: 'titulo', pagina: id })
-        if (vazia)
-          criadaAgora.current = {
-            id,
-            antes,
-            desfazer: {
-              paginas: [],
-              global: true,
-              arvore: true,
-              executar: () => desfazerCriacaoDe(id, antes)
-            }
-          }
-      }
-      if (vazia) {
-        await apagarVazia({ meta, lugar, aberta: null, doc: doc ?? [], aoVoltar })
-        devolverFoco(antes.foco)
-        return true
-      }
-      alterar((i) => {
-        if (i.paginas[id]) i.paginas[id].lixeira = Date.now()
-      })
-      await salvarIndiceAgora().catch(() => {}) // a falha já aparece na faixa vermelha
-      devolverFoco(antes.foco)
-      avisar(
-        {
-          tipo: 'ok',
-          texto: 'Criação desfeita: a página já tinha conteúdo e foi para a Lixeira',
+        criadaAgora.current = {
+          id,
+          antes,
           desfazer: {
             paginas: [],
             global: true,
-            lixeira: [id],
-            refazer: true,
-            executar: async () => voltarDaLixeira(id, lugar, null, aoVoltar)
+            arvore: true,
+            executar: () => desfazerCriacaoDe(id, antes)
           }
-        },
-        TEMPO_MOVIDO
-      )
+        }
+      }
+      await apagarVazia({ meta, lugar, aberta: null, doc: doc ?? [], aoVoltar })
+      devolverFoco(antes.foco)
       return true
     },
-    [alterar, abrir, salvarIndiceAgora, devolverFoco, apagarVazia, voltarDaLixeira]
+    [abrir, devolverFoco, apagarVazia]
   )
 
   /** cria uma página. `comAviso`: pela barra lateral (＋ Nova página, ＋ de Nova subpágina) ou
@@ -534,6 +518,7 @@ export default function App(): React.JSX.Element {
         executar: () => desfazerCriacao(id, antes)
       }
       criadaAgora.current = { id, antes, desfazer }
+      criacaoNoAviso.current = { id, desfazer }
       avisar({ tipo: 'ok', texto: 'Página criada', desfazer }, TEMPO_MOVIDO)
     },
     [alterar, abrir, desfazerCriacao]
@@ -718,7 +703,11 @@ export default function App(): React.JSX.Element {
     tocar: (id: string) =>
       alterar((i) => {
         if (i.paginas[id]) i.paginas[id].atualizado = Date.now()
-      })
+      }),
+    // texto, imagem ou arquivo na página recém-criada: o aviso dela perde o Desfazer
+    mudou: (id: string) => {
+      if (criacaoNoAviso.current?.id === id) conferirCriacaoNoAviso()
+    }
   }
 
   // Ctrl+Z na origem/destino com o aviso "Movido para… — Desfazer" na tela = Desfazer
@@ -754,7 +743,7 @@ export default function App(): React.JSX.Element {
       e.preventDefault()
       e.stopPropagation()
       criadaAgora.current = null // uma vez só
-      void desfazerAcao(c.desfazer, () => desfazerCriacao(c.id, c.antes, true))
+      void desfazerAcao(c.desfazer, () => desfazerCriacao(c.id, c.antes))
     }
     window.addEventListener('keydown', teclar, true)
     return () => window.removeEventListener('keydown', teclar, true)

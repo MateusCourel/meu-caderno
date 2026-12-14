@@ -762,6 +762,15 @@ function desfazerDaArvore(e: KeyboardEvent): void {
   void desfazerUmaVez(d.executar)
 }
 
+/** essa ação não pode mais ser desfeita (ex.: a página recém-criada deixou de estar vazia): sai
+ *  do Ctrl+Z da árvore e, se o aviso dela está na tela, ele continua até o fim do tempo, só sem
+ *  o botão "Desfazer" (e sem o Ctrl+Z dele) */
+export function tirarDesfazer(d: DesfazerAviso): void {
+  if (ultimaDaArvore === d) ultimaDaArvore = null
+  const a = lojaAviso.ler()
+  if (a?.desfazer === d) lojaAviso.mudar({ ...a, desfazer: undefined })
+}
+
 /** a última ação da árvore não vale mais (ex.: a página foi excluída de vez) */
 export function esquecerDesfazerDaArvore(ids: string[]): void {
   if (ultimaDaArvore?.lixeira?.some((p) => ids.includes(p))) ultimaDaArvore = null
@@ -769,7 +778,8 @@ export function esquecerDesfazerDaArvore(ids: string[]): void {
 
 /** enquanto o aviso com "Desfazer" está na tela, Ctrl+Z no editor da página de origem ou de
  *  destino desfaz o mover (ou a ação do aviso). Aviso "global" (Lixeira pela barra lateral):
- *  Ctrl+Z fora de campos de texto também desfaz. Fora disso, Ctrl+Z normal. */
+ *  Ctrl+Z fora de campos de texto também desfaz. Fora disso, Ctrl+Z normal (com o foco na árvore,
+ *  sem o desfazer nativo: semNativo). */
 export function instalarAtalhoDesfazer(): () => void {
   const teclar = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return
@@ -787,8 +797,25 @@ export function instalarAtalhoDesfazer(): () => void {
     e.stopPropagation()
     void desfazerDoAviso(aviso)
   }
+  /* Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z que ninguém tratou, com o foco na árvore da barra lateral: sem
+     o desfazer/refazer nativo do Chromium, que mexeria no último campo editado (tiraria letras do
+     título da página com o foco na árvore). Só na árvore: com o foco num botão da barra de
+     formatação, o nativo é o que desfaz a mudança no editor. Na bolha: depois dos outros atalhos */
+  const semNativo = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return
+    const k = e.key.toLowerCase()
+    if (k !== 'z' && !(k === 'y' && !e.shiftKey)) return
+    const el = document.activeElement
+    if (!(el instanceof HTMLElement) || !el.closest('.lateral [role="tree"]')) return
+    if (ehCampoDeTexto(el)) return
+    e.preventDefault()
+  }
   window.addEventListener('keydown', teclar, true)
-  return () => window.removeEventListener('keydown', teclar, true)
+  window.addEventListener('keydown', semNativo)
+  return () => {
+    window.removeEventListener('keydown', teclar, true)
+    window.removeEventListener('keydown', semNativo)
+  }
 }
 
 /** com o aviso de criação de página desfeita na tela (desfazer.refazer), Ctrl+Shift+Z e Ctrl+Y
