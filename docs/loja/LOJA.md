@@ -123,11 +123,12 @@ O que há de novo na 1.1
 
 ### Notas da versão 1.1.1 ("O que há de novo")
 
-368 caracteres (limite que se pediu: ~500). [CONFERIR o limite do campo na hora]
+396 caracteres (limite que se pediu: ~500). [CONFERIR o limite do campo na hora]
 
 O que há de novo na 1.1.1
 • Zoom: Ctrl + roda do mouse, Ctrl + e Ctrl − aumentam ou diminuem (de 50% a 200%) e Ctrl 0 volta a 100%. O zoom escolhido fica guardado.
-• Ctrl+Z e Ctrl+Y depois de clicar numa área vazia desfazem e refazem na página aberta, como os botões ↶ ↷.
+• Ctrl+Z e Ctrl+Y funcionam também na barra de formatação e depois de clicar numa área vazia.
+• Tema escuro: barras de rolagem escuras.
 • Correção: "Abrir a pasta dos registros" agora abre a pasta certa na versão da Microsoft Store.
 
 ### Outros campos

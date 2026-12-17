@@ -290,10 +290,16 @@ claro e o escuro.
 ### 16.1 Zoom com Ctrl
 
 - [ ] Ctrl + roda do mouse para cima / para baixo → a janela inteira aumenta / diminui e aparece
-      um aviso pequeno no alto ("110%", "125%"…) que some em ~1,5 s. Nos dois temas.
+      um aviso pequeno embaixo, no meio da página ("110%", "125%"…), que some em ~1,5 s. Nos dois
+      temas.
 - [ ] Ctrl e a tecla **+/=** ao lado do Backspace (com e sem Shift), Ctrl e o **+** do teclado
       numérico → aumenta. Ctrl e **−** (normal e do numérico) → diminui. **Ctrl+0** (e o 0 do
       numérico) → volta a 100%.
+- [ ] Em 50%, 100%, 175% e 200%, o aviso **não** cobre o nome da página, o ↶ ↷, a barra do Ctrl+F
+      nem a barra de rolagem.
+- [ ] Mandar uma página para a Lixeira e mudar o zoom com o aviso "… — Desfazer" na tela → o aviso do
+      zoom aparece acima dele, sem cobrir. O mesmo com 2 blocos selecionados (Ctrl+clique nos ⠿) e a
+      barra "2 blocos selecionados".
 - [ ] Passos: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200%. Não passa de 50% nem de 200% (o
       aviso mostra "50%" / "200%").
 - [ ] Com o cursor no meio de um texto: o zoom muda e o cursor continua no mesmo lugar (nada é
@@ -322,8 +328,16 @@ claro e o escuro.
       (como o ↶); Ctrl+Y → ela volta. Com título ou texto, nada acontece.
 - [ ] Com a **Lixeira** aberta (sem página), clicar numa área vazia e apertar Ctrl+Z / Ctrl+Y → nada
       acontece.
-- [ ] Selecionar um texto, trocar o tipo do bloco pela barra de formatação (ex.: Texto → Título 1)
-      e apertar Ctrl+Z logo depois → o bloco volta ao tipo anterior (como antes).
+- [ ] **Abrir o app e, sem digitar nada**, selecionar um texto, trocar o tipo do bloco pela barra de
+      formatação (Texto → Título 1) e apertar Ctrl+Z logo depois, com a barra ainda na tela → volta a
+      Texto na hora (antes não acontecia nada). **Ctrl+Y** (ou Ctrl+Shift+Z) → Título 1 de novo.
+- [ ] O mesmo com Título 1 → Lista, com o negrito (botão B) e com uma cor do seletor de cor.
+- [ ] Digitar letras no título, depois trocar o tipo de um bloco pela barra e apertar Ctrl+Z → o bloco
+      volta e o título **não** perde letras.
+- [ ] Selecionar um texto, botão de link, digitar um endereço e apertar Ctrl+Z várias vezes dentro do
+      campo → só o campo muda, a página não. Digitar de novo, Enter e Ctrl+Z → o link sai do texto.
+- [ ] Menu do ⠿ › Duplicar e depois Ctrl+Z → a cópia some; ⠿ › Excluir e Ctrl+Z → o bloco volta.
+- [ ] Bloco de código: trocar a linguagem e apertar Ctrl+Z → volta à linguagem anterior.
 
 ### 16.3 Pasta dos registros (só na versão da Store)
 
@@ -335,3 +349,11 @@ claro e o escuro.
 - [ ] **Copiar informações para suporte** continua sem o nome do seu usuário (aparece
       `%USERPROFILE%`) e sem caminhos de pastas.
 - [ ] Na versão do GitHub (instalador ou portátil), o mesmo botão abre a pasta de sempre.
+
+### 16.4 Barras de rolagem no tema escuro
+
+- [ ] Tema **Escuro**: as barras de rolagem da barra lateral (com muitas páginas), da página, das
+      Configurações, do Ctrl+K, do F1 e do menu "/" ficam escuras. Tema **Claro**: claras, como antes.
+- [ ] Tema **Sistema**: trocar o modo claro/escuro do Windows → as barras trocam junto com o app.
+- [ ] No tema escuro, conferir que nada ficou difícil de ler: campos das Configurações (texto e texto
+      de exemplo), caixas de marcar, lista de modelos da IA e lista de tarefas na página.

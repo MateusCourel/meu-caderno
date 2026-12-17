@@ -1,5 +1,8 @@
 /* ===== cores (claro / escuro) ===== */
 :root {
+  /* o que o próprio Chromium desenha (barras de rolagem, caixas de marcar, lista do <select>)
+     segue o tema do app; no escuro, dark (abaixo) */
+  color-scheme: light;
   --bg: #ffffff;
   --lateral: #f7f7f5;
   --texto: #37352f;
@@ -24,6 +27,7 @@
   --procura-atual-borda: #c2410c;
 }
 :root[data-tema='escuro'] {
+  color-scheme: dark;
   --bg: #191919;
   --lateral: #202020;
   --texto: #e3e3e1;
@@ -2274,10 +2278,6 @@ mark {
   white-space: pre;
   overflow: auto;
 }
-:root[data-tema='escuro'] .texto-leitura,
-:root[data-tema='escuro'] .atalhos-lista {
-  color-scheme: dark; /* barras de rolagem escuras */
-}
 .atalhos-lista {
   overflow-y: auto;
   padding-right: 4px;
@@ -2439,9 +2439,6 @@ textarea::placeholder {
   padding: 4px 12px 12px;
   border: 1px solid var(--borda);
   border-radius: 8px;
-}
-:root[data-tema='escuro'] .lic-corpo {
-  color-scheme: dark; /* barras de rolagem escuras */
 }
 .painel .lic-corpo:focus-visible {
   outline: 2px solid var(--destaque);
@@ -2660,10 +2657,6 @@ textarea::placeholder {
   border-radius: 8px;
   background: var(--lateral);
 }
-:root[data-tema='escuro'] .rp-previa,
-:root[data-tema='escuro'] .rp-paginas {
-  color-scheme: dark;
-}
 .rp-previa p,
 .rp-previa pre {
   margin: 0 0 4px;
@@ -2719,10 +2712,11 @@ textarea::placeholder {
   }
 }
 
-/* ---------- zoom da janela (AvisoZoom.tsx): "110%" pequeno no alto, ao centro ---------- */
+/* ---------- zoom da janela (AvisoZoom.tsx): "110%" pequeno embaixo, ao centro da área da página.
+   O left e o bottom certos vêm do componente (sobe se houver outro aviso embaixo) ---------- */
 .aviso-zoom-lugar {
   position: fixed;
-  top: 12px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20000; /* por cima de tudo, mas não recebe cliques nem foco */

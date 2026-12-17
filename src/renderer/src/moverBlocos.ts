@@ -799,8 +799,8 @@ export function instalarAtalhoDesfazer(): () => void {
   }
   /* Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z que ninguém tratou, com o foco na árvore da barra lateral: sem
      o desfazer/refazer nativo do Chromium, que mexeria no último campo editado (tiraria letras do
-     título da página com o foco na árvore). Só na árvore: com o foco num botão da barra de
-     formatação, o nativo é o que desfaz a mudança no editor. Na bolha: depois dos outros atalhos */
+     título da página com o foco na árvore). Só na árvore: no corpo da janela e nos controles do
+     editor (barra de formatação...), quem trata é o App.tsx. Na bolha: depois dos outros atalhos */
   const semNativo = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return
     const k = e.key.toLowerCase()

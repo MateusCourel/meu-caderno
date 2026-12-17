@@ -14,7 +14,13 @@ import Paleta from './Paleta'
 import PainelAtalhos from './PainelAtalhos'
 import RestaurarPagina from './RestaurarPagina'
 import { PAINEIS_POR_CIMA } from './atalhos'
-import { desfazerNaPagina, refazerNaPagina } from './historico'
+import {
+  anotarCampoDigitado,
+  desfazerEhDaPagina,
+  desfazerNaPagina,
+  refazerNaPagina,
+  segurarNativoNoCampo
+} from './historico'
 import { AvisoMovido, JanelaMoverPara } from './MoverPara'
 import {
   avisar,
@@ -749,14 +755,16 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', teclar, true)
     return () => window.removeEventListener('keydown', teclar, true)
   }, [desfazerCriacao])
-  /* Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z com o foco fora de qualquer campo (no corpo da janela, depois
-     de um clique numa área vazia): agem no histórico da página aberta, como os botões ↶ ↷
-     (historico.ts; com o aviso "… — Desfazer" da página na tela, ↶ desfaz a ação dele). Antes
-     caíam no desfazer nativo do Chromium, que mexia no último campo editado sem o foco nele.
+  /* Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z com o foco fora de qualquer campo de texto: no corpo da janela
+     (clique numa área vazia) ou num controle do editor (barra de formatação, seletor de cor, menu
+     do ⠿, linguagem do código; historico.ts, desfazerEhDaPagina). Agem no histórico da página
+     aberta, como os botões ↶ ↷ (com o aviso "… — Desfazer" da página na tela, ↶ desfaz a ação
+     dele). Antes caíam no desfazer nativo do Chromium, que só conhece o que foi DIGITADO: sem
+     nada digitado, não fazia nada (trocar o tipo do bloco pela barra e apertar Ctrl+Z); com o
+     título digitado por último, tirava letras dele.
      Na bolha, depois de todos os outros (aviso global da Lixeira, criação desfeita, árvore): só
-     o que ninguém tratou. Só com o foco no corpo: num botão (barra de formatação: o nativo é o
-     que desfaz a troca de tipo do bloco), na árvore (semNativo) ou num campo, nada muda. Com um
-     painel por cima, nada muda. Sem página aberta (Lixeira, cofre vazio): nada acontece. */
+     o que ninguém tratou. Na árvore (semNativo) ou num campo de texto, nada muda. Com um painel
+     por cima, nada muda. Sem página aberta (Lixeira, cofre vazio): nada acontece. */
   useEffect(() => {
     const teclar = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return
@@ -764,8 +772,7 @@ export default function App(): React.JSX.Element {
       const desfazer = k === 'z' && !e.shiftKey
       const refazer = (k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey)
       if (!desfazer && !refazer) return
-      const el = document.activeElement
-      if (el && el !== document.body && el !== document.documentElement) return
+      if (!desfazerEhDaPagina(document.activeElement)) return
       if (document.querySelector(PAINEIS_POR_CIMA)) return
       e.preventDefault() // nunca o nativo (mexeria no último campo editado)
       const tela = telaRef.current
@@ -775,7 +782,13 @@ export default function App(): React.JSX.Element {
       else refazerNaPagina(ed)
     }
     window.addEventListener('keydown', teclar)
-    return () => window.removeEventListener('keydown', teclar)
+    window.addEventListener('input', anotarCampoDigitado, true)
+    window.addEventListener('beforeinput', segurarNativoNoCampo, true)
+    return () => {
+      window.removeEventListener('keydown', teclar)
+      window.removeEventListener('input', anotarCampoDigitado, true)
+      window.removeEventListener('beforeinput', segurarNativoNoCampo, true)
+    }
   }, [])
   // outro copiar/recortar cancela o recorte de texto de uma subpágina (ela vai para a Lixeira)
   useEffect(() => instalarCancelarRecorte(), [])

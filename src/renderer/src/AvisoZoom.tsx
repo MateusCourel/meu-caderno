@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /* =========================================================
    ZOOM DA JANELA (1.1.1): Ctrl + roda do mouse e o aviso "110%"
@@ -8,16 +8,38 @@ import { useEffect, useRef, useState } from 'react'
    - Teclas (Ctrl + = / + / - / 0) são tratadas só no processo principal (before-input-event)
    - O aviso é um role="status" que não recebe foco nem cliques (pointer-events: none): não
      tira o cursor do editor nem do título. Some sozinho ~1,5 s depois da última mudança
+   - Lugar: embaixo, ao centro da área da página, 24 px acima da borda (no alto ele cobria o nome
+     da página e o ↶ ↷). O aviso "… — Desfazer" (canto de baixo) e a barra dos blocos selecionados
+     também ficam embaixo: se um deles ocupa esse lugar, o aviso do zoom sobe para cima dele
    ========================================================= */
 
 /** quanto da roda (somado) vale um passo: um "dente" do mouse é ~100; o touchpad manda vários
  *  pedaços pequenos, que somados viram um passo de cada vez */
 const DELTA_POR_PASSO = 50
 const TEMPO_AVISO = 1500
+/** distância da borda de baixo e folga para o que já está embaixo */
+const MARGEM = 24
+const FOLGA = 10
+const EMBAIXO = '.aviso-mover, .aviso-atualizacao, .barra-selecao'
+
+/** onde o aviso cabe sem cobrir o que está embaixo. offsetTop: o lugar final dos outros, sem o
+ *  deslize da animação de entrada */
+function lugarDoAviso(largura: number): { left: number; bottom: number } {
+  const area = document.querySelector('.principal')?.getBoundingClientRect()
+  const left = area ? area.left + area.width / 2 : window.innerWidth / 2
+  let bottom = MARGEM
+  for (const el of document.querySelectorAll<HTMLElement>(EMBAIXO)) {
+    const r = el.getBoundingClientRect()
+    if (r.right + FOLGA > left - largura / 2 && r.left - FOLGA < left + largura / 2)
+      bottom = Math.max(bottom, window.innerHeight - el.offsetTop + FOLGA)
+  }
+  return { left, bottom }
+}
 
 export default function AvisoZoom(): React.JSX.Element | null {
   const [valor, setValor] = useState<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const caixa = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let soma = 0
@@ -51,8 +73,27 @@ export default function AvisoZoom(): React.JSX.Element | null {
     }
   }, [])
 
+  // enquanto aparece, acompanha o tamanho da janela (muda logo depois do zoom) e os avisos e a
+  // barra que entram ou saem de baixo
+  const visivel = valor !== null
+  useLayoutEffect(() => {
+    if (!visivel) return
+    let quadro = 0
+    const seguir = (): void => {
+      const c = caixa.current
+      if (c) {
+        const { left, bottom } = lugarDoAviso(c.offsetWidth)
+        c.style.left = left + 'px'
+        c.style.bottom = bottom + 'px'
+      }
+      quadro = requestAnimationFrame(seguir)
+    }
+    seguir()
+    return () => cancelAnimationFrame(quadro)
+  }, [visivel])
+
   return (
-    <div className="aviso-zoom-lugar" role="status" aria-live="polite">
+    <div ref={caixa} className="aviso-zoom-lugar" role="status" aria-live="polite">
       {valor !== null && (
         <div className="aviso-zoom">
           <span className="aviso-zoom-leitor">Zoom: </span>
