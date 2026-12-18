@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GradeEmojis } from './SeletorEmoji'
-import { corDoTextoExterna, EMOJI_PADRAO, FUNDOS_DESTAQUE } from './destaqueBase'
+import { coresDoDestaque, EMOJI_PADRAO } from './destaqueBase'
 
 /* =========================================================
    Peças visuais do bloco Destaque (o bloco em si está em destaque.ts)
@@ -166,12 +166,13 @@ export function Destaque({ block, editor, contentRef }: PropsDestaque): React.JS
 /** fora do editor: citação com fundo e o emoji no começo (Markdown: "> 💡 texto") */
 export function DestaqueExterno({ block, contentRef }: PropsDestaque): React.JSX.Element {
   const p = block.props
+  const cores = coresDoDestaque(p.backgroundColor, p.textColor)
   return (
     <blockquote
       data-destaque=""
       style={{
-        background: FUNDOS_DESTAQUE[p.backgroundColor ?? 'default'] ?? FUNDOS_DESTAQUE.default,
-        color: corDoTextoExterna(p.textColor),
+        background: cores.fundo,
+        color: cores.texto,
         border: 'none',
         borderRadius: 6,
         padding: '12px 14px',

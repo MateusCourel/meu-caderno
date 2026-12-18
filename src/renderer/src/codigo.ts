@@ -1,4 +1,9 @@
-import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from '@blocknote/core'
+import {
+  BlockNoteSchema,
+  createCodeBlockSpec,
+  defaultBlockSpecs,
+  defaultStyleSpecs
+} from '@blocknote/core'
 import type { BlockNoteEditor } from '@blocknote/core'
 import { codeBlockOptions, syntaxHighlighter } from '@blocknote/code-block'
 import { abrirMenuLinguagem, fecharMenuLinguagem } from './menuLinguagem'
@@ -6,6 +11,7 @@ import { blocoDivisor } from './divisor'
 import { criarBlocoDestaque } from './destaque'
 import { criarBlocoPagina } from './pagina'
 import { blocoImagem } from './imagemIndisponivel'
+import { estiloFundo } from './coresFundo'
 import type { OpcaoLinguagem } from './menuLinguagem'
 
 /* =========================================================
@@ -253,7 +259,11 @@ removerAtalhosCtrlAlt(blocos)
 
 /* schema do editor: blocos padrão + bloco de código com cores + Destaque + Página, sem atalhos
    Ctrl+Alt. Só ACRESCENTA tipos: páginas antigas (sem "callout"/"pagina") abrem iguais. */
-export const schema = BlockNoteSchema.create({ blockSpecs: blocos })
+export const schema = BlockNoteSchema.create({
+  blockSpecs: blocos,
+  // fundo forte do texto fora do editor (coresFundo.ts); no editor, igual ao do BlockNote
+  styleSpecs: { ...defaultStyleSpecs, backgroundColor: estiloFundo }
+})
 
 /* itens do menu "/" que mostravam a dica de um atalho Ctrl+Alt (agora desativado) */
 export const ITENS_SEM_DICA = new Set([

@@ -131,6 +131,16 @@ O que há de novo na 1.1.1
 • Tema escuro: barras de rolagem escuras.
 • Correção: "Abrir a pasta dos registros" agora abre a pasta certa na versão da Microsoft Store.
 
+### Notas da versão 1.2 ("O que há de novo") — RASCUNHO
+
+369 caracteres (limite que se pediu: ~500). Só a rodada 1; completar com o que entrar nas próximas
+rodadas. [CONFERIR o limite do campo na hora]
+
+O que há de novo na 1.2
+• Fundo forte: além dos fundos claros, o seletor de cor tem agora 9 cores de fundo mais vivas, para texto, blocos e destaques. A cor da letra se ajusta para continuar fácil de ler.
+• Links: passe o mouse num link e veja o endereço antes de abrir.
+• Procurar na página (Ctrl+F): a barra cabe na janela também com o zoom alto ou a janela estreita.
+
 ### Outros campos
 
 | Campo | Sugestão |

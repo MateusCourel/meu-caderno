@@ -6,6 +6,7 @@ import {
   ExternalHyperlink,
   HeadingLevel,
   type IBaseParagraphStyleOptions,
+  type IShadingAttributesProperties,
   ImageRun,
   LevelFormat,
   Packer,
@@ -18,7 +19,8 @@ import {
   WidthType
 } from 'docx'
 
-import { corDoTextoExterna, EMOJI_PADRAO, FUNDOS_DESTAQUE } from './destaqueBase'
+import { coresDoDestaque, EMOJI_PADRAO } from './destaqueBase'
+import { acertarTextoNosFortes, fundoForte, TEXTO_EXTERNO } from './coresFundo'
 import { lerIndice, linkDoArquivo, situacaoDaPagina } from './subpaginas'
 import { ATRIBUTO_INDISPONIVEL } from './imagemIndisponivel'
 
@@ -56,10 +58,14 @@ function textoInline(conteudo: Inline): string {
     .join('')
 }
 
-function celulas(bloco: Block): Inline[][] {
+function celulas(bloco: Block): { conteudo: Inline; fundo?: string }[][] {
   const rows = (bloco.content as Inline)?.rows ?? []
   return rows.map((r: Inline) =>
-    (r.cells ?? []).map((c: Inline) => (c?.type === 'tableCell' ? c.content : c))
+    (r.cells ?? []).map((c: Inline) =>
+      c?.type === 'tableCell'
+        ? { conteudo: c.content, fundo: c.props?.backgroundColor }
+        : { conteudo: c }
+    )
   )
 }
 
@@ -79,7 +85,7 @@ const CSS = `
   @page { size: A4; }
   @media print { article { padding: 0; max-width: none; } }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Segoe UI', Inter, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #2b2b2b; }
+  body { margin: 0; font-family: 'Segoe UI', Inter, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: ${TEXTO_EXTERNO}; }
   article { max-width: 780px; margin: 0 auto; padding: 32px 24px; }
   h1.titulo { font-size: 34px; margin: 0 0 18px; line-height: 1.2; }
   h1, h2, h3, h4 { line-height: 1.3; break-after: avoid; }
@@ -97,6 +103,8 @@ const CSS = `
   table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
   th, td { border: 1px solid #d9d9d6; padding: 6px 10px; text-align: left; vertical-align: top; }
   a { color: #1f6fd1; }
+  [data-forte] a { color: inherit; }
+  [data-forte] code { color: ${TEXTO_EXTERNO}; }
   p.arquivo { margin: 6px 0; }
   ul, ol { padding-left: 26px; }
   li input[type=checkbox] { margin-right: 6px; }
@@ -156,6 +164,7 @@ async function documentoHtml(
     aviso.textContent = '🖼 Imagem indisponível'
     img.replaceWith(aviso)
   })
+  acertarTextoNosFortes(dom.body)
   const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')
   // o arquivo exportado (e a janela que gera o PDF) não roda script nenhum: só o estilo da
@@ -186,7 +195,8 @@ function textoSimples(blocos: Block[], nivel = 0, saida: string[] = []): string[
     numero = b.type === 'numberedListItem' ? numero + 1 : 0
     const props = b.props as Inline
     if (b.type === 'table') {
-      for (const linha of celulas(b)) saida.push(recuo + linha.map(textoInline).join(' | '))
+      for (const linha of celulas(b))
+        saida.push(recuo + linha.map((c) => textoInline(c.conteudo)).join(' | '))
     } else if (b.type === 'divider') {
       saida.push(recuo + '-'.repeat(40))
     } else if (b.type === 'pagina') {
@@ -253,10 +263,22 @@ async function imagemParaPng(
   }
 }
 
-function runs(
-  conteudo: Inline,
-  extra: { code?: boolean; cor?: string } = {}
-): (TextRun | ExternalHyperlink)[] {
+/** cores em vigor num trecho do .docx (sem o "#"). `forte`: em cima de um fundo forte (o texto tem
+ *  que ser `cor`, até nos links); `fundo`: fundo a pôr nos parágrafos (numa caixa de destaque quem
+ *  pinta é a célula) */
+interface Tinta {
+  cor?: string
+  forte?: boolean
+  fundo?: string
+}
+const semCerquilha = (cor: string): string => cor.slice(1).toUpperCase()
+const sombra = (fundo: string): IShadingAttributesProperties => ({
+  type: ShadingType.CLEAR,
+  color: 'auto',
+  fill: fundo
+})
+
+function runs(conteudo: Inline, extra: Tinta = {}): (TextRun | ExternalHyperlink)[] {
   if (!conteudo) return []
   if (typeof conteudo === 'string')
     return [new TextRun({ text: semObjeto(conteudo), color: extra.cor })]
@@ -266,13 +288,20 @@ function runs(
       saida.push(
         new ExternalHyperlink({
           link: c.href,
-          children: [new TextRun({ text: textoInline(c.content), style: 'Hyperlink' })]
+          children: [
+            new TextRun({
+              text: textoInline(c.content),
+              style: 'Hyperlink',
+              color: extra.forte ? extra.cor : undefined
+            })
+          ]
         })
       )
       continue
     }
     const s = c.styles ?? {}
-    const codigo = s.code || extra.code
+    // só o fundo FORTE do texto vai para o Word (o claro nunca foi)
+    const marca = fundoForte(s.backgroundColor)
     saida.push(
       new TextRun({
         text: semObjeto(String(c.text ?? '')),
@@ -282,9 +311,13 @@ function runs(
         italics: s.italic ? true : undefined,
         strike: s.strike ? true : undefined,
         underline: s.underline ? {} : undefined,
-        color: extra.cor,
-        font: codigo ? 'Consolas' : undefined,
-        shading: s.code ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F1EF' } : undefined
+        color: marca
+          ? semCerquilha(marca.texto)
+          : s.code && extra.forte
+            ? semCerquilha(TEXTO_EXTERNO) // o código tem o próprio fundo claro
+            : extra.cor,
+        font: s.code ? 'Consolas' : undefined,
+        shading: marca ? sombra(semCerquilha(marca.fundo)) : s.code ? sombra('F1F1EF') : undefined
       })
     )
   }
@@ -335,18 +368,25 @@ const TABELA_SEM_BORDAS = {
   insideVertical: SEM_BORDA
 }
 
-/** `cor`: cor do texto herdada de um destaque (os filhos dele usam a mesma cor, como no app) */
+/** `herdada`: cores que vêm do bloco de cima (os filhos de um destaque usam a cor dele, e os de um
+ *  bloco com fundo forte ficam no mesmo fundo, como no app) */
 async function paragrafosDocx(
   blocos: Block[],
   nivel: number,
   estado: { lista: number },
-  cor?: string
+  herdada: Tinta = {}
 ): Promise<(Paragraph | Table)[]> {
   const saida: (Paragraph | Table)[] = []
   let anterior = ''
   for (const b of blocos) {
     const props = b.props as Inline
     const recuo = nivel ? { left: 720 * nivel } : undefined
+    const forte = b.type === 'callout' ? undefined : fundoForte(props?.backgroundColor)
+    const tinta: Tinta = forte
+      ? { cor: semCerquilha(forte.texto), forte: true, fundo: semCerquilha(forte.fundo) }
+      : herdada
+    const { cor } = tinta
+    const shading = tinta.fundo ? sombra(tinta.fundo) : undefined
 
     if (b.type === 'numberedListItem' && anterior !== 'numberedListItem') estado.lista++ // nova lista recomeça do 1
     anterior = b.type
@@ -355,7 +395,11 @@ async function paragrafosDocx(
       case 'heading': {
         const n = Math.min(6, Math.max(1, Number(props?.level) || 1))
         saida.push(
-          new Paragraph({ heading: NIVEIS_TITULO[n - 1], children: runs(b.content, { cor }) })
+          new Paragraph({
+            heading: NIVEIS_TITULO[n - 1],
+            shading,
+            children: runs(b.content, tinta)
+          })
         )
         break
       }
@@ -363,7 +407,8 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             bullet: { level: Math.min(nivel, 8) },
-            children: runs(b.content, { cor })
+            shading,
+            children: runs(b.content, tinta)
           })
         )
         break
@@ -371,7 +416,8 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             numbering: { reference: 'numeros', level: Math.min(nivel, 8), instance: estado.lista },
-            children: runs(b.content, { cor })
+            shading,
+            children: runs(b.content, tinta)
           })
         )
         break
@@ -379,9 +425,10 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             indent: recuo,
+            shading,
             children: [
               new TextRun({ text: props?.checked ? '☑ ' : '☐ ', color: cor }),
-              ...runs(b.content, { cor })
+              ...runs(b.content, tinta)
             ]
           })
         )
@@ -390,8 +437,9 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             indent: { left: 360 + 720 * nivel },
+            shading,
             border: { left: { style: BorderStyle.SINGLE, size: 12, color: 'BBBBBB', space: 8 } },
-            children: runs(b.content, { cor })
+            children: runs(b.content, tinta)
           })
         )
         break
@@ -401,6 +449,7 @@ async function paragrafosDocx(
           new Paragraph({
             indent: recuo,
             spacing: { before: 120, after: 240 },
+            shading,
             border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'D9D9D6', space: 1 } },
             children: []
           })
@@ -411,20 +460,22 @@ async function paragrafosDocx(
         // visíveis, com o destaque e os FILHOS dentro. Parágrafos separados com fundo/borda só
         // formam uma caixa contínua no Word se tiverem o mesmo recuo — e os filhos são
         // recuados; a célula mantém o fundo contínuo com qualquer recuo, lista ou tabela dentro.
-        const fundo = (FUNDOS_DESTAQUE[props?.backgroundColor] ?? FUNDOS_DESTAQUE.default)
-          .slice(1)
-          .toUpperCase()
-        // a cor do texto do destaque vale para os filhos (como no app)
-        const corDestaque = corDoTextoExterna(props?.textColor)?.slice(1) ?? cor
+        const cores = coresDoDestaque(props?.backgroundColor, props?.textColor)
+        // a cor do texto do destaque vale para os filhos (como no app); a de um fundo forte em
+        // volta não entra aqui (a caixa tem o próprio fundo)
+        const dentroDela: Tinta = {
+          cor: cores.texto ? semCerquilha(cores.texto) : herdada.forte ? undefined : herdada.cor,
+          forte: cores.forte
+        }
         const dentro: (Paragraph | Table)[] = [
           new Paragraph({
             children: [
               // UM espaço depois do emoji (com dois o Word marca "espaço duplo")
               new TextRun({ text: (props?.emoji || EMOJI_PADRAO) + ' ' }),
-              ...runs(b.content, { cor: corDestaque })
+              ...runs(b.content, dentroDela)
             ]
           }),
-          ...(await paragrafosDocx(b.children ?? [], 1, estado, corDestaque))
+          ...(await paragrafosDocx(b.children ?? [], 1, estado, dentroDela))
         ]
         saida.push(
           new Table({
@@ -435,7 +486,7 @@ async function paragrafosDocx(
               new TableRow({
                 children: [
                   new TableCell({
-                    shading: { type: ShadingType.CLEAR, color: 'auto', fill: fundo },
+                    shading: sombra(semCerquilha(cores.fundo)),
                     margins: { top: 140, bottom: 140, left: 180, right: 180 },
                     children: dentro
                   })
@@ -454,7 +505,7 @@ async function paragrafosDocx(
           saida.push(
             new Paragraph({
               indent: recuo,
-              shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F5F5F4' },
+              shading: sombra('F5F5F4'),
               spacing: { before: 0, after: 0 },
               children: [new TextRun({ text: linha || ' ', font: 'Consolas', size: 19 })]
             })
@@ -472,19 +523,32 @@ async function paragrafosDocx(
                 (linha, i) =>
                   new TableRow({
                     tableHeader: i === 0,
-                    children: linha.map(
-                      (cel) =>
-                        new TableCell({
-                          children: [
-                            new Paragraph({
-                              children:
-                                i === 0
-                                  ? [new TextRun({ text: textoInline(cel), bold: true })]
-                                  : runs(cel)
-                            })
-                          ]
-                        })
-                    )
+                    children: linha.map((cel) => {
+                      const c = fundoForte(cel.fundo)
+                      // célula com fundo forte, ou tabela dentro de um bloco com fundo forte
+                      const t: Tinta = c
+                        ? { cor: semCerquilha(c.texto), forte: true, fundo: semCerquilha(c.fundo) }
+                        : tinta.forte
+                          ? tinta
+                          : {}
+                      return new TableCell({
+                        shading: t.fundo ? sombra(t.fundo) : undefined,
+                        children: [
+                          new Paragraph({
+                            children:
+                              i === 0
+                                ? [
+                                    new TextRun({
+                                      text: textoInline(cel.conteudo),
+                                      bold: true,
+                                      color: t.cor
+                                    })
+                                  ]
+                                : runs(cel.conteudo, t)
+                          })
+                        ]
+                      })
+                    })
                   })
               )
             })
@@ -513,7 +577,10 @@ async function paragrafosDocx(
           saida.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [new TextRun({ text: String(props.caption), italics: true, size: 18 })]
+              shading,
+              children: [
+                new TextRun({ text: String(props.caption), italics: true, size: 18, color: cor })
+              ]
             })
           )
         }
@@ -524,6 +591,7 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             indent: recuo,
+            shading,
             children: [new TextRun({ text: textoDaSubpagina(b), underline: {}, color: cor })]
           })
         )
@@ -534,18 +602,23 @@ async function paragrafosDocx(
         saida.push(
           new Paragraph({
             indent: recuo,
+            shading,
             children: [
-              new TextRun({ text: `[arquivo: ${props?.name || props?.url || ''}]`, italics: true })
+              new TextRun({
+                text: `[arquivo: ${props?.name || props?.url || ''}]`,
+                italics: true,
+                color: cor
+              })
             ]
           })
         )
         break
       default:
-        saida.push(new Paragraph({ indent: recuo, children: runs(b.content, { cor }) }))
+        saida.push(new Paragraph({ indent: recuo, shading, children: runs(b.content, tinta) }))
     }
 
     if (b.children?.length)
-      saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado, cor)))
+      saida.push(...(await paragrafosDocx(b.children, nivel + 1, estado, tinta)))
   }
   return saida
 }

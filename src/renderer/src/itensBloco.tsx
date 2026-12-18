@@ -3,15 +3,16 @@ import type { Block, BlockNoteEditor } from '@blocknote/core'
 import {
   getDefaultReactSlashMenuItems,
   useBlockNoteEditor,
-  useComponentsContext,
-  useDictionary
+  useComponentsContext
 } from '@blocknote/react'
-import { aceitaCor, aplicarCor, CORES, ehDoTipo, opcoesComIcone, transformar } from './acoesBloco'
+import { aceitaCor, aplicarCor, ehDoTipo, opcoesComIcone, transformar } from './acoesBloco'
 import type { TipoCor } from './acoesBloco'
 import { acaoConverterEmCodigo, textoDoBloco } from './converterEmCodigo'
 import { podeVirarPagina, transformarEmPagina } from './acoesPagina'
 import { IconePagina } from './blocoPagina'
 import { manterSelecao, selecaoEspalhada } from './selecaoBlocos'
+import { ListaCores } from './SeletorCor'
+import type { CorAtual } from './SeletorCor'
 import { motivoSemImagem, transformarEmImagem } from './transformarEmImagem'
 
 /* =========================================================
@@ -76,64 +77,24 @@ export function IconeImagem({ size = 16 }: { size?: number }): React.JSX.Element
   return isValidElement<{ size?: number }>(icone) ? cloneElement(icone, { size }) : null
 }
 
-/* ---------- cores (texto e fundo), com as amostras do BlockNote ---------- */
+/* ---------- cores (texto, fundo e fundo forte): SeletorCor.tsx ---------- */
 
-/** amostra "A" colorida, igual à do menu de cores do BlockNote */
-function Amostra({ tipo, cor }: { tipo: TipoCor; cor: string }): React.JSX.Element {
-  return (
-    <div
-      className="bn-color-icon"
-      data-text-color={tipo === 'textColor' ? cor : 'default'}
-      data-background-color={tipo === 'backgroundColor' ? cor : 'default'}
-      style={{
-        pointerEvents: 'none',
-        fontSize: 13.5,
-        height: 18,
-        lineHeight: '18px',
-        width: 18,
-        textAlign: 'center'
-      }}
-    >
-      A
-    </div>
-  )
-}
-
-/** itens "Cor do texto" e "Cor de fundo" (os que algum dos blocos aceita). A cor marcada é a
+/** itens "Texto", "Fundo" e "Fundo forte" (os que algum dos blocos aceita). A cor marcada é a
  *  que TODOS os blocos que aceitam já têm. Pinta todos num passo do Ctrl+Z. */
 export function ItensCor({ blocos }: { blocos: Bloco[] }): React.JSX.Element {
-  const M = useComponentsContext()!.Generic.Menu
   const editor = useBlockNoteEditor<any, any, any>() as Editor
-  const dic = useDictionary()
-  const grupo = (tipo: TipoCor, titulo: string): React.JSX.Element | null => {
+  const cor = (tipo: TipoCor): CorAtual | undefined => {
     const aceitam = blocos.filter((b) => aceitaCor(b, tipo))
-    if (!aceitam.length) return null
-    const atual = aceitam.every((b) => b.props[tipo] === aceitam[0].props[tipo])
-      ? String(aceitam[0].props[tipo] ?? 'default')
-      : null
-    return (
-      <>
-        <M.Label>{titulo}</M.Label>
-        {CORES.map((cor) => (
-          <M.Item
-            key={tipo + cor}
-            className="bn-menu-item"
-            icon={<Amostra tipo={tipo} cor={cor} />}
-            checked={atual === cor}
-            onClick={() => manterSelecao(editor, () => aplicarCor(editor, blocos, tipo, cor))}
-          >
-            {dic.color_picker.colors[cor]}
-          </M.Item>
-        ))}
-      </>
-    )
+    if (!aceitam.length) return undefined
+    const primeira = aceitam[0].props[tipo]
+    return {
+      atual: aceitam.every((b) => b.props[tipo] === primeira)
+        ? String(primeira ?? 'default')
+        : null,
+      escolher: (c) => manterSelecao(editor, () => aplicarCor(editor, blocos, tipo, c))
+    }
   }
-  return (
-    <>
-      {grupo('textColor', dic.color_picker.text_title)}
-      {grupo('backgroundColor', dic.color_picker.background_title)}
-    </>
-  )
+  return <ListaCores texto={cor('textColor')} fundo={cor('backgroundColor')} />
 }
 
 /* ---------- Transformar em ---------- */

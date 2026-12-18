@@ -41,6 +41,8 @@ import SeletorTipoBloco from './SeletorTipoBloco'
 import BotaoSalvarComo from './BotaoSalvarComo'
 import MenuBloco from './MenuBloco'
 import BarraSelecao from './BarraSelecao'
+import BarraLink from './BarraLink'
+import { BotaoCor } from './SeletorCor'
 import { duplicarBlocos } from './acoesBloco'
 import {
   assinarSelecao,
@@ -449,10 +451,13 @@ function EditorPagina({
           formattingToolbar={false}
           slashMenu={false}
           sideMenu={false}
+          linkToolbar={false}
         >
           {/* ⠿ e + do BlockNote, com o nosso menu (Transformar em, Duplicar, Copiar, Cores, Excluir) */}
           <SideMenuController sideMenu={MenuLateral} />
           <FormattingToolbarController formattingToolbar={BarraFormatacao} />
+          {/* barrinha do link, com o endereço (BarraLink.tsx) */}
+          <BarraLink />
           {/* 2 ou mais blocos selecionados: barra flutuante com as ações para todos */}
           <BarraSelecao />
           {/* menu "/": títulos 1–4 e expansíveis 1–4 (menuBarra.ts), busca sem acento, sem dicas Ctrl+Alt */}
@@ -540,11 +545,14 @@ function BarraFormatacao(): React.JSX.Element | null {
   const assinar = useCallback((o: () => void) => assinarSelecao(editor, o), [editor])
   const comBlocos = useSyncExternalStore(assinar, () => haSelecaoDeBlocos(editor))
   // o seletor "Parágrafo ▾" padrão vira o nosso, com a opção "Código"; o ⬇ vira "Salvar como…"
+  // e o "A" ganha os fundos fortes (SeletorCor.tsx)
   const itens = getFormattingToolbarItems().map((i) =>
     i.key === 'blockTypeSelect' ? (
       <SeletorTipoBloco key="blockTypeSelect" />
     ) : i.key === 'fileDownloadButton' ? (
       <BotaoSalvarComo key="fileDownloadButton" />
+    ) : i.key === 'colorStyleButton' ? (
+      <BotaoCor key="colorStyleButton" />
     ) : (
       i
     )

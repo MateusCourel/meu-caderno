@@ -1853,6 +1853,440 @@ mark {
 .bn-editor .bn-block:has(> .node-callout > .bn-block-content) > .bn-block-group {
   margin-left: 32px;
 }
+
+/* ===== Cores de fundo FORTES (1.2): "red-forte" etc. (coresFundo.ts) =====
+   Ao lado das claras de cima, que não mudam. Valem para o marca-texto, o fundo do bloco, o
+   Destaque, a célula de tabela e as amostras do seletor.
+   - Texto em cima: branco, ou quase preto no laranja e no amarelo; de 4,8:1 a 11,5:1 nos dois
+     temas, com qualquer cor de texto escolhida (ela continua guardada, só não aparece aqui).
+   - O elemento pintado redefine as variáveis usadas dentro dele (--texto-forte, --sutil...). Um
+     fundo claro dentro de um forte devolve as do tema (--tema-*).
+   Os tons do tema claro são os mesmos do HTML/PDF/Word (coresFundo.ts). */
+.bn-root {
+  --forte-gray: #696864;
+  --forte-brown: #8a5a3b;
+  --forte-red: #cb3434;
+  --forte-orange: #f28c38;
+  --forte-yellow: #f8cf40;
+  --forte-green: #2b7d4d;
+  --forte-blue: #1f6fc0;
+  --forte-purple: #7a48b8;
+  --forte-pink: #c4307c;
+  --tema-editor-texto: var(--bn-colors-editor-text);
+  --tema-editor-hover: var(--bn-colors-hovered-background);
+  --tema-texto: var(--texto);
+  --tema-sutil: var(--sutil);
+  --tema-borda: var(--borda);
+  --tema-hover: var(--hover);
+  --tema-divisor: var(--linha-divisor);
+}
+.bn-root[data-color-scheme='dark'] {
+  --forte-gray: #6f6e6a;
+  --forte-brown: #8f5f40;
+  --forte-red: #c93a3a;
+  --forte-orange: #e08234;
+  --forte-yellow: #e3b934;
+  --forte-green: #2f7f51;
+  --forte-blue: #2a74bf;
+  --forte-purple: #8052bd;
+  --forte-pink: #bf3a7d;
+}
+/* qual fundo: texto marcado, bloco (o .bn-block pinta bloco e filhos), destaque, célula, amostra */
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='gray-forte'],
+    .bn-color-icon[data-background-color='gray-forte'],
+    :is(td, th)[data-background-color='gray-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='gray-forte'],
+      > .node-callout > .bn-block-content[data-background-color='gray-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-gray);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='brown-forte'],
+    .bn-color-icon[data-background-color='brown-forte'],
+    :is(td, th)[data-background-color='brown-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='brown-forte'],
+      > .node-callout > .bn-block-content[data-background-color='brown-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-brown);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='red-forte'],
+    .bn-color-icon[data-background-color='red-forte'],
+    :is(td, th)[data-background-color='red-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='red-forte'],
+      > .node-callout > .bn-block-content[data-background-color='red-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-red);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='orange-forte'],
+    .bn-color-icon[data-background-color='orange-forte'],
+    :is(td, th)[data-background-color='orange-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='orange-forte'],
+      > .node-callout > .bn-block-content[data-background-color='orange-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-orange);
+  --texto-forte: #1f1a14;
+  --codigo-forte: rgba(255, 255, 255, 0.4);
+  --selecao-forte: rgba(35, 131, 226, 0.35);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='yellow-forte'],
+    .bn-color-icon[data-background-color='yellow-forte'],
+    :is(td, th)[data-background-color='yellow-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='yellow-forte'],
+      > .node-callout > .bn-block-content[data-background-color='yellow-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-yellow);
+  --texto-forte: #1f1a14;
+  --codigo-forte: rgba(255, 255, 255, 0.4);
+  --selecao-forte: rgba(35, 131, 226, 0.35);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='green-forte'],
+    .bn-color-icon[data-background-color='green-forte'],
+    :is(td, th)[data-background-color='green-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='green-forte'],
+      > .node-callout > .bn-block-content[data-background-color='green-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-green);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='blue-forte'],
+    .bn-color-icon[data-background-color='blue-forte'],
+    :is(td, th)[data-background-color='blue-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='blue-forte'],
+      > .node-callout > .bn-block-content[data-background-color='blue-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-blue);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='purple-forte'],
+    .bn-color-icon[data-background-color='purple-forte'],
+    :is(td, th)[data-background-color='purple-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='purple-forte'],
+      > .node-callout > .bn-block-content[data-background-color='purple-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-purple);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value='pink-forte'],
+    .bn-color-icon[data-background-color='pink-forte'],
+    :is(td, th)[data-background-color='pink-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color='pink-forte'],
+      > .node-callout > .bn-block-content[data-background-color='pink-forte']
+    )
+  ) {
+  --fundo-forte: var(--forte-pink);
+  --texto-forte: #ffffff;
+  --codigo-forte: rgba(0, 0, 0, 0.22);
+  --selecao-forte: rgba(0, 0, 0, 0.38);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  ) {
+  background-color: var(--fundo-forte);
+  color: var(--texto-forte);
+  /* o que é desenhado dentro (placeholder, setas, linhas, botões, subpágina) segue o texto */
+  --bn-colors-editor-text: var(--texto-forte);
+  --bn-colors-side-menu: var(--texto-forte);
+  --bn-colors-hovered-background: color-mix(in srgb, var(--texto-forte) 18%, transparent);
+  --texto: var(--texto-forte);
+  --sutil: var(--texto-forte);
+  --borda: color-mix(in srgb, var(--texto-forte) 45%, transparent);
+  --hover: color-mix(in srgb, var(--texto-forte) 18%, transparent);
+  --linha-divisor: color-mix(in srgb, var(--texto-forte) 45%, transparent);
+}
+/* a cor de texto escolhida, guardada para voltar num fundo claro que esteja dentro de um forte */
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='gray'],
+    [data-text-color='gray'],
+    .bn-block:has(> .bn-block-content[data-text-color='gray'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-gray-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='brown'],
+    [data-text-color='brown'],
+    .bn-block:has(> .bn-block-content[data-text-color='brown'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-brown-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='red'],
+    [data-text-color='red'],
+    .bn-block:has(> .bn-block-content[data-text-color='red'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-red-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='orange'],
+    [data-text-color='orange'],
+    .bn-block:has(> .bn-block-content[data-text-color='orange'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-orange-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='yellow'],
+    [data-text-color='yellow'],
+    .bn-block:has(> .bn-block-content[data-text-color='yellow'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-yellow-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='green'],
+    [data-text-color='green'],
+    .bn-block:has(> .bn-block-content[data-text-color='green'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-green-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='blue'],
+    [data-text-color='blue'],
+    .bn-block:has(> .bn-block-content[data-text-color='blue'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-blue-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='purple'],
+    [data-text-color='purple'],
+    .bn-block:has(> .bn-block-content[data-text-color='purple'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-purple-text);
+}
+.bn-root
+  :is(
+    [data-style-type='textColor'][data-value='pink'],
+    [data-text-color='pink'],
+    .bn-block:has(> .bn-block-content[data-text-color='pink'])
+  ) {
+  --cor-escolhida: var(--bn-colors-highlights-pink-text);
+}
+/* fundo claro dentro de um forte: volta tudo ao tema */
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  :is(
+    [data-style-type='backgroundColor']:not([data-value$='-forte']),
+    :is(td, th)[data-background-color]:not([data-background-color$='-forte']),
+    .bn-block:has(
+      > .bn-block-content[data-background-color]:not([data-background-color$='-forte']),
+      > .node-callout > .bn-block-content:not([data-background-color$='-forte'])
+    )
+  ) {
+  --texto-forte: initial;
+  --codigo-forte: initial;
+  --selecao-forte: initial;
+  --bn-colors-editor-text: var(--tema-editor-texto);
+  --bn-colors-side-menu: var(--tema-sutil);
+  --bn-colors-hovered-background: var(--tema-editor-hover);
+  --texto: var(--tema-texto);
+  --sutil: var(--tema-sutil);
+  --borda: var(--tema-borda);
+  --hover: var(--tema-hover);
+  --linha-divisor: var(--tema-divisor);
+  color: var(--cor-escolhida, var(--tema-editor-texto));
+}
+/* cor de texto escolhida, citação, link e código dentro de um forte */
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  :is(
+    [data-style-type='textColor'],
+    [data-text-color],
+    .bn-block:has(> .bn-block-content[data-text-color])
+  ) {
+  color: var(--texto-forte, var(--cor-escolhida));
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  blockquote {
+  color: var(--texto-forte, var(--cor-escolhida, #7d797a));
+  border-left-color: var(--texto-forte, #7d797a);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  a {
+  color: var(--texto-forte, revert);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  .bn-inline-content
+  code:not(pre code) {
+  color: var(--texto-forte, #eb5757);
+  background: var(--codigo-forte, rgba(135, 131, 120, 0.2));
+}
+/* arquivo com o mouse em cima e botões do cartão "Imagem indisponível" */
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  .bn-file-name-with-icon:hover {
+  background-color: var(--hover);
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  .imagem-indisponivel-acoes
+  button {
+  background: transparent;
+}
+/* resultados do Ctrl+F: marca opaca com texto escuro (a translúcida some num fundo forte) */
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  .procura-achado {
+  background-color: #fff3a3;
+  color: #1f1a14;
+}
+.bn-root
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  .procura-achado.procura-atual {
+  background-color: #ffb45e;
+}
+/* texto selecionado num bloco com fundo forte */
+.bn-editor .bn-block:has(> .bn-block-content[data-background-color$='-forte']) ::selection {
+  background-color: var(--selecao-forte, rgba(35, 131, 226, 0.3));
+}
+/* o botão de cor da barra e o seletor: três colunas (Texto, Fundo, Fundo forte) */
+.cores-colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.cores-coluna {
+  flex: 1 1 118px;
+  min-width: 118px;
+}
+.bn-mantine .cores-coluna .mantine-Menu-item {
+  white-space: nowrap;
+}
 .destaque {
   display: flex;
   align-items: flex-start;
@@ -2092,6 +2526,29 @@ mark {
   word-break: break-all;
 }
 
+/* ===== barrinha do link (BarraLink.tsx): endereço pequeno, cortado com "…" ===== */
+.barra-link-endereco {
+  align-self: center;
+  /* 180px = botões, respiros e a margem da janela: a barrinha nunca passa da janela */
+  max-width: min(280px, calc(100vw - 180px));
+  padding: 0 4px 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sutil);
+  font-size: 12px;
+  user-select: none;
+}
+/* só para o leitor de tela */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ===== procurar na página (Ctrl+F): BarraProcurar.tsx e procurarNaPagina.ts ===== */
 .barra-procurar {
   position: absolute;
@@ -2101,6 +2558,8 @@ mark {
   display: flex;
   align-items: center;
   gap: 2px;
+  /* nunca passa da área da página: quem encolhe é o campo (zoom alto, janela estreita) */
+  max-width: calc(100% - 24px);
   padding: 5px 5px 5px 6px;
   border: 1px solid var(--borda);
   border-radius: 8px;
@@ -2113,6 +2572,8 @@ mark {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 .barra-procurar .procura-campo {
+  flex: 0 1 230px;
+  min-width: 0;
   width: 230px;
   padding: 4px 8px;
   border: 1px solid var(--borda);
@@ -2130,6 +2591,7 @@ mark {
   color: var(--sutil);
 }
 .barra-procurar .procura-contador {
+  flex: none;
   min-width: 96px;
   padding: 0 6px;
   text-align: right;
@@ -2138,6 +2600,7 @@ mark {
   font-variant-numeric: tabular-nums;
 }
 .barra-topo .barra-procurar button {
+  flex: none;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -2158,6 +2621,16 @@ mark {
 .barra-procurar .procura-campo:focus-visible {
   outline: 2px solid var(--destaque);
   outline-offset: 1px;
+}
+/* janela muito estreita para o zoom (ex.: 800 px em 200% = 400 px de CSS): do lado da barra
+   lateral não sobra lugar para o campo, então a barra usa a largura da janela, por cima dela */
+@media (max-width: 620px) {
+  .barra-procurar {
+    position: fixed;
+    top: 44px;
+    right: 8px;
+    max-width: calc(100vw - 16px);
+  }
 }
 /* destaques no editor (decorações: só na tela, nunca no arquivo) */
 .procura-achado {

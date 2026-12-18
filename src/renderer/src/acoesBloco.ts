@@ -125,18 +125,6 @@ export function transformar(editor: Editor, blocos: Bloco[], o: OpcaoTipo): void
 /* ---------- Cores ---------- */
 
 export type TipoCor = 'textColor' | 'backgroundColor'
-export const CORES = [
-  'default',
-  'gray',
-  'brown',
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'blue',
-  'purple',
-  'pink'
-] as const
 
 /** o bloco aceita esse tipo de cor? (imagem não tem cor de texto, divisor não tem nenhuma...) */
 export const aceitaCor = (b: Bloco, tipo: TipoCor): boolean => tipo in (b.props ?? {})

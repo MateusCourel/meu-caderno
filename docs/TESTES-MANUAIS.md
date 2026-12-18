@@ -357,3 +357,47 @@ claro e o escuro.
 - [ ] Tema **Sistema**: trocar o modo claro/escuro do Windows → as barras trocam junto com o app.
 - [ ] No tema escuro, conferir que nada ficou difícil de ler: campos das Configurações (texto e texto
       de exemplo), caixas de marcar, lista de modelos da IA e lista de tarefas na página.
+
+## 17. Novidades da 1.2
+
+### 17.1 Fundo forte
+
+- [ ] Selecionar um texto → botão de cor da barra → três colunas: Texto, Fundo e **Fundo forte**,
+      esta com 9 cores. Cabe na tela sem rolar.
+- [ ] Escolher "Vermelho" em Fundo forte → fundo vermelho vivo com letra branca. Amarelo e laranja
+      fortes ficam com letra escura.
+- [ ] No mesmo texto, trocar para o vermelho da coluna Fundo → volta o tom claro de sempre.
+      "Automático" tira o fundo.
+- [ ] Ctrl+Z e Ctrl+Y desfazem e refazem a cor.
+- [ ] Menu ⠿ › Cores → o bloco inteiro com fundo forte. Testar também numa frase de destaque e, com
+      Ctrl+clique em vários ⠿, pela barra de seleção.
+- [ ] Texto com cor escolhida (ex.: vermelho) + fundo azul forte → a letra fica branca. Tirar o
+      fundo → o vermelho volta.
+- [ ] Trocar o tema (claro e escuro) → as 9 cores continuam fáceis de ler nos dois.
+- [ ] Abrir páginas antigas com fundos coloridos → iguais a antes.
+- [ ] Copiar um trecho com fundo forte e colar em outra página → a cor vai junto.
+- [ ] Copiar e colar no Word ou num e-mail → o texto chega legível. (Num bloco pintado inteiro, a
+      cor da letra pode não ir junto: anotar se ficar ruim de ler.)
+- [ ] Fechar e abrir o app → as cores continuam.
+- [ ] Exportar a página: PDF, HTML e Word com os fundos fortes e o texto legível; Markdown e texto
+      só com o texto, sem faltar nada. Abrir o .docx no Word de verdade.
+
+### 17.2 Endereço do link
+
+- [ ] Passar o mouse num link → a barrinha mostra o endereço antes de "Editar link".
+- [ ] Link comprido → cortado com "…"; parar o mouse em cima do endereço mostra ele inteiro.
+- [ ] Pôr o cursor dentro do link com as setas → a mesma barrinha aparece.
+- [ ] Clicar no endereço → não acontece nada. O botão de abrir continua abrindo no navegador (e, num
+      link `mailto:`, no programa de e-mail).
+- [ ] Editar e remover o link continuam funcionando.
+- [ ] Link perto da borda direita, em 50%, 100% e 200% de zoom → a barrinha aparece inteira e não
+      cobre o próprio link.
+
+### 17.3 Barra do Ctrl+F em zoom alto
+
+- [ ] Zoom em 200% (Ctrl +) e Ctrl+F → a barra aparece inteira: campo, contador, ↑, ↓ e ✕.
+- [ ] Digitar uma palavra que existe e uma que não existe ("Nenhum resultado") → dá para ver o que
+      foi digitado nos dois casos.
+- [ ] Encolher a janela ao mínimo em 100%, 150% e 200% → a barra continua inteira. Na mais estreita
+      ela passa por cima da barra lateral; ✕ ou Esc devolve tudo.
+- [ ] Enter, Shift+Enter, F3, Shift+F3, ↑ e ↓ andam pelos resultados; Esc fecha.
