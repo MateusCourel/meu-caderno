@@ -7,12 +7,17 @@ import {
   usePortalElement,
   useUIMode
 } from '@blocknote/react'
+import { useEffect, useRef } from 'react'
 import { CORES_BASE, CORES_FORTES } from './coresFundo'
+import { mostrarPrevia, tirarPrevia } from './previaCor'
+import type { TipoPrevia } from './previaCor'
 
 /* =========================================================
    SELETOR DE COR (barra de formatação, menu dos ⠿ e barra dos blocos selecionados)
    Três colunas lado a lado: Texto, Fundo (claro, como sempre) e Fundo forte. Cabem todas na
    janela sem rolar; em janela estreita as colunas descem.
+   Prévia (previaCor.ts): mouse em cima de uma cor, ou as setas do teclado, mostram a cor na hora;
+   tirar o mouse da lista ou fechar o menu volta como estava. Só o clique aplica.
    ========================================================= */
 
 type TipoAmostra = 'textColor' | 'backgroundColor'
@@ -51,14 +56,32 @@ function Amostra({
   )
 }
 
+/** prévia de uma cor (null tira) */
+export type MostrarPrevia = (p: { tipo: TipoPrevia; cor: string } | null) => void
+
 export function ListaCores({
   texto,
-  fundo
+  fundo,
+  previa
 }: {
   texto?: CorAtual
   fundo?: CorAtual
+  previa?: MostrarPrevia
 }): React.JSX.Element {
   const M = useComponentsContext()!.Generic.Menu
+  const ver = (alvo: EventTarget): void => {
+    const chave = (alvo as Element).closest?.('[data-previa-cor]')?.getAttribute('data-previa-cor')
+    if (!chave || !previa) return
+    const [tipo, cor] = chave.split(' ')
+    previa({ tipo: tipo as TipoPrevia, cor })
+  }
+  const tirar = (): void => previa?.(null)
+  // o menu fechou (clique fora, Esc, a barra sumiu, trocou de página): a prévia sai
+  const previaRef = useRef(previa)
+  useEffect(() => {
+    previaRef.current = previa
+  })
+  useEffect(() => () => previaRef.current?.(null), [])
   const dic = useDictionary().color_picker
   const nome = (cor: string): string =>
     dic.colors[cor.replace('-forte', '') as keyof typeof dic.colors]
@@ -78,10 +101,14 @@ export function ListaCores({
           key={cor}
           className="bn-menu-item"
           data-test={`${tipo === 'textColor' ? 'text' : 'background'}-color-${cor}`}
+          data-previa-cor={`${tipo} ${cor}`}
           aria-label={rotulo(cor)}
           icon={tipo === 'textColor' ? <Amostra texto={cor} /> : <Amostra fundo={cor} />}
           checked={c.atual === cor}
-          onClick={() => c.escolher(cor)}
+          onClick={() => {
+            tirar() // a prévia sai antes: a cor de verdade entra no lugar dela
+            c.escolher(cor)
+          }}
         >
           {nome(cor)}
         </M.Item>
@@ -91,7 +118,12 @@ export function ListaCores({
   const minusculo = (cor: string): string => nome(cor).toLowerCase()
   const padraoECores = ['default', ...CORES_BASE]
   return (
-    <div className="cores-colunas">
+    <div
+      className="cores-colunas"
+      onMouseOver={(e) => ver(e.target)}
+      onFocus={(e) => ver(e.target)}
+      onMouseLeave={tirar}
+    >
       {texto &&
         coluna(dic.text_title, 'textColor', padraoECores, texto, (c) => `Texto ${minusculo(c)}`)}
       {fundo &&
@@ -152,6 +184,7 @@ export function BotaoCor(): React.JSX.Element | null {
         <ListaCores
           texto={{ atual: cores.texto, escolher: (c) => aplicar('textColor', c) }}
           fundo={{ atual: cores.fundo, escolher: (c) => aplicar('backgroundColor', c) }}
+          previa={(p) => (p ? mostrarPrevia(editor, p) : tirarPrevia(editor))}
         />
       </C.Generic.Menu.Dropdown>
     </C.Generic.Menu.Root>

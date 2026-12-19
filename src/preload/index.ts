@@ -117,6 +117,10 @@ const api = {
     }
   },
   licencasTerceiros: () => ipcRenderer.invoke('sobre:licencas'),
+  /** "Novidades da versão": a versão do app e desde qual mostrar ao abrir (null = não mostrar) */
+  novidades: () => ipcRenderer.invoke('novidades:estado'),
+  /** a janela das novidades apareceu: não mostra de novo nesta versão */
+  novidadesVistas: () => ipcRenderer.invoke('novidades:vistas'),
   aoPedirSalvar: (salvar: () => Promise<void>) => {
     ipcRenderer.removeAllListeners('app:salvar-tudo')
     ipcRenderer.removeAllListeners('app:salvar-agora')

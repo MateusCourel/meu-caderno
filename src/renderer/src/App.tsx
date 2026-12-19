@@ -12,6 +12,7 @@ import {
 } from './salvamento'
 import Paleta from './Paleta'
 import PainelAtalhos from './PainelAtalhos'
+import PainelNovidades from './PainelNovidades'
 import RestaurarPagina from './RestaurarPagina'
 import { PAINEIS_POR_CIMA } from './atalhos'
 import {
@@ -127,6 +128,13 @@ export default function App(): React.JSX.Element {
   const [configAberta, setConfigAberta] = useState(false)
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [atalhosAberto, setAtalhosAberto] = useState(false)
+  // "Novidades da versão": auto = apareceu sozinha ao abrir numa versão nova (mostra só o que
+  // mudou desde a última vista e grava como vista); senão, pedida pelo Ctrl+K ou Configurações
+  const [novidades, setNovidades] = useState<{
+    versao: string
+    desde: string | null
+    auto: boolean
+  } | null>(null)
   const [expandidos, setExpandidos] = useState<Set<string>>(
     () => new Set<string>(JSON.parse(localStorage.getItem('expandidos') || '[]'))
   )
@@ -258,6 +266,10 @@ export default function App(): React.JSX.Element {
         publicarIndice(i)
         const ultima = localStorage.getItem('ultimaPagina')
         setAtual(ultima && i.paginas[ultima] && !naLixeira(i, ultima) ? ultima : primeiraVisivel(i))
+        // versão nova: as novidades, uma vez (só aqui, com o caderno aberto: nunca por cima da
+        // tela do cofre nem da recuperação)
+        const n = await window.api.novidades()
+        if (n.desde) setNovidades({ versao: n.versao, desde: n.desde, auto: true })
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
         setProblemaIndice({
@@ -870,6 +882,11 @@ export default function App(): React.JSX.Element {
     else document.querySelector<HTMLElement>('.principal button, .principal textarea')?.focus()
   }
   const abrirAtalhos = useCallback(() => setAtalhosAberto(true), [])
+  const abrirNovidades = useCallback(async () => {
+    const n = await window.api.novidades()
+    setNovidades({ versao: n.versao, desde: null, auto: false })
+  }, [])
+  const fecharNovidades = useCallback(() => setNovidades(null), [])
   const fecharAtalhos = useCallback(() => setAtalhosAberto(false), [])
 
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
@@ -1014,6 +1031,7 @@ export default function App(): React.JSX.Element {
           onNova={(titulo) => novaPagina(null, titulo)}
           onConfig={() => setConfigAberta(true)}
           onAtalhos={abrirAtalhos}
+          onNovidades={() => void abrirNovidades()}
           onRestaurarPagina={() => void abrirRestaurar()}
           onAlternarTema={() =>
             alterar((i) => {
@@ -1041,12 +1059,21 @@ export default function App(): React.JSX.Element {
             salvarTudo={salvarTudo}
             alterarIndice={alterar}
             onAtalhos={abrirAtalhos}
+            onNovidades={() => void abrirNovidades()}
             onRestaurarPagina={() => void abrirRestaurar()}
             onFechar={fecharConfig}
           />
         </Suspense>
       )}
       {atalhosAberto && <PainelAtalhos onFechar={fecharAtalhos} />}
+      {novidades && (
+        <PainelNovidades
+          versao={novidades.versao}
+          desde={novidades.auto ? novidades.desde : null}
+          aoAbrir={novidades.auto ? () => void window.api.novidadesVistas() : undefined}
+          onFechar={fecharNovidades}
+        />
+      )}
       {restaurarAberto && (
         <RestaurarPagina onFechar={fecharRestaurar} onRestaurada={aplicarRestauracao} />
       )}

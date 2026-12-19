@@ -9,6 +9,7 @@ import {
   type IShadingAttributesProperties,
   ImageRun,
   LevelFormat,
+  LineRuleType,
   Packer,
   Paragraph,
   ShadingType,
@@ -20,7 +21,7 @@ import {
 } from 'docx'
 
 import { coresDoDestaque, EMOJI_PADRAO } from './destaqueBase'
-import { acertarTextoNosFortes, fundoForte, TEXTO_EXTERNO } from './coresFundo'
+import { acertarTextoNosFortes, fundoClaro, fundoForte, TEXTO_EXTERNO } from './coresFundo'
 import { lerIndice, linkDoArquivo, situacaoDaPagina } from './subpaginas'
 import { ATRIBUTO_INDISPONIVEL } from './imagemIndisponivel'
 
@@ -270,6 +271,12 @@ interface Tinta {
   cor?: string
   forte?: boolean
   fundo?: string
+  /** id do bloco dono do fundo (o próprio bloco, ou o pai pintado de quem ele herda a faixa) */
+  dono?: string
+  /** fundo da caixa de destaque em volta (quem pinta é a célula, não os parágrafos) */
+  caixa?: string
+  /** tudo em negrito (primeira linha da tabela) */
+  negrito?: boolean
 }
 const semCerquilha = (cor: string): string => cor.slice(1).toUpperCase()
 const sombra = (fundo: string): IShadingAttributesProperties => ({
@@ -281,7 +288,9 @@ const sombra = (fundo: string): IShadingAttributesProperties => ({
 function runs(conteudo: Inline, extra: Tinta = {}): (TextRun | ExternalHyperlink)[] {
   if (!conteudo) return []
   if (typeof conteudo === 'string')
-    return [new TextRun({ text: semObjeto(conteudo), color: extra.cor })]
+    return [
+      new TextRun({ text: semObjeto(conteudo), color: extra.cor, bold: extra.negrito || undefined })
+    ]
   const saida: (TextRun | ExternalHyperlink)[] = []
   for (const c of conteudo as Inline[]) {
     if (c.type === 'link') {
@@ -292,6 +301,7 @@ function runs(conteudo: Inline, extra: Tinta = {}): (TextRun | ExternalHyperlink
             new TextRun({
               text: textoInline(c.content),
               style: 'Hyperlink',
+              bold: extra.negrito || undefined,
               color: extra.forte ? extra.cor : undefined
             })
           ]
@@ -300,24 +310,32 @@ function runs(conteudo: Inline, extra: Tinta = {}): (TextRun | ExternalHyperlink
       continue
     }
     const s = c.styles ?? {}
-    // só o fundo FORTE do texto vai para o Word (o claro nunca foi)
+    // fundo do texto: forte (com a letra dele) ou claro (desde a 1.2, rodada 1b: por cima do fundo
+    // do bloco, como no app). Num claro dentro de um forte, a letra volta à cor normal
     const marca = fundoForte(s.backgroundColor)
+    const claro = marca ? undefined : fundoClaro(s.backgroundColor)
     saida.push(
       new TextRun({
         text: semObjeto(String(c.text ?? '')),
         // só quando ligado: um "false" explícito (<w:b w:val="false"/>) desligaria o negrito
         // que vem do estilo do parágrafo (os títulos são negritos pelo estilo Heading1–6)
-        bold: s.bold ? true : undefined,
+        bold: s.bold || extra.negrito ? true : undefined,
         italics: s.italic ? true : undefined,
         strike: s.strike ? true : undefined,
         underline: s.underline ? {} : undefined,
         color: marca
           ? semCerquilha(marca.texto)
-          : s.code && extra.forte
-            ? semCerquilha(TEXTO_EXTERNO) // o código tem o próprio fundo claro
+          : (s.code || claro) && extra.forte
+            ? semCerquilha(TEXTO_EXTERNO) // o código e o fundo claro: letra normal
             : extra.cor,
         font: s.code ? 'Consolas' : undefined,
-        shading: marca ? sombra(semCerquilha(marca.fundo)) : s.code ? sombra('F1F1EF') : undefined
+        shading: marca
+          ? sombra(semCerquilha(marca.fundo))
+          : claro
+            ? sombra(semCerquilha(claro))
+            : s.code
+              ? sombra('F1F1EF')
+              : undefined
       })
     )
   }
@@ -368,12 +386,26 @@ const TABELA_SEM_BORDAS = {
   insideVertical: SEM_BORDA
 }
 
+/** separação entre dois blocos pintados seguidos (1.2, rodada 1b). No Word, parágrafos seguidos
+ *  com fundo viram uma faixa só; no app há um respiro entre eles. Uma linha fina de 3 pt, sem
+ *  texto: branca entre blocos de cima, ou da cor do pai quando os dois estão dentro de um bloco
+ *  pintado (os filhos continuam na faixa do pai, como no app) */
+const separacao = (fundo: string | undefined, nivel: number): Paragraph =>
+  new Paragraph({
+    indent: nivel > 1 ? { left: 720 * (nivel - 1) } : undefined,
+    spacing: { before: 0, after: 0, line: 60, lineRule: LineRuleType.EXACT },
+    shading: fundo ? sombra(fundo) : undefined,
+    run: { size: 2 },
+    children: []
+  })
+
 /** `herdada`: cores que vêm do bloco de cima (os filhos de um destaque usam a cor dele, e os de um
- *  bloco com fundo forte ficam no mesmo fundo, como no app) */
+ *  bloco com fundo forte ficam no mesmo fundo, como no app). `estado.dono`: de quem é o fundo do
+ *  último parágrafo escrito (undefined = sem fundo) */
 async function paragrafosDocx(
   blocos: Block[],
   nivel: number,
-  estado: { lista: number },
+  estado: { lista: number; dono?: string },
   herdada: Tinta = {}
 ): Promise<(Paragraph | Table)[]> {
   const saida: (Paragraph | Table)[] = []
@@ -383,10 +415,20 @@ async function paragrafosDocx(
     const recuo = nivel ? { left: 720 * nivel } : undefined
     const forte = b.type === 'callout' ? undefined : fundoForte(props?.backgroundColor)
     const tinta: Tinta = forte
-      ? { cor: semCerquilha(forte.texto), forte: true, fundo: semCerquilha(forte.fundo) }
+      ? {
+          cor: semCerquilha(forte.texto),
+          forte: true,
+          fundo: semCerquilha(forte.fundo),
+          dono: b.id
+        }
       : herdada
     const { cor } = tinta
     const shading = tinta.fundo ? sombra(tinta.fundo) : undefined
+    // destaque e tabela têm caixa própria: separa de qualquer fundo logo acima
+    const caixa = b.type === 'callout' || b.type === 'table' || b.type === 'codeBlock'
+    if (estado.dono && (caixa ? true : tinta.fundo && tinta.dono !== estado.dono))
+      saida.push(separacao(herdada.fundo ?? herdada.caixa, nivel))
+    estado.dono = caixa ? undefined : tinta.fundo ? tinta.dono : undefined
 
     if (b.type === 'numberedListItem' && anterior !== 'numberedListItem') estado.lista++ // nova lista recomeça do 1
     anterior = b.type
@@ -475,7 +517,10 @@ async function paragrafosDocx(
               ...runs(b.content, dentroDela)
             ]
           }),
-          ...(await paragrafosDocx(b.children ?? [], 1, estado, dentroDela))
+          ...(await paragrafosDocx(b.children ?? [], 1, estado, {
+            ...dentroDela,
+            caixa: semCerquilha(cores.fundo)
+          }))
         ]
         saida.push(
           new Table({
@@ -498,6 +543,7 @@ async function paragrafosDocx(
         // parágrafo depois da tabela: o Word junta duas tabelas vizinhas (dois destaques
         // seguidos virariam uma caixa só)
         saida.push(new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }))
+        estado.dono = undefined
         continue // os filhos já estão dentro da caixa
       }
       case 'codeBlock':
@@ -534,17 +580,9 @@ async function paragrafosDocx(
                       return new TableCell({
                         shading: t.fundo ? sombra(t.fundo) : undefined,
                         children: [
+                          // a primeira linha em negrito, com os fundos e cores de cada trecho
                           new Paragraph({
-                            children:
-                              i === 0
-                                ? [
-                                    new TextRun({
-                                      text: textoInline(cel.conteudo),
-                                      bold: true,
-                                      color: t.cor
-                                    })
-                                  ]
-                                : runs(cel.conteudo, t)
+                            children: runs(cel.conteudo, { ...t, negrito: i === 0 })
                           })
                         ]
                       })

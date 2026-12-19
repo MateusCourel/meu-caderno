@@ -52,6 +52,13 @@ const FORTES = new Map<string, { fundo: string; texto: string }>([
 export const fundoForte = (cor: unknown): { fundo: string; texto: string } | undefined =>
   typeof cor === 'string' ? FORTES.get(cor) : undefined
 
+/** fundo CLARO fora do editor ("red" → o mesmo tom do HTML exportado); undefined = forte, padrão
+ *  ou desconhecida */
+export const fundoClaro = (cor: unknown): string | undefined =>
+  typeof cor === 'string' && (CORES_BASE as readonly string[]).includes(cor)
+    ? COLORS_DEFAULT[cor]?.background
+    : undefined
+
 // fundo do BLOCO fora do editor: o BlockNote procura o nome da cor nesta tabela ao gerar o HTML
 // externo (exportar e copiar para outro programa). Sem isto, "red-forte" sairia sem fundo
 for (const [nome, { fundo, texto }] of FORTES)

@@ -323,6 +323,11 @@ declare global {
       suporteCopiar: () => Promise<boolean>
       /** abre a pasta "registros" no Explorador (devolve '' ou a mensagem de erro do Windows) */
       abrirRegistros: () => Promise<string>
+      /** "Novidades da versão" (main/novidades.ts): versão do app e desde qual versão mostrar as
+       *  novidades ao abrir (null = não mostrar) */
+      novidades: () => Promise<{ versao: string; desde: string | null }>
+      /** a janela das novidades apareceu: grava a versão como vista */
+      novidadesVistas: () => Promise<void>
       /** Ctrl + roda do mouse: 1 = aumentar, -1 = diminuir o zoom (main/zoom.ts) */
       zoomRoda: (direcao: number) => void
       /** o zoom da janela mudou (em %, ex. 110): para o aviso; devolve a função que para de ouvir */

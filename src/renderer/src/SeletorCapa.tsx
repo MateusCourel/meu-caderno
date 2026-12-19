@@ -12,26 +12,73 @@ const limparTermo = (t: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/* ===== a última busca de cada página (1.2, rodada 1b) =====
+   - o TERMO fica no localStorage da interface (pasta de dados do app, como "ultimaPagina"):
+     continua depois de fechar o app, mas nunca vai para o cofre nem para o backup. Só o termo e o
+     id da página; no máximo MAX_TERMOS páginas (as mais antigas saem)
+   - os RESULTADOS ficam só na memória, enquanto o app está aberto: reabrir a Galeria na mesma
+     página não busca de novo. Depois de reabrir o app, busca uma vez com o termo lembrado
+   - termo igual ao título (a sugestão) ou vazio: nada é guardado, e a Galeria volta a sugerir pelo
+     título (que pode ter mudado) */
+interface BuscaDaSessao {
+  termo: string
+  fotos: FotoBusca[]
+  pagina: number
+  temMais: boolean
+  fonte: string
+}
+const naSessao = new Map<string, BuscaDaSessao>()
+const CHAVE_TERMOS = 'buscaDeCapa'
+const MAX_TERMOS = 200
+function termosGuardados(): Record<string, string> {
+  try {
+    const o: unknown = JSON.parse(localStorage.getItem(CHAVE_TERMOS) || '{}')
+    return o && typeof o === 'object' && !Array.isArray(o) ? (o as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+function lembrarTermo(pagina: string, termo: string, sugestao: string): void {
+  const t = termosGuardados()
+  delete t[pagina] // volta para o fim: a ordem é a do uso
+  if (termo && termo !== sugestao) t[pagina] = termo
+  const chaves = Object.keys(t)
+  for (const k of chaves.slice(0, Math.max(0, chaves.length - MAX_TERMOS))) delete t[k]
+  try {
+    localStorage.setItem(CHAVE_TERMOS, JSON.stringify(t))
+  } catch {
+    /* sem espaço: só não lembra */
+  }
+}
+
 const limparErro = (e: unknown): string =>
   (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 export default function SeletorCapa({
+  paginaId,
   titulo,
   onEscolher,
   onFechar
 }: {
+  paginaId: string
   titulo: string
   onEscolher: (c: Capa) => void
   onFechar: () => void
 }): React.JSX.Element {
   const sugestao = limparTermo(titulo)
+  // a última busca desta página (ou o título), e os resultados dela se ainda estão na memória
+  const [inicial] = useState(() => {
+    const termoInicial = termosGuardados()[paginaId] ?? sugestao
+    const s = naSessao.get(paginaId)
+    return { termo: termoInicial, sessao: s && s.termo === termoInicial ? s : undefined }
+  })
   const [aba, setAba] = useState<Aba>('galeria')
-  const [termo, setTermo] = useState(sugestao)
-  const [buscado, setBuscado] = useState('')
-  const [fotos, setFotos] = useState<FotoBusca[]>([])
-  const [pagina, setPagina] = useState(0)
-  const [temMais, setTemMais] = useState(false)
-  const [fonte, setFonte] = useState('')
+  const [termo, setTermo] = useState(inicial.termo)
+  const [buscado, setBuscado] = useState(inicial.sessao?.termo ?? '')
+  const [fotos, setFotos] = useState<FotoBusca[]>(inicial.sessao?.fotos ?? [])
+  const [pagina, setPagina] = useState(inicial.sessao?.pagina ?? 0)
+  const [temMais, setTemMais] = useState(inicial.sessao?.temMais ?? false)
+  const [fonte, setFonte] = useState(inicial.sessao?.fonte ?? '')
   const [conectado, setConectado] = useState(true)
   const [avisoChave, setAvisoChave] = useState('') // chave salva que não pôde ser lida
   const [chave, setChave] = useState('')
@@ -54,11 +101,20 @@ export default function SeletorCapa({
     setErro('')
     try {
       const r = await window.api.buscarImagens(t, pag)
-      setFotos((f) => (pag === 1 ? r.fotos : [...f, ...r.fotos]))
+      const todas = pag === 1 ? r.fotos : [...(naSessao.get(paginaId)?.fotos ?? fotos), ...r.fotos]
+      setFotos(todas)
       setPagina(pag)
       setTemMais(r.temMais)
       setFonte(r.fonte)
       setBuscado(t)
+      naSessao.set(paginaId, {
+        termo: t,
+        fotos: todas,
+        pagina: pag,
+        temMais: r.temMais,
+        fonte: r.fonte
+      })
+      if (pag === 1) lembrarTermo(paginaId, t, sugestao)
     } catch (e) {
       setErro(limparErro(e))
       if (pag === 1) setFotos([])
@@ -67,10 +123,10 @@ export default function SeletorCapa({
     }
   }
 
-  // ao abrir: já busca pelo título da página
+  // ao abrir: já busca pela última busca da página (ou pelo título), se não está na memória
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial ao abrir (ver ROADMAP, item 12)
-    void buscar(sugestao, 1)
+    if (!inicial.sessao) void buscar(inicial.termo, 1)
     void window.api.bancoConectado().then((s) => {
       setConectado(s.conectado)
       setAvisoChave(s.aviso)
@@ -164,6 +220,18 @@ export default function SeletorCapa({
           <div className="rotulo">
             {buscado ? `Resultados para "${buscado}"` : 'Fotos aleatórias'}
             {buscado && buscado === sugestao ? ' — sugestão pelo título' : ''}
+            {sugestao && buscado !== sugestao && !ocupado && (
+              <button
+                type="button"
+                className="botao-titulo"
+                onClick={() => {
+                  setTermo(sugestao)
+                  void buscar(sugestao, 1)
+                }}
+              >
+                Buscar pelo título
+              </button>
+            )}
           </div>
           {fotos.length === 0 && !ocupado && !erro && (
             <p className="sutil">

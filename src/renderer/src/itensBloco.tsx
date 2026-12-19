@@ -12,6 +12,7 @@ import { podeVirarPagina, transformarEmPagina } from './acoesPagina'
 import { IconePagina } from './blocoPagina'
 import { manterSelecao, selecaoEspalhada } from './selecaoBlocos'
 import { ListaCores } from './SeletorCor'
+import { mostrarPrevia, tirarPrevia } from './previaCor'
 import type { CorAtual } from './SeletorCor'
 import { motivoSemImagem, transformarEmImagem } from './transformarEmImagem'
 
@@ -94,7 +95,20 @@ export function ItensCor({ blocos }: { blocos: Bloco[] }): React.JSX.Element {
       escolher: (c) => manterSelecao(editor, () => aplicarCor(editor, blocos, tipo, c))
     }
   }
-  return <ListaCores texto={cor('textColor')} fundo={cor('backgroundColor')} />
+  return (
+    <ListaCores
+      texto={cor('textColor')}
+      fundo={cor('backgroundColor')}
+      previa={(p) =>
+        p
+          ? mostrarPrevia(editor, {
+              ...p,
+              blocos: blocos.filter((b) => aceitaCor(b, p.tipo)).map((b) => b.id)
+            })
+          : tirarPrevia(editor)
+      }
+    />
+  )
 }
 
 /* ---------- Transformar em ---------- */

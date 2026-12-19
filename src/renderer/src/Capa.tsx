@@ -16,11 +16,13 @@ function estiloCapa(c: Capa, posY: number): CSSProperties {
 
 interface Props {
   capa: Capa
+  /** id da página (a Galeria lembra a última busca de cada página) */
+  paginaId: string
   titulo: string
   onMudar: (c: Capa | undefined) => void
 }
 
-export default function CapaPagina({ capa, titulo, onMudar }: Props): React.JSX.Element {
+export default function CapaPagina({ capa, paginaId, titulo, onMudar }: Props): React.JSX.Element {
   const [seletor, setSeletor] = useState(false)
   const [reposicionando, setReposicionando] = useState(false)
   const [posY, setPosY] = useState(capa.posY ?? 50)
@@ -89,6 +91,7 @@ export default function CapaPagina({ capa, titulo, onMudar }: Props): React.JSX.
       {seletor && (
         <Suspense fallback={null}>
           <SeletorCapa
+            paginaId={paginaId}
             titulo={titulo}
             onEscolher={(c) => {
               onMudar(c)

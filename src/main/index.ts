@@ -45,6 +45,7 @@ import {
 } from './seguranca'
 import { configurarCorretor, instalarMenuContexto } from './menuContexto'
 import { instalarZoom, zoomValido } from './zoom'
+import { compararVersoes, decidirNovidades, versaoDoApp } from './novidades'
 import { baixarImagemSegura, ErroDownload, extensaoDoTipo } from './download'
 import {
   dataDoBackup,
@@ -83,6 +84,9 @@ interface Config {
   atualizacaoAutomatica: boolean
   /** zoom da janela (zoom.ts): um dos passos de 50% a 200%; inválido = 100% */
   zoom: number
+  /** última versão em que a janela "Novidades da versão" apareceu (novidades.ts). Sem o campo
+   *  numa configuração que já existia = veio de uma versão anterior à 1.2 */
+  versaoVista?: string
 }
 
 const PASTA_PORTATIL = pastaPortatil()
@@ -105,6 +109,8 @@ let configTravada = false
 /** o que deu para recuperar do texto da config ilegível (aplicado quando a pessoa escolhe) */
 let recuperado: { backupPasta?: string; backupAtivo?: boolean; atualizacao?: boolean } = {}
 let configPadrao: Config
+/** desde que versão mostrar as novidades nesta abertura (null = não mostrar): ver carregarConfig */
+let novidadesDesde: string | null = null
 
 function padraoDaConfig(): Config {
   const base = PASTA_PORTATIL ?? app.getPath('userData')
@@ -156,7 +162,14 @@ function carregarConfig(): void {
     if (typeof config.cofre !== 'string' || !config.cofre.trim()) config.cofre = padrao.cofre
     if (typeof config.atualizacaoAutomatica !== 'boolean') config.atualizacaoAutomatica = true
     config.zoom = zoomValido(config.zoom)
-  } else config = padrao
+    // novidades: versão do app maior que a última vista (regras em versoes.ts)
+    const n = decidirNovidades(l, versaoDoApp())
+    novidadesDesde = n.desde
+    if (n.gravar) config.versaoVista = n.gravar
+  } else {
+    // primeira vez (sem configuração): não mostra as novidades, só guarda a versão
+    config = { ...padrao, versaoVista: decidirNovidades(null, versaoDoApp()).gravar }
+  }
   void salvarConfig()
   // primeira vez (sem config): cria a pasta padrão. Com config: a pasta tem que existir
   verificarCofre(lido.estado === 'ausente')
@@ -766,6 +779,15 @@ function registrarIPC(): void {
   })
   tratar('cofre:abrir', () => shell.openPath(cofre()))
 
+  // "Novidades da versão": o que mostrar ao abrir e "já vi" (gravado na configuração do app)
+  tratar('novidades:estado', () => ({ versao: versaoDoApp(), desde: novidadesDesde }))
+  tratar('novidades:vistas', () => {
+    novidadesDesde = null
+    if (compararVersoes(versaoDoApp(), config.versaoVista) > 0) {
+      config.versaoVista = versaoDoApp()
+      void salvarConfig()
+    }
+  })
   tratar('backup:agora', () => fazerBackup())
   tratar('backup:ativo', (_e, ativo: boolean) => {
     config.backup.ativo = !!ativo

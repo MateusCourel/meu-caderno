@@ -33,6 +33,8 @@ import { reabrirMenuSugestao } from './reabrirMenuSugestao'
 import { limparColagem } from './limparColagem'
 import { arquivoNoBlocoVazio } from './arquivoNoBlocoVazio'
 import { procurarNaPagina, acharNoTexto, iniciarProcura } from './procurarNaPagina'
+import { pontasDoFundo } from './pontasDoFundo'
+import { previaCor } from './previaCor'
 import BarraProcurar, { DestaquesTitulo } from './BarraProcurar'
 import { registrarEditorDoMenu } from './menuContexto'
 import { GradeEmojis } from './SeletorEmoji'
@@ -128,6 +130,8 @@ function EditorPagina({
     // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
     // + destaques do Procurar na página, Ctrl+F (procurarNaPagina.ts)
     // + arrastar a seleção de texto até a margem para no começo/fim da linha (selecaoNaMargem.ts)
+    // + fundo do texto num retângulo só, cantos só nas pontas do trecho (pontasDoFundo.ts)
+    // + prévia da cor ao passar o mouse no seletor de cor (previaCor.ts)
     extensions: [
       ...extensoesCodigo,
       selecaoDeBlocos(),
@@ -139,7 +143,9 @@ function EditorPagina({
       limparColagem(),
       arquivoNoBlocoVazio(),
       procurarNaPagina(),
-      selecaoNaMargem()
+      selecaoNaMargem(),
+      pontasDoFundo(),
+      previaCor()
     ],
     initialContent: inicial,
     dictionary: pt,
@@ -383,6 +389,7 @@ function EditorPagina({
       {meta.capa && (
         <CapaPagina
           capa={meta.capa}
+          paginaId={id}
           titulo={meta.titulo}
           onMudar={(c) => acoes.definirCapa(id, c)}
         />

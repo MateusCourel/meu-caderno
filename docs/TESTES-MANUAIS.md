@@ -401,3 +401,75 @@ claro e o escuro.
 - [ ] Encolher a janela ao mínimo em 100%, 150% e 200% → a barra continua inteira. Na mais estreita
       ela passa por cima da barra lateral; ✕ ou Esc devolve tudo.
 - [ ] Enter, Shift+Enter, F3, Shift+F3, ↑ e ↓ andam pelos resultados; Esc fecha.
+
+### 17.4 Fundo do texto num retângulo só (rodada 1b)
+
+- [ ] Item de lista "3FN: sem dependência transitiva", com "3FN:" em negrito → selecionar a linha
+      toda → Fundo forte › Vermelho → um retângulo só, sem degrau nem recorte entre "3FN:" e o resto.
+- [ ] O mesmo com itálico, link, sublinhado, cor de texto e dois espaços seguidos no meio do trecho,
+      nos fundos claros e fortes, nos dois temas → sempre contínuo; cantos arredondados só no começo
+      e no fim do trecho.
+- [ ] Trecho pintado comprido que quebra de linha → a faixa é cortada reta na beirada e continua na
+      linha de baixo (como um marca-texto), sem cantos no meio.
+- [ ] Digitar dentro do trecho, pôr negrito no meio (Ctrl+B) e desfazer (Ctrl+Z) → continua um
+      retângulo só.
+- [ ] Exportar HTML e PDF → os trechos também saem contínuos.
+
+### 17.5 Word: blocos pintados seguidos separados (rodada 1b)
+
+- [ ] Página com vários parágrafos seguidos de fundo forte (cinza, verde, azul, roxo) → exportar
+      para Word e abrir no Word de verdade → uma faixa branca fina entre um bloco e outro, como no
+      app.
+- [ ] Um bloco pintado com filhos (parágrafo e item de lista dentro) → os filhos continuam na
+      faixa do pai, sem branco entre o pai e eles.
+- [ ] Listas pintadas (marcadores e números), destaques e tabelas → continuam certos (numeração
+      seguida, destaque inteiro, tabela sem faixa estranha).
+- [ ] O mesmo no HTML e no PDF.
+
+### 17.6 Fundo do texto por cima do fundo do bloco (rodada 1b)
+
+- [ ] Tema escuro: bloco com Fundo forte › Rosa e, dentro dele, um trecho com Fundo › Laranja
+      (claro) → o trecho aparece num laranja claro de verdade, com letra escura, sem parecer
+      transparente.
+- [ ] Testar as quatro combinações (claro em forte, forte em claro, claro em claro, forte em forte),
+      nos dois temas, também num destaque e numa célula de tabela → o fundo do texto sempre por
+      cima, com a cor dele, e a letra fácil de ler.
+- [ ] Exportar HTML, PDF e Word → o fundo do texto também aparece por cima do fundo do bloco.
+
+### 17.7 Prévia da cor ao passar o mouse (rodada 1b)
+
+- [ ] Selecionar um texto → botão de cor → passar o mouse pelas cores das três colunas → o texto
+      mostra cada cor na hora (no Fundo forte, com a letra branca ou escura), sem piscar.
+- [ ] Tirar o mouse da lista → o texto volta como estava. Esc ou clicar fora → volta e o menu fecha.
+- [ ] Clicar numa cor → aplica. Um Ctrl+Z desfaz só o clique (as cores só olhadas não entram).
+- [ ] Teclado: abrir o menu de cor e andar com as setas → a cor com foco aparece como prévia.
+- [ ] Menu ⠿ › Cores (num parágrafo, num destaque) → o bloco mostra a cor ao passar o mouse; pelo
+      teclado: setas até "Cores", Enter, e setas pelas cores.
+- [ ] Ctrl+clique em vários ⠿ → Cor → todos os blocos mostram a prévia juntos.
+- [ ] Passar o mouse por várias cores e fechar sem clicar → as setas de desfazer (↶ ↷) não mudam
+      e nada é gravado.
+- [ ] Com a prévia na tela, trocar de página (Ctrl+K) e voltar → a página está como antes.
+
+### 17.8 Capas: a Galeria lembra a última busca (rodada 1b)
+
+- [ ] Página que nunca teve busca → Trocar capa › Galeria → o campo vem com o título e mostra as
+      fotos dele.
+- [ ] Buscar "brasil" → fechar → abrir a Galeria de novo na mesma página → vem "brasil" com as
+      mesmas fotos, na hora, sem "Buscando…".
+- [ ] Outra página → a Galeria sugere o título dela.
+- [ ] Na página do "brasil", clicar em "Buscar pelo título" → busca pelo título e, nas próximas
+      vezes, volta a sugerir o título.
+- [ ] Fechar o app e abrir de novo → a Galeria da página do "brasil" vem com "brasil" e busca uma
+      vez.
+
+### 17.9 Novidades da versão (rodada 1b)
+
+- [ ] Instalar a 1.2 por cima da 1.1.1 → ao abrir, aparece uma vez a janela "Novidades da versão
+      1.2.0" com a lista; "Entendi" ou Esc fecham.
+- [ ] Fechar e abrir de novo → não aparece mais.
+- [ ] "Ver todas as versões" → abre as versões no GitHub, no navegador.
+- [ ] Ctrl+K › "Novidades da versão" e Configurações › Sobre e suporte › "Novidades da versão" →
+      abrem a janela a qualquer hora.
+- [ ] Tab e Shift+Tab ficam dentro da janela; leitor de tela anuncia o título. Tema escuro e zoom
+      alto (Ctrl +) → a janela cabe e o "Entendi" continua visível.
+- [ ] Instalação nova (sem a 1.1.1 antes) → a janela não aparece na primeira abertura.

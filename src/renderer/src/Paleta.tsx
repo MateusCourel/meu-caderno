@@ -13,6 +13,8 @@ interface Props {
   onConfig: () => void
   /** abre o painel "Atalhos do teclado" */
   onAtalhos: () => void
+  /** abre a janela "Novidades da versão" */
+  onNovidades: () => void
   /** abre "Restaurar uma página de um backup" */
   onRestaurarPagina: () => void
   onAlternarTema: () => void
@@ -29,6 +31,7 @@ export default function Paleta({
   onNova,
   onConfig,
   onAtalhos,
+  onNovidades,
   onRestaurarPagina,
   onAlternarTema,
   onFechar
@@ -55,6 +58,7 @@ export default function Paleta({
       { tipo: 'acao', icone: '🌓', nome: 'Alternar tema claro/escuro', executar: onAlternarTema },
       { tipo: 'acao', icone: '⚙', nome: 'Abrir configurações', executar: onConfig },
       { tipo: 'acao', icone: '⌨', nome: 'Atalhos do teclado', executar: onAtalhos },
+      { tipo: 'acao', icone: '✨', nome: 'Novidades da versão', executar: onNovidades },
       {
         tipo: 'acao',
         icone: '↺',

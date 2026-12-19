@@ -28,6 +28,8 @@ interface Props {
   alterarIndice: AlterarIndice
   /** abre o painel "Atalhos do teclado" (por cima das Configurações) */
   onAtalhos: () => void
+  /** abre a janela "Novidades da versão" (por cima das Configurações) */
+  onNovidades: () => void
   /** abre "Restaurar uma página de um backup" (por cima das Configurações) */
   onRestaurarPagina: () => void
   onFechar: () => void
@@ -50,6 +52,7 @@ export default function Configuracoes({
   salvarTudo,
   alterarIndice,
   onAtalhos,
+  onNovidades,
   onRestaurarPagina,
   onFechar
 }: Props): React.JSX.Element | null {
@@ -357,7 +360,7 @@ export default function Configuracoes({
           </p>
         </section>
 
-        <SecaoSobre onAtalhos={onAtalhos} mostrar={mostrar} />
+        <SecaoSobre onAtalhos={onAtalhos} onNovidades={onNovidades} mostrar={mostrar} />
       </div>
     </div>
   )
@@ -372,9 +375,11 @@ export default function Configuracoes({
      TextoLicencas.tsx) */
 function SecaoSobre({
   onAtalhos,
+  onNovidades,
   mostrar
 }: {
   onAtalhos: () => void
+  onNovidades: () => void
   mostrar: (texto: string, tipo: Mensagem['tipo']) => void
 }): React.JSX.Element {
   const [sobre, setSobre] = useState<{ versao: string; origem: string } | null>(null)
@@ -478,6 +483,10 @@ function SecaoSobre({
         {' · '}
         <button type="button" className="link-botao link-atalhos" onClick={onAtalhos}>
           Atalhos do teclado
+        </button>
+        {' · '}
+        <button type="button" className="link-botao link-novidades" onClick={onNovidades}>
+          Novidades da versão
         </button>
         {' · '}
         <button

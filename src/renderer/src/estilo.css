@@ -796,6 +796,23 @@ input {
   font-weight: 600;
   color: var(--sutil);
 }
+/* Galeria de capas: voltar a sugerir pelo título (quando a busca lembrada é outra) */
+.rotulo .botao-titulo {
+  margin-left: 8px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--destaque);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.rotulo .botao-titulo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
 .grade-capas {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1772,11 +1789,24 @@ mark {
   font-weight: 700;
 }
 
-/* Marca-texto (cor de fundo no meio do texto): cantos de 3px, mesma paleta */
+/* Marca-texto (cor de fundo no meio do texto), mesma paleta. Um trecho pintado vira um <span>
+   por pedaço (negrito, itálico, link...): os pedaços não têm cantos, para o fundo ser um
+   retângulo só. Cantos de 3px só no começo e no fim do trecho inteiro (pontasDoFundo.ts marca
+   as pontas). Ao quebrar a linha o fundo é cortado reto (slice), como uma faixa que continua na
+   linha de baixo: arredondar cada linha (clone) faria o pedaço da ponta ter canto em toda linha
+   e os do meio, não */
 .bn-editor [data-style-type='backgroundColor'] {
-  border-radius: 3px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  border-radius: 0;
+  box-decoration-break: slice;
+  -webkit-box-decoration-break: slice;
+}
+.bn-editor [data-style-type='backgroundColor']:has(.fundo-ini) {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+}
+.bn-editor [data-style-type='backgroundColor']:has(.fundo-fim) {
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
 }
 
 /* tema escuro: fundo do bloco de código um pouco mais claro que a página */
@@ -2154,6 +2184,56 @@ mark {
   --linha-divisor: var(--tema-divisor);
   color: var(--cor-escolhida, var(--tema-editor-texto));
 }
+/* Tema escuro (1.2, rodada 1b): o "claro" do tema escuro é um tom escuro feito para a página
+   escura; sobre um forte ele parecia uma sombra transparente (a "mistura" do teste manual).
+   Dentro de um forte, o fundo claro usa o tom claro de verdade, com a letra e as cores de
+   texto do tema claro, igual ao HTML/PDF/Word. A prévia da cor (previaCor.ts) de um claro
+   sobre um trecho forte fica dentro da marca forte que vai sair: data-previa-fora a deixa de
+   fora. */
+.bn-root[data-color-scheme='dark']
+  :is(
+    [data-style-type='backgroundColor'][data-value$='-forte'],
+    .bn-color-icon[data-background-color$='-forte'],
+    :is(td, th)[data-background-color$='-forte'],
+    .bn-block:has(
+      > .bn-block-content[data-background-color$='-forte'],
+      > .node-callout > .bn-block-content[data-background-color$='-forte']
+    )
+  )
+  :is(
+    [data-style-type='backgroundColor']:not([data-value$='-forte'], [data-previa-fora]),
+    :is(td, th)[data-background-color]:not([data-background-color$='-forte']),
+    .bn-block:has(
+      > .bn-block-content[data-background-color]:not([data-background-color$='-forte']),
+      > .node-callout > .bn-block-content:not([data-background-color$='-forte'])
+    )
+  ) {
+  --bn-colors-highlights-gray-background: #f1f1ef;
+  --bn-colors-highlights-brown-background: #f4eeee;
+  --bn-colors-highlights-orange-background: #fbecdd;
+  --bn-colors-highlights-yellow-background: #fbf3db;
+  --bn-colors-highlights-green-background: #edf3ec;
+  --bn-colors-highlights-blue-background: #e7f3f8;
+  --bn-colors-highlights-purple-background: #f6f3f9;
+  --bn-colors-highlights-pink-background: #faf1f5;
+  --bn-colors-highlights-red-background: #fdebec;
+  --bn-colors-highlights-gray-text: #9b9a97;
+  --bn-colors-highlights-brown-text: #64473a;
+  --bn-colors-highlights-red-text: #e03e3e;
+  --bn-colors-highlights-orange-text: #d9730d;
+  --bn-colors-highlights-yellow-text: #dfab01;
+  --bn-colors-highlights-green-text: #4d6461;
+  --bn-colors-highlights-blue-text: #0b6e99;
+  --bn-colors-highlights-purple-text: #6940a5;
+  --bn-colors-highlights-pink-text: #ad1a72;
+  --tema-editor-texto: #3f3f3f;
+  --tema-editor-hover: #efefef;
+  --tema-texto: #37352f;
+  --tema-sutil: #696864;
+  --tema-borda: #e9e9e7;
+  --tema-hover: rgba(55, 53, 47, 0.08);
+  --tema-divisor: rgba(55, 53, 47, 0.16);
+}
 /* cor de texto escolhida, citação, link e código dentro de um forte */
 .bn-root
   :is(
@@ -2273,6 +2353,13 @@ mark {
 /* texto selecionado num bloco com fundo forte */
 .bn-editor .bn-block:has(> .bn-block-content[data-background-color$='-forte']) ::selection {
   background-color: var(--selecao-forte, rgba(35, 131, 226, 0.3));
+}
+/* prévia da cor (previaCor.ts): o texto em prévia continua selecionado, mas sem a cor da seleção,
+   que cobriria a cor que a pessoa está olhando. !important: as regras de seleção dos blocos
+   pintados acima têm seletores mais fortes (:has) */
+.bn-editor [data-previa]::selection,
+.bn-editor [data-previa] ::selection {
+  background-color: transparent !important;
 }
 /* o botão de cor da barra e o seletor: três colunas (Texto, Fundo, Fundo forte) */
 .cores-colunas {
@@ -2804,6 +2891,39 @@ mark {
   .painel {
     animation: none;
   }
+}
+
+/* ===== "Novidades da versão" (PainelNovidades.tsx): janela pequena, lista simples ===== */
+.painel.painel-novidades {
+  width: min(540px, 94vw);
+}
+.painel-novidades .novidades-versao + .novidades-versao {
+  margin-top: 14px;
+}
+.painel-novidades h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--sutil);
+}
+.painel-novidades ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+.painel-novidades li + li {
+  margin-top: 6px;
+}
+.painel-novidades .painel-rodape {
+  align-items: center;
+}
+.painel-novidades .link-versoes {
+  margin-right: auto;
+  color: var(--destaque);
+}
+.painel-novidades .link-versoes:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 /* ===== Configurações › Sobre e suporte ===== */
