@@ -30,11 +30,12 @@ import { registrarNotion } from './notion'
 import { registrarIA } from './ia'
 import { registrarExportar } from './exportar'
 import { registrarBusca, textoDosBlocos } from './busca'
-import { aplicarAtualizacao, registrarAtualizacao } from './atualizacao'
+import { aplicarAtualizacao, dispensadaValida, registrarAtualizacao } from './atualizacao'
 import type { ResultadoInstalar } from './atualizacao'
 import { DA_LOJA, NA_LOJA_REAL, pastaPortatil } from './loja'
 import { iniciarRegistro } from './registro'
 import { registrarSuporte } from './suporte'
+import { registrarDesempenho } from './desempenho'
 import {
   tratar,
   ouvir,
@@ -87,6 +88,8 @@ interface Config {
   /** última versão em que a janela "Novidades da versão" apareceu (novidades.ts). Sem o campo
    *  numa configuração que já existia = veio de uma versão anterior à 1.2 */
   versaoVista?: string
+  /** só na versão portátil: versão cujo aviso de atualização a pessoa dispensou (atualizacao.ts) */
+  atualizacaoDispensada?: string
 }
 
 const PASTA_PORTATIL = pastaPortatil()
@@ -1291,6 +1294,8 @@ if (!app.requestSingleInstanceLock()) {
         },
         backupAtivo: () => !!config.backup.ativo
       })
+      // "Medir desempenho": só números, só quando a pessoa pede; nada gravado nem enviado
+      registrarDesempenho(() => win)
       registrarAtualizacao({
         janela: () => win,
         automatica: () => config.atualizacaoAutomatica,
@@ -1298,7 +1303,12 @@ if (!app.requestSingleInstanceLock()) {
           config.atualizacaoAutomatica = ligada
           void salvarConfig()
         },
-        instalarComSalvamento
+        instalarComSalvamento,
+        dispensada: () => dispensadaValida(config.atualizacaoDispensada),
+        definirDispensada: (versao) => {
+          config.atualizacaoDispensada = versao
+          void salvarConfig()
+        }
       })
       criarJanela()
 

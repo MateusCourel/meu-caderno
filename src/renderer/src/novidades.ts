@@ -19,6 +19,11 @@ export const NOVIDADES: Novidade[] = [
       'No Word, blocos pintados seguidos ficam separados, como no app.',
       'Links: passe o mouse num link e veja o endereço antes de abrir.',
       'Capas: a Galeria lembra a última busca de cada página.',
+      'Capas: arraste uma imagem do computador ou do navegador direto para a janela da capa. A aba "Link" agora se chama "Web".',
+      'Mais rápido: rolar com a roda do mouse, digitar e trocar de página ficaram mais leves, principalmente em páginas grandes e com fundos fortes.',
+      'Blocos pintados de uma linha (texto, listas, tarefas, alternáveis e citações) têm a mesma altura e o mesmo espaço. O bloco alternável com fundo forte agora é pintado.',
+      'Medir desempenho (Ctrl+K ou Configurações › Sobre e suporte): mede uns 20 segundos de uso e mostra um resumo só com números para copiar e mandar ao suporte. Nada é enviado sozinho.',
+      'Versão portátil: depois de "Depois", o aviso só volta quando sair uma versão mais nova.',
       'Procurar na página (Ctrl+F): a barra cabe na janela também com o zoom alto ou a janela estreita.',
       'Esta janela de novidades, que aparece uma vez a cada versão nova (e fica no Ctrl+K e nas Configurações).'
     ]

@@ -68,6 +68,7 @@ const api = {
   atualizacaoAutomatica: (ligada: boolean) => ipcRenderer.invoke('atualizacao:automatica', ligada),
   atualizacaoInstalar: () => ipcRenderer.invoke('atualizacao:instalar'),
   atualizacaoAbrirPagina: () => ipcRenderer.invoke('atualizacao:abrirPagina'),
+  atualizacaoDispensar: () => ipcRenderer.invoke('atualizacao:dispensar'),
   /** avisa a cada mudança da atualização; devolve a função que para de avisar */
   aoMudarAtualizacao: (fn: (info: unknown) => void) => {
     const ouvinte = (_e: unknown, info: unknown): void => fn(info)
@@ -104,6 +105,9 @@ const api = {
   suporteTexto: () => ipcRenderer.invoke('suporte:texto'),
   suporteCopiar: () => ipcRenderer.invoke('suporte:copiar'),
   abrirRegistros: () => ipcRenderer.invoke('suporte:abrirRegistros'),
+  desempenhoComecar: () => ipcRenderer.invoke('desempenho:comecar'),
+  desempenhoTexto: (numeros: unknown) => ipcRenderer.invoke('desempenho:texto', numeros),
+  desempenhoCopiar: () => ipcRenderer.invoke('desempenho:copiar'),
   /** Ctrl + roda do mouse: 1 = aumentar, -1 = diminuir (o processo principal muda o zoom) */
   zoomRoda: (direcao: number) => ipcRenderer.send('zoom:roda', direcao),
   /** o zoom mudou (em %): para o aviso "110%" */

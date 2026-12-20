@@ -133,17 +133,17 @@ O que há de novo na 1.1.1
 
 ### Notas da versão 1.2 ("O que há de novo") — RASCUNHO
 
-482 caracteres (limite que se pediu: ~500). Rodadas 1 e 1b; completar com o que entrar nas
-próximas rodadas. [CONFERIR o limite do campo na hora]
+500 caracteres (limite que se pediu: ~500). Rodadas 1, 1b e 2; completar com o que entrar nas
+próximas rodadas (3: app menor; 4: anexos órfãos). [CONFERIR o limite do campo na hora]
 
 O que há de novo na 1.2
-• Fundo forte: 9 cores de fundo mais vivas para texto, blocos e destaques, com a letra sempre fácil de ler.
-• Prévia da cor: passe o mouse pelas cores e veja na hora como fica.
-• Trechos pintados num retângulo só; no Word, blocos pintados seguidos ficam separados.
+• Mais rápido: rolar, digitar e trocar de página ficaram mais leves.
+• Fundo forte: 9 cores vivas, com a letra sempre legível, e prévia ao passar o mouse.
+• Trechos pintados num retângulo só; no Word, blocos pintados ficam separados.
 • Links: veja o endereço antes de abrir.
-• Capas: a Galeria lembra a última busca de cada página.
-• Ctrl+F cabe na janela com zoom alto.
-• Uma janelinha mostra as novidades de cada versão nova.
+• Capas: arraste uma imagem para a capa; a Galeria lembra a última busca.
+• Medir desempenho: resumo só com números para o suporte.
+• Ctrl+F cabe com zoom alto; novidades de cada versão numa janelinha.
 
 ### Outros campos
 

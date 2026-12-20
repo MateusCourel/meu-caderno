@@ -62,6 +62,7 @@ import BotoesDesfazer from './BotoesDesfazer'
 import { atualizarBusca } from './busca'
 import { gravarPagina, pendentes, rascunhos } from './salvamento'
 import type { Documento } from './salvamento'
+import { trocaPronta } from './medirDesempenho'
 
 /* o Assistente de IA só é carregado na primeira vez que é aberto (botão ou Ctrl+J): não pesa na
    abertura do app */
@@ -173,6 +174,8 @@ function EditorPagina({
 
   // menu do botão direito: Desfazer/Refazer e "Salvar imagem como…" agem nesta página
   useLayoutEffect(() => registrarEditorDoMenu(editor, id), [editor, id])
+  // "Medir desempenho": a página nova montou (só conta durante uma medição)
+  useEffect(() => trocaPronta(), [id])
 
   // Ctrl+F abre a barra do Procurar (com o texto selecionado no editor ou no título, se houver);
   // com ela aberta, Ctrl+F volta o foco para o campo. Não vale com janelas por cima (Ctrl+K,

@@ -4,7 +4,103 @@ import { CaixaAviso } from './CaixaAviso'
 import { GRADIENTES } from './capas'
 
 /* ================= janela de escolha ================= */
-type Aba = 'galeria' | 'enviar' | 'link'
+type Aba = 'galeria' | 'enviar' | 'web'
+
+/* ===== arrastar imagem (1.2, rodada 2) =====
+   - Aba "Do computador": arquivo de imagem do Explorador (além do botão)
+   - Aba "Web": imagem arrastada do navegador ou de outro programa. Se vier o ARQUIVO, usa como o
+     "Do computador"; se vier só o LINK, baixa pelo caminho seguro de sempre (main/download.ts:
+     só http/https, tamanho, tipo e assinatura dos bytes)
+   - Arquivo: os mesmos tipos de imagem que o download aceita e no máximo 25 MB (o mesmo limite do
+     download); depois, a mesma compressão para WebP e o mesmo anexo no cofre (enviarArquivo)
+   - Enquanto a janela está aberta, soltar FORA da área não faz nada (nem vai para o editor
+     embaixo, nem abre o arquivo na janela) */
+const TIPOS_IMAGEM = /^image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml)$/
+const TAMANHO_MAXIMO = 25 * 1024 * 1024
+const NAO_E_IMAGEM =
+  'Isso não é uma imagem. Arraste uma imagem PNG, JPEG, GIF, WebP, AVIF, BMP ou SVG.'
+
+/** o que veio no arraste: um arquivo, um link de imagem ou nada que sirva */
+type Solto = { arquivo: File } | { link: string } | { erro: string }
+
+/** confere um arquivo de imagem (tipo e tamanho) */
+function conferirArquivoImagem(f: File): string | null {
+  if (!TIPOS_IMAGEM.test(f.type)) return NAO_E_IMAGEM
+  if (f.size > TAMANHO_MAXIMO) return 'A imagem passa de 25 MB. Escolha uma imagem menor.'
+  if (f.size === 0) return 'O arquivo está vazio.'
+  return null
+}
+
+/** lê o que foi solto. `aceitaLink`: só a aba Web baixa da internet */
+function lerSolto(dt: DataTransfer, aceitaLink: boolean): Solto {
+  const arquivos = [...dt.files]
+  if (arquivos.length) {
+    const img = arquivos.find((f) => TIPOS_IMAGEM.test(f.type)) ?? arquivos[0]
+    const erro = conferirArquivoImagem(img)
+    return erro ? { erro } : { arquivo: img }
+  }
+  if (!aceitaLink) return { erro: 'Arraste um arquivo de imagem do computador.' }
+  // navegador: a imagem vem como link (text/uri-list) e como HTML com <img src>
+  const candidatos: string[] = []
+  const html = dt.getData('text/html')
+  if (html) {
+    const img = new DOMParser().parseFromString(html, 'text/html').querySelector('img[src]')
+    if (img) candidatos.push(img.getAttribute('src') ?? '')
+  }
+  for (const l of dt.getData('text/uri-list').split(/\r?\n/))
+    if (l.trim() && !l.startsWith('#')) candidatos.push(l.trim())
+  candidatos.push(dt.getData('text/plain').trim())
+  const link = candidatos.find((c) => /^https?:\/\//i.test(c) && c.length <= 8192)
+  if (link) return { link }
+  if (candidatos.some((c) => /^data:image\//i.test(c)))
+    return { erro: 'Essa imagem não tem um link. Salve-a no computador e arraste o arquivo.' }
+  return { erro: NAO_E_IMAGEM }
+}
+
+/** área de soltar: destaque ao passar por cima (o contador evita piscar entre os filhos) */
+function AreaSoltar({
+  texto,
+  aceitaLink,
+  desativada,
+  onSolto
+}: {
+  texto: string
+  aceitaLink: boolean
+  desativada: boolean
+  onSolto: (s: Solto) => void
+}): React.JSX.Element {
+  const [sobre, setSobre] = useState(false)
+  const dentro = useRef(0)
+  return (
+    <div
+      className={'area-soltar' + (sobre ? ' sobre' : '')}
+      data-area-soltar=""
+      onDragEnter={(e) => {
+        e.preventDefault()
+        dentro.current++
+        setSobre(true)
+      }}
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = desativada ? 'none' : 'copy'
+      }}
+      onDragLeave={() => {
+        dentro.current = Math.max(0, dentro.current - 1)
+        if (!dentro.current) setSobre(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        dentro.current = 0
+        setSobre(false)
+        if (!desativada) onSolto(lerSolto(e.dataTransfer, aceitaLink))
+      }}
+    >
+      <span aria-hidden="true">⬇</span> {texto}
+    </div>
+  )
+}
 
 const limparTermo = (t: string): string =>
   t
@@ -86,6 +182,24 @@ export default function SeletorCapa({
   const [ocupado, setOcupado] = useState('')
   const [erro, setErro] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
+  const escolherArquivo = useRef<HTMLInputElement>(null)
+
+  // enquanto a janela está aberta, soltar fora da área de soltar não faz nada: nem insere a
+  // imagem no editor embaixo, nem abre o arquivo (captura: antes do editor)
+  useEffect(() => {
+    const foraDaArea = (e: DragEvent): void => {
+      if (e.target instanceof Element && e.target.closest('[data-area-soltar]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
+    }
+    window.addEventListener('dragover', foraDaArea, true)
+    window.addEventListener('drop', foraDaArea, true)
+    return () => {
+      window.removeEventListener('dragover', foraDaArea, true)
+      window.removeEventListener('drop', foraDaArea, true)
+    }
+  }, [])
 
   // fecha ao clicar fora
   useEffect(() => {
@@ -173,12 +287,26 @@ export default function SeletorCapa({
 
   const usarArquivo = async (arquivo: File | undefined): Promise<void> => {
     if (!arquivo) return
+    const problema = conferirArquivoImagem(arquivo)
+    if (problema) {
+      setErro(problema)
+      return
+    }
     setOcupado('Guardando imagem…')
+    setErro('')
     try {
       onEscolher({ tipo: 'imagem', valor: await enviarArquivo(arquivo), posY: 50 })
+    } catch (e) {
+      setErro('Não consegui guardar a imagem: ' + limparErro(e))
     } finally {
       setOcupado('')
     }
+  }
+
+  const usarSolto = (s: Solto): void => {
+    if ('erro' in s) setErro(s.erro)
+    else if ('arquivo' in s) void usarArquivo(s.arquivo)
+    else void usarImagemDaWeb(s.link)
   }
 
   return (
@@ -190,9 +318,9 @@ export default function SeletorCapa({
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="abas">
-        {(['galeria', 'enviar', 'link'] as Aba[]).map((a) => (
+        {(['galeria', 'enviar', 'web'] as Aba[]).map((a) => (
           <button key={a} className={aba === a ? 'sel' : ''} onClick={() => setAba(a)}>
-            {a === 'galeria' ? 'Galeria' : a === 'enviar' ? 'Do computador' : 'Link'}
+            {a === 'galeria' ? 'Galeria' : a === 'enviar' ? 'Do computador' : 'Web'}
           </button>
         ))}
       </div>
@@ -317,22 +445,38 @@ export default function SeletorCapa({
 
       {aba === 'enviar' && (
         <div className="area-enviar">
-          <label className="botao primario">
+          {/* botão de verdade (o <label> não recebia o foco pelo Tab) */}
+          <button
+            type="button"
+            className="botao primario"
+            disabled={!!ocupado}
+            onClick={() => escolherArquivo.current?.click()}
+          >
             Escolher imagem…
-            <input
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => usarArquivo(e.target.files?.[0])}
-            />
-          </label>
+          </button>
+          <input
+            ref={escolherArquivo}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              void usarArquivo(e.target.files?.[0])
+              e.target.value = '' // escolher o mesmo arquivo de novo também avisa
+            }}
+          />
+          <AreaSoltar
+            texto="ou arraste um arquivo de imagem para cá"
+            aceitaLink={false}
+            desativada={!!ocupado}
+            onSolto={usarSolto}
+          />
           <p className="sutil">
             A imagem é reduzida e comprimida automaticamente antes de ir para o cofre.
           </p>
         </div>
       )}
 
-      {aba === 'link' && (
+      {aba === 'web' && (
         <div className="area-enviar">
           <input
             className="campo"
@@ -348,6 +492,12 @@ export default function SeletorCapa({
           >
             Usar imagem
           </button>
+          <AreaSoltar
+            texto="ou arraste uma imagem do navegador ou de outro programa para cá"
+            aceitaLink
+            desativada={!!ocupado}
+            onSolto={usarSolto}
+          />
           <p className="sutil">
             A imagem é baixada e guardada no cofre — continua aparecendo mesmo sem internet.
           </p>

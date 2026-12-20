@@ -473,3 +473,71 @@ claro e o escuro.
 - [ ] Tab e Shift+Tab ficam dentro da janela; leitor de tela anuncia o título. Tema escuro e zoom
       alto (Ctrl +) → a janela cabe e o "Entendi" continua visível.
 - [ ] Instalação nova (sem a 1.1.1 antes) → a janela não aparece na primeira abertura.
+
+### 17.10 Mais rápido (rodada 2)
+
+- [ ] Página grande (umas 2000 linhas, de preferência com fundos fortes) → rolar com a roda do mouse
+      e com o touchpad: sem engasgos. Comparar com a 1.1.1 no mesmo computador, se possível.
+- [ ] Na mesma página, digitar e andar com as setas (no meio de trechos pintados): o cursor
+      acompanha sem atraso.
+- [ ] Trocar de página pela barra lateral e pelo Ctrl+K entre páginas grandes: abre rápido.
+- [ ] Ctrl + roda do mouse (sem apertar outra coisa antes) → dá zoom na primeira volta e a página
+      não rola; soltar o Ctrl e rolar → rola normal.
+- [ ] Trechos pintados depois de digitar, Enter, Backspace e Ctrl+Z: as pontas arredondadas
+      continuam certas.
+
+### 17.11 Medir desempenho (rodada 2)
+
+- [ ] Ctrl+K › "Medir desempenho" → explicação com "Começar" e "Cancelar". Cancelar e Esc fecham
+      sem medir.
+- [ ] Começar → fica só um aviso pequeno em cima com os segundos que faltam e "Parar agora".
+      Usar o app por 20 s (digitar, setas, trocar de página, rolar) → aparece o resultado.
+- [ ] O resultado tem versão, origem, Windows, zoom, blocos da página, tecla → tela, seta → cursor,
+      troca de página, rolagem, CPU e memória. **Não** tem título nem texto de página, pasta nem o
+      nome de usuário.
+- [ ] Copiar → "✓ Copiado"; colar num bloco de notas → é o mesmo texto mostrado. Fechar → nada
+      mais acontece.
+- [ ] Configurações › Sobre e suporte › "Medir desempenho" → ao começar, as Configurações fecham;
+      "Parar agora" mostra o resultado na hora.
+- [ ] Com zoom 125% → o resultado diz "Zoom: 125%".
+- [ ] **Na versão da Microsoft Store** (é aqui que se viu a lentidão): instalar a 1.2 pela Store →
+      abrir a página que estava lenta → Ctrl+K › "Medir desempenho" › Começar → usar a página como
+      de costume (digitar, setas, trocar de página e rolar) durante os 20 s → Copiar e guardar o
+      texto. Conferir que diz "Origem: Microsoft Store". Fazer o mesmo na versão portátil do
+      GitHub no mesmo computador, com a mesma página, e comparar os dois textos (tecla → tela, seta
+      → cursor, troca de página, rolagem, CPU e "Aceleração de GPU").
+- [ ] Nada gravado: o cofre e o backup não ganham arquivo novo por causa da medição.
+
+### 17.12 Blocos pintados de uma linha (rodada 2)
+
+- [ ] Uma página com texto, lista com marcador, lista numerada, tarefa, alternável e citação, cada
+      um com fundo claro e com fundo forte, um embaixo do outro → todos com a mesma altura e o mesmo
+      espaço entre eles, nos dois temas e com zoom 125% e 150%.
+- [ ] O alternável com fundo forte aparece pintado (antes não aparecia).
+- [ ] Blocos sem fundo continuam com o mesmo espaço da 1.1.1.
+- [ ] Com zoom 125% pode haver 1 pixel de diferença entre blocos iguais, conforme a posição na
+      tela (arredondamento do Windows; acontece também sem fundo e na 1.1.1).
+
+### 17.13 Capas: arrastar e soltar (rodada 2)
+
+- [ ] Trocar capa → as abas são "Galeria", "Do computador" e "Web".
+- [ ] "Do computador": arrastar um PNG/JPEG do Explorer para a área tracejada → a área se destaca
+      ao passar por cima; ao soltar, vira a capa.
+- [ ] Arrastar um .txt ou um PDF → mensagem "Isso não é uma imagem…"; a capa não muda.
+- [ ] "Web": arrastar uma imagem de uma página aberta no navegador → baixa e vira a capa (e
+      continua aparecendo sem internet). Arrastar um link de página (não imagem) → mensagem clara.
+- [ ] "Web": arrastar um arquivo de imagem do Explorer → funciona como no "Do computador".
+- [ ] Soltar uma imagem fora da área tracejada (no texto, embaixo da janela da capa) → nada
+      acontece (não insere a imagem na página).
+- [ ] Teclado: Tab chega ao "Escolher imagem…" (Enter abre a escolha de arquivo) e, na aba Web, ao
+      campo do link (colar + Enter funciona).
+- [ ] Tema escuro: a área tracejada aparece e o destaque também.
+
+### 17.14 Versão portátil: "Depois" lembrado (rodada 2)
+
+- [ ] Versão portátil com uma versão nova publicada → aviso com "Abrir página de download" e
+      "Depois". Clicar em "Depois" (ou no ×) → fechar e abrir o app → o aviso não volta para a
+      mesma versão; Configurações › Atualizações continua mostrando "Versão X disponível.".
+- [ ] Quando sair uma versão ainda mais nova → o aviso volta.
+- [ ] Instalador e Store: nada mudou (o "Depois" do instalador continua igual).
+

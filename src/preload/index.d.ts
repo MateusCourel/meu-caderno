@@ -172,7 +172,7 @@ declare global {
     | { fase: 'atualizado' } // está na versão mais recente
     | { fase: 'baixando'; versao: string; porcentagem: number } // instalador
     | { fase: 'pronta'; versao: string } // instalador: baixada e conferida
-    | { fase: 'disponivel'; versao: string } // portátil: só a página de download
+    | { fase: 'disponivel'; versao: string; dispensada?: boolean } // portátil: só a página de download (dispensada: a pessoa já disse "Depois" a esta versão)
     | { fase: 'erro'; motivo: string } // só de uma verificação pedida pelo botão
 
   interface InfoAtualizacao {
@@ -303,6 +303,8 @@ declare global {
       atualizacaoInstalar: () => Promise<ResultadoInstalar>
       /** portátil: abre a página das versões no navegador (endereço fixo no main) */
       atualizacaoAbrirPagina: () => Promise<boolean>
+      /** portátil: "Depois"/× no aviso; a versão fica guardada e só uma maior avisa de novo */
+      atualizacaoDispensar: () => Promise<boolean>
       aoMudarAtualizacao: (fn: (info: InfoAtualizacao) => void) => () => void
       /** menu do botão direito: o processo principal pergunta o que há no lugar clicado */
       aoPerguntarMenu: (fn: () => EstadoMenuContexto) => void
@@ -323,6 +325,12 @@ declare global {
       suporteCopiar: () => Promise<boolean>
       /** abre a pasta "registros" no Explorador (devolve '' ou a mensagem de erro do Windows) */
       abrirRegistros: () => Promise<string>
+      /** "Medir desempenho" (main/desempenho.ts): zera a contagem de CPU */
+      desempenhoComecar: () => Promise<boolean>
+      /** manda SÓ os números da medição; devolve o resumo exato que pode ser copiado */
+      desempenhoTexto: (numeros: unknown) => Promise<string>
+      /** copia o último resumo montado (só quando a pessoa clica em Copiar) */
+      desempenhoCopiar: () => Promise<boolean>
       /** "Novidades da versão" (main/novidades.ts): versão do app e desde qual versão mostrar as
        *  novidades ao abrir (null = não mostrar) */
       novidades: () => Promise<{ versao: string; desde: string | null }>

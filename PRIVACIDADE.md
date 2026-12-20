@@ -46,8 +46,9 @@ imagens) e, na versão baixada do GitHub, para procurar atualizações.
 - **Sem chave do Pixabay**, a busca de capas usa o **Openverse** (`api.openverse.org`, recebe o
   termo que você digitou) e a galeria de fotos usa o **Picsum** (`picsum.photos`, que não recebe
   nenhum termo). Isso só acontece quando você abre a escolha de capa.
-- Quando você cola ou insere o link de uma imagem, ou importa páginas do Notion que tenham
-  imagens na internet, o app baixa a imagem do site de onde ela vem.
+- Quando você cola ou insere o link de uma imagem (também ao arrastar uma imagem do navegador
+  para a capa), ou importa páginas do Notion que tenham imagens na internet, o app baixa a imagem
+  do site de onde ela vem.
 - Em todos esses casos, como em qualquer acesso à internet, o site recebe dados técnicos da
   conexão, como o seu endereço IP.
 
@@ -86,6 +87,15 @@ configurações, as chaves de API nem o que você colou ou importou (a sua pasta
 como `%USERPROFILE%`). Nada é enviado automaticamente: o registro só sai do computador se você
 copiar ("Configurações → Sobre e suporte → Copiar informações para suporte", que mostra o texto
 antes) e mandar. Você pode apagar a pasta `registros` quando quiser.
+
+**Medir desempenho:** só quando você pede (Ctrl+K ou "Configurações → Sobre e suporte → Medir
+desempenho"), o app mede por uns 20 segundos quanto tempo a tela leva para responder enquanto você
+usa o app, e mostra um resumo **só com números**: versão do app, de onde ele veio (Store, GitHub ou
+portátil), versão do Windows, zoom, quantos blocos tem a página aberta, tempos de resposta, CPU e
+memória. Não entram o texto nem os títulos das páginas, as teclas digitadas (só se foi uma letra ou
+uma seta), pastas nem o seu nome de usuário. O resumo não é gravado (nem no cofre, nem no backup,
+nem nos registros) e não é enviado: só vai para a área de transferência se você clicar em
+**Copiar**, para colar onde quiser.
 
 ## 7. Links externos
 

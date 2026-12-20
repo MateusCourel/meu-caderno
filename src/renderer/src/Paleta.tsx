@@ -15,6 +15,8 @@ interface Props {
   onAtalhos: () => void
   /** abre a janela "Novidades da versão" */
   onNovidades: () => void
+  /** abre "Medir desempenho" */
+  onDesempenho: () => void
   /** abre "Restaurar uma página de um backup" */
   onRestaurarPagina: () => void
   onAlternarTema: () => void
@@ -32,6 +34,7 @@ export default function Paleta({
   onConfig,
   onAtalhos,
   onNovidades,
+  onDesempenho,
   onRestaurarPagina,
   onAlternarTema,
   onFechar
@@ -59,6 +62,7 @@ export default function Paleta({
       { tipo: 'acao', icone: '⚙', nome: 'Abrir configurações', executar: onConfig },
       { tipo: 'acao', icone: '⌨', nome: 'Atalhos do teclado', executar: onAtalhos },
       { tipo: 'acao', icone: '✨', nome: 'Novidades da versão', executar: onNovidades },
+      { tipo: 'acao', icone: '⏱', nome: 'Medir desempenho', executar: onDesempenho },
       {
         tipo: 'acao',
         icone: '↺',

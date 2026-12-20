@@ -30,6 +30,8 @@ interface Props {
   onAtalhos: () => void
   /** abre a janela "Novidades da versão" (por cima das Configurações) */
   onNovidades: () => void
+  /** abre "Medir desempenho" (as Configurações fecham quando a medição começa) */
+  onDesempenho: () => void
   /** abre "Restaurar uma página de um backup" (por cima das Configurações) */
   onRestaurarPagina: () => void
   onFechar: () => void
@@ -53,6 +55,7 @@ export default function Configuracoes({
   alterarIndice,
   onAtalhos,
   onNovidades,
+  onDesempenho,
   onRestaurarPagina,
   onFechar
 }: Props): React.JSX.Element | null {
@@ -360,7 +363,12 @@ export default function Configuracoes({
           </p>
         </section>
 
-        <SecaoSobre onAtalhos={onAtalhos} onNovidades={onNovidades} mostrar={mostrar} />
+        <SecaoSobre
+          onAtalhos={onAtalhos}
+          onNovidades={onNovidades}
+          onDesempenho={onDesempenho}
+          mostrar={mostrar}
+        />
       </div>
     </div>
   )
@@ -376,10 +384,13 @@ export default function Configuracoes({
 function SecaoSobre({
   onAtalhos,
   onNovidades,
+  onDesempenho,
   mostrar
 }: {
   onAtalhos: () => void
   onNovidades: () => void
+  /** abre "Medir desempenho" (as Configurações fecham quando a medição começa) */
+  onDesempenho: () => void
   mostrar: (texto: string, tipo: Mensagem['tipo']) => void
 }): React.JSX.Element {
   const [sobre, setSobre] = useState<{ versao: string; origem: string } | null>(null)
@@ -470,6 +481,9 @@ function SecaoSobre({
           }}
         >
           Abrir a pasta dos registros
+        </button>
+        <button className="botao botao-desempenho" onClick={onDesempenho}>
+          Medir desempenho
         </button>
       </div>
       <p className="sutil">

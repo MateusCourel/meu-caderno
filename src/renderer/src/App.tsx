@@ -13,6 +13,8 @@ import {
 import Paleta from './Paleta'
 import PainelAtalhos from './PainelAtalhos'
 import PainelNovidades from './PainelNovidades'
+import PainelDesempenho from './PainelDesempenho'
+import { marcarTroca } from './medirDesempenho'
 import RestaurarPagina from './RestaurarPagina'
 import { PAINEIS_POR_CIMA } from './atalhos'
 import {
@@ -301,6 +303,7 @@ export default function App(): React.JSX.Element {
 
   /* ---------- ações ---------- */
   const abrir = useCallback((id: string) => {
+    marcarTroca() // "Medir desempenho": só conta durante uma medição
     setAtual(id)
     setVendoLixeira(false)
     localStorage.setItem('ultimaPagina', id)
@@ -887,6 +890,9 @@ export default function App(): React.JSX.Element {
     setNovidades({ versao: n.versao, desde: null, auto: false })
   }, [])
   const fecharNovidades = useCallback(() => setNovidades(null), [])
+  // "Medir desempenho" (1.2, rodada 2): Ctrl+K e Configurações › Sobre e suporte
+  const [desempenhoAberto, setDesempenhoAberto] = useState(false)
+  const fecharDesempenho = useCallback(() => setDesempenhoAberto(false), [])
   const fecharAtalhos = useCallback(() => setAtalhosAberto(false), [])
 
   const fecharConfig = useCallback(() => setConfigAberta(false), [])
@@ -1032,6 +1038,7 @@ export default function App(): React.JSX.Element {
           onConfig={() => setConfigAberta(true)}
           onAtalhos={abrirAtalhos}
           onNovidades={() => void abrirNovidades()}
+          onDesempenho={() => setDesempenhoAberto(true)}
           onRestaurarPagina={() => void abrirRestaurar()}
           onAlternarTema={() =>
             alterar((i) => {
@@ -1060,6 +1067,7 @@ export default function App(): React.JSX.Element {
             alterarIndice={alterar}
             onAtalhos={abrirAtalhos}
             onNovidades={() => void abrirNovidades()}
+            onDesempenho={() => setDesempenhoAberto(true)}
             onRestaurarPagina={() => void abrirRestaurar()}
             onFechar={fecharConfig}
           />
@@ -1072,6 +1080,14 @@ export default function App(): React.JSX.Element {
           desde={novidades.auto ? novidades.desde : null}
           aoAbrir={novidades.auto ? () => void window.api.novidadesVistas() : undefined}
           onFechar={fecharNovidades}
+        />
+      )}
+      {desempenhoAberto && (
+        <PainelDesempenho
+          onFechar={fecharDesempenho}
+          aoComecar={() => {
+            if (configAberta) fecharConfig()
+          }}
         />
       )}
       {restaurarAberto && (

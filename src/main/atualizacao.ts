@@ -31,7 +31,7 @@ type Estado =
   | { fase: 'atualizado' }
   | { fase: 'baixando'; versao: string; porcentagem: number }
   | { fase: 'pronta'; versao: string }
-  | { fase: 'disponivel'; versao: string }
+  | { fase: 'disponivel'; versao: string; dispensada?: boolean }
   | { fase: 'erro'; motivo: string }
 
 interface Info {
@@ -56,6 +56,9 @@ interface Ligacoes {
   definirAutomatica: (ligada: boolean) => void
   /** salva tudo pelo mesmo caminho do fechar e, se deu certo, chama aplicarAtualizacao() */
   instalarComSalvamento: () => Promise<ResultadoInstalar>
+  /** portátil: versão cujo aviso a pessoa dispensou ("Depois" ou ×), guardada na configuração */
+  dispensada: () => string | undefined
+  definirDispensada: (versao: string) => void
 }
 
 export type ResultadoInstalar = 'instalando' | 'cancelado' | 'indisponivel' | 'falhou' | 'teste'
@@ -166,6 +169,21 @@ function motivoAmigavel(e: unknown): string {
 const versaoValida = (v: unknown): v is string =>
   typeof v === 'string' && v.length <= 40 && /^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(v)
 
+/** portátil (1.2, rodada 2): a versão encontrada é maior que a dispensada? (sem dispensada: sim).
+ *  Compara só o X.Y.Z (pré-lançamentos não chegam aqui: allowPrerelease desligado) */
+export function avisarDeNovo(versao: string, dispensada: string | undefined): boolean {
+  if (!dispensada) return true
+  const partes = (v: string): number[] => v.split(/[-+]/)[0].split('.').map(Number)
+  const a = partes(versao)
+  const b = partes(dispensada)
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]
+  return false
+}
+
+/** versão dispensada lida da configuração: só uma versão válida vale */
+export const dispensadaValida = (v: unknown): string | undefined =>
+  versaoValida(v) ? v : undefined
+
 /* ---------- carregar o electron-updater (só quando for verificar) ---------- */
 type ModuloAtualizador = Partial<typeof import('electron-updater')> & {
   default?: Partial<typeof import('electron-updater')>
@@ -253,7 +271,10 @@ function verificar(manual: boolean): Promise<void> {
         return
       }
       if (modo() === 'portatil') {
-        definir({ fase: 'disponivel', versao })
+        // o aviso volta só quando sair uma versão MAIOR que a dispensada (o status nas
+        // Configurações mostra a versão disponível de qualquer jeito)
+        const dispensada = !avisarDeNovo(versao, ligacoes.dispensada())
+        definir({ fase: 'disponivel', versao, ...(dispensada ? { dispensada } : {}) })
         return
       }
       definir({ fase: 'baixando', versao, porcentagem: 0 })
@@ -344,6 +365,15 @@ export function registrarAtualizacao(l: Ligacoes): void {
   tratar('atualizacao:instalar', () => {
     if (estado.fase !== 'pronta' || modo() !== 'instalador') return 'indisponivel'
     return ligacoes.instalarComSalvamento()
+  })
+
+  // portátil: "Depois" ou × no aviso "Versão X disponível" guarda a versão na configuração do
+  // app (nunca no cofre). A versão vem do estado do main, não da tela. Instalador: só na sessão
+  tratar('atualizacao:dispensar', () => {
+    if (modo() !== 'portatil' || estado.fase !== 'disponivel') return false
+    ligacoes.definirDispensada(estado.versao)
+    definir({ ...estado, dispensada: true })
+    return true
   })
 
   tratar('atualizacao:abrirPagina', async () => {
