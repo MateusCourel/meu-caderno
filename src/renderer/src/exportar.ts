@@ -24,6 +24,7 @@ import { coresDoDestaque, EMOJI_PADRAO } from './destaqueBase'
 import { acertarTextoNosFortes, fundoClaro, fundoForte, TEXTO_EXTERNO } from './coresFundo'
 import { lerIndice, linkDoArquivo, situacaoDaPagina } from './subpaginas'
 import { ATRIBUTO_INDISPONIVEL } from './imagemIndisponivel'
+import { pontasNoHtml } from './pontasDoFundo'
 
 export type Formato = 'pdf' | 'docx' | 'md' | 'html' | 'txt'
 
@@ -109,6 +110,9 @@ const CSS = `
   p.arquivo { margin: 6px 0; }
   ul, ol { padding-left: 26px; }
   li input[type=checkbox] { margin-right: 6px; }
+  [data-style-type="backgroundColor"] { padding: 0.0625em 0; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
+  .folga-ini { padding-left: 2.5px; margin-left: -2.5px; }
+  .folga-fim { padding-right: 2.5px; margin-right: -2.5px; }
 `
 
 async function documentoHtml(
@@ -166,6 +170,8 @@ async function documentoHtml(
     img.replaceWith(aviso)
   })
   acertarTextoNosFortes(dom.body)
+  // marca-texto: cantos e folga nas pontas de cada trecho pintado, como no app (pontasDoFundo.ts)
+  pontasNoHtml(dom.body)
   const corpo = dom.body.innerHTML
   const t = escHtml(titulo || 'Sem título')
   // o arquivo exportado (e a janela que gera o PDF) não roda script nenhum: só o estilo da

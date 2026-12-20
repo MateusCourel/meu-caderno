@@ -145,6 +145,18 @@ O que há de novo na 1.2
 • Medir desempenho: resumo só com números para o suporte.
 • Ctrl+F cabe com zoom alto; novidades de cada versão numa janelinha.
 
+### Notas da versão 1.3 ("O que há de novo") — RASCUNHO
+
+Rodada 1; completar com o que entrar nas próximas rodadas (2: anexos órfãos).
+[CONFERIR o limite do campo na hora]
+
+O que há de novo na 1.3
+• Marca-texto mais bonito: uma pequena folga nas pontas e as letras cobertas por inteiro, sem
+  mexer no texto. Vale também para o HTML e o PDF.
+• Página com algum conteúdo estranho não deixa mais o editor em branco: o app mostra o que
+  consegue, avisa o que ficou de fora e não apaga nada.
+• App menor: instalação mais leve, sem mudar nada no uso.
+
 ### Outros campos
 
 | Campo | Sugestão |

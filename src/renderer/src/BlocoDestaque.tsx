@@ -103,6 +103,10 @@ export interface PropsDestaque {
   contentRef: (node: HTMLElement | null) => void
 }
 
+/** o emoji a mostrar: um texto; qualquer outra coisa (arquivo feito à mão) mostra o padrão, e o
+ *  valor do arquivo continua como está até a pessoa trocar o emoji (1.3, rodada 1) */
+const emojiDe = (e: unknown): string => (typeof e === 'string' && e ? e : EMOJI_PADRAO)
+
 /** o bloco dentro do editor: [emoji] texto */
 export function Destaque({ block, editor, contentRef }: PropsDestaque): React.JSX.Element {
   // com a janelinha aberta, guarda o botão em que ela fica presa
@@ -155,7 +159,7 @@ export function Destaque({ block, editor, contentRef }: PropsDestaque): React.JS
         aria-haspopup="dialog"
         aria-expanded={!!ancora}
       >
-        <span aria-hidden="true">{block.props.emoji || EMOJI_PADRAO}</span>
+        <span aria-hidden="true">{emojiDe(block.props.emoji)}</span>
       </button>
       <div className="destaque-texto" ref={contentRef} />
       {ancora && <JanelaEmoji ancora={ancora} onEscolher={escolher} onFechar={fechar} />}
@@ -180,7 +184,7 @@ export function DestaqueExterno({ block, contentRef }: PropsDestaque): React.JSX
       }}
     >
       <p style={{ margin: 0 }}>
-        <span>{(p.emoji || EMOJI_PADRAO) + ' '}</span>
+        <span>{emojiDe(p.emoji) + ' '}</span>
         <span ref={contentRef} />
       </p>
     </blockquote>

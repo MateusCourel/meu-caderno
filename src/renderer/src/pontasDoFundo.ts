@@ -14,6 +14,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
    fundo-fim no pedaço da ponta, dentro do <span> do fundo): só na tela, nunca no arquivo, no
    Ctrl+Z ou na gravação. Trecho = letras seguidas com o MESMO fundo no mesmo bloco de texto.
    Rodada 2 (desempenho): a cada mudança só os blocos de texto tocados são refeitos.
+   1.3, rodada 1: as pontas também ganham folga (folga-ini/folga-fim, ver folgaAntes abaixo).
    ========================================================= */
 
 const fundoDe = (no: NoPM): string | null => {
@@ -22,6 +23,28 @@ const fundoDe = (no: NoPM): string | null => {
       return String(m.attrs.stringValue)
   return null
 }
+
+/* FOLGA NAS PONTAS (1.3, rodada 1): o fundo começa uns 2–3 px antes da primeira letra e termina
+   depois da última (estilo.css: padding com margem negativa igual, o texto não anda). Só quando a
+   vizinha deixa: no começo, só depois de um espaço ou no começo do bloco (o fundo é pintado POR
+   CIMA da letra de antes, e cobriria um pedaço dela ou de um "("); no fim, só se a vizinha não é
+   letra nem número (a letra de depois fica por cima do fundo, mas um trecho no meio da palavra
+   pareceria pegar um pedaço da vizinha). `null` = começo/fim do bloco ou um nó que não é texto */
+export const folgaAntes = (vizinha: string | null): boolean =>
+  vizinha === null || /\s/.test(vizinha)
+export const folgaDepois = (vizinha: string | null): boolean =>
+  vizinha === null || !/[\p{L}\p{N}]/u.test(vizinha)
+
+/** classes da ponta: `fundo-ini`/`fundo-fim` (cantos) e `folga-ini`/`folga-fim` (folga) */
+const classes = (ini: boolean, fim: boolean, antes: string | null, depois: string | null): string =>
+  [
+    ini && 'fundo-ini',
+    ini && folgaAntes(antes) && 'folga-ini',
+    fim && 'fundo-fim',
+    fim && folgaDepois(depois) && 'folga-fim'
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 /** as pontas dos trechos pintados de UM bloco de texto (`pos` = início do bloco).
  *  A decoração cobre o pedaço de texto inteiro da ponta (antes era só a primeira e a última
@@ -33,29 +56,88 @@ function pontasDoBloco(no: NoPM, pos: number, decos: Decoration[]): void {
   let fimPrimeiro = 0 // fim do 1º pedaço
   let iniUltimo = 0 // começo do último pedaço
   let fim = 0
-  const fechar = (): void => {
+  let antes: string | null = null // a letra logo antes do trecho
+  let ultima: string | null = null // a última letra do nó anterior (null: começo ou não é texto)
+  const fechar = (depois: string | null): void => {
     if (cor === null) return
     if (fim === fimPrimeiro)
-      decos.push(Decoration.inline(ini, fim, { class: 'fundo-ini fundo-fim' }))
+      decos.push(Decoration.inline(ini, fim, { class: classes(true, true, antes, depois) }))
     else {
-      decos.push(Decoration.inline(ini, fimPrimeiro, { class: 'fundo-ini' }))
-      decos.push(Decoration.inline(iniUltimo, fim, { class: 'fundo-fim' }))
+      decos.push(Decoration.inline(ini, fimPrimeiro, { class: classes(true, false, antes, null) }))
+      decos.push(Decoration.inline(iniUltimo, fim, { class: classes(false, true, null, depois) }))
     }
   }
   no.forEach((filho, desloc) => {
     const c = filho.isText ? fundoDe(filho) : null
     const de = pos + 1 + desloc
+    const texto = filho.isText ? (filho.text ?? '') : ''
     if (c !== null && c === cor) {
       iniUltimo = de
       fim = de + filho.nodeSize
     } else {
-      fechar()
+      fechar(texto ? texto[0] : null)
       cor = c
+      antes = ultima
       ini = iniUltimo = de
       fim = fimPrimeiro = de + filho.nodeSize
     }
+    ultima = texto ? texto[texto.length - 1] : null
   })
-  fechar()
+  fechar(null)
+}
+
+/** a letra logo antes / logo depois de `pos`, no mesmo bloco de texto (null: começo/fim do bloco
+ *  ou um nó que não é texto). Para a prévia da cor (previaCor.ts) */
+export function vizinhas(doc: NoPM, de: number, ate: number): [string | null, string | null] {
+  const a = doc.resolve(de).nodeBefore
+  const d = doc.resolve(ate).nodeAfter
+  return [
+    a?.isText && a.text ? a.text[a.text.length - 1] : null,
+    d?.isText && d.text ? d.text[0] : null
+  ]
+}
+
+/** HTML exportado (HTML e PDF): as mesmas pontas do app. Em cada bloco de texto, letras seguidas
+ *  com o mesmo fundo formam um trecho; o <span> da primeira e o da última letra ganham os cantos e
+ *  a folga (com a mesma regra das vizinhas), em estilo próprio do elemento */
+export function pontasNoHtml(raiz: ParentNode): void {
+  const BLOCO = 'p, h1, h2, h3, h4, h5, h6, li, td, th, figcaption, pre, blockquote, div, article'
+  const FUNDO = '[data-style-type="backgroundColor"]'
+  const blocos = new Set<Element>()
+  for (const s of raiz.querySelectorAll(FUNDO)) {
+    const b = s.closest(BLOCO)
+    if (b) blocos.add(b)
+  }
+  for (const bloco of blocos) {
+    const textos: Text[] = []
+    const andar = bloco.ownerDocument.createTreeWalker(bloco, NodeFilter.SHOW_TEXT)
+    for (let n = andar.nextNode(); n; n = andar.nextNode())
+      if (n.parentElement?.closest(BLOCO) === bloco && (n as Text).data) textos.push(n as Text)
+    const fundo = (t: Text): Element | null => {
+      const s = t.parentElement?.closest(FUNDO)
+      return s && bloco.contains(s) ? s : null
+    }
+    let i = 0
+    while (i < textos.length) {
+      const s0 = fundo(textos[i])
+      const cor = s0?.getAttribute('data-value')
+      if (!s0 || !cor || cor === 'default') {
+        i++
+        continue
+      }
+      let j = i
+      while (j + 1 < textos.length && fundo(textos[j + 1])?.getAttribute('data-value') === cor) j++
+      const s1 = fundo(textos[j]) as HTMLElement
+      const antes = i > 0 ? textos[i - 1].data.slice(-1) : null
+      const depois = j + 1 < textos.length ? textos[j + 1].data[0] : null
+      const ini = s0 as HTMLElement
+      ini.style.borderTopLeftRadius = ini.style.borderBottomLeftRadius = '3px'
+      s1.style.borderTopRightRadius = s1.style.borderBottomRightRadius = '3px'
+      if (folgaAntes(antes)) ini.classList.add('folga-ini')
+      if (folgaDepois(depois)) s1.classList.add('folga-fim')
+      i = j + 1
+    }
+  }
 }
 
 /** pontas de todos os trechos pintados do documento (ao abrir a página) */

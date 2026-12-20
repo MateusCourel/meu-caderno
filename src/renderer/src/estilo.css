@@ -279,6 +279,16 @@ input {
   padding: 60px;
   color: var(--perigo);
 }
+/* página com blocos que o editor não conseguiu mostrar (conteudoInvalido.ts, 1.3) */
+.aviso-conteudo {
+  margin: 0 54px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--perigo);
+  border-radius: 6px;
+  color: var(--texto);
+  font-size: 14px;
+  line-height: 1.45;
+}
 .pagina.vazio,
 .pagina.lixeira {
   padding-left: 54px;
@@ -1856,18 +1866,49 @@ mark {
    as pontas). Ao quebrar a linha o fundo é cortado reto (slice), como uma faixa que continua na
    linha de baixo: arredondar cada linha (clone) faria o pedaço da ponta ter canto em toda linha
    e os do meio, não */
+/* 1.3, rodada 1: (1) ALTURA: o fundo de um texto em linha cobre só o corpo da fonte, e na Inter as
+   pernas (g, j, p, q, y) e os acentos das maiúsculas chegam exatamente na borda dele (medido:
+   16 px acima da base e 4 abaixo, numa letra de 16 px). Um padding em cima e embaixo aumenta só a
+   área pintada: em texto em linha, padding vertical não muda a altura da linha nem o lugar das
+   letras. Valor: metade da entrelinha de cada lado (1lh - 1,25em = espaço entre corpos, na Inter),
+   no máximo 1/16 da letra: 1 px na letra de 16 px (sobra 1 px em volta da tinta e ainda ficam 2 px
+   entre duas linhas pintadas seguidas); numa linha apertada, zero (nunca encosta na vizinha).
+   (2) FOLGA NAS PONTAS: 2 a 3 px antes da primeira letra e depois da última, com uma margem
+   negativa do mesmo tamanho: a caixa não fica mais larga, então nada anda para os lados e a
+   quebra de linha não muda (box-shadow também não empurraria, mas não segue os cantos cortados
+   da quebra nem as pontas arredondadas, e um contorno colorido apareceria em volta de cada
+   pedaço). Com o corte reto (slice), o padding do começo só vale na primeira linha do trecho e o
+   do fim só na última: na quebra a faixa continua reta. pontasDoFundo.ts diz onde há folga
+   (folga-ini/folga-fim: não ao lado de uma letra, para não cobrir a vizinha) e previaCor.ts faz o
+   mesmo na prévia da cor */
+.bn-editor {
+  --fundo-folga: clamp(2px, 0.15em, 3px);
+}
 .bn-editor [data-style-type='backgroundColor'] {
   border-radius: 0;
   box-decoration-break: slice;
   -webkit-box-decoration-break: slice;
+  padding-block: min(0.0625em, max(0px, (1lh - 1.25em) / 4));
 }
-.bn-editor [data-style-type='backgroundColor']:has(.fundo-ini) {
+.bn-editor [data-style-type='backgroundColor']:has(.fundo-ini),
+.bn-editor [data-style-type='backgroundColor'].previa-ini {
   border-start-start-radius: 3px;
   border-end-start-radius: 3px;
 }
-.bn-editor [data-style-type='backgroundColor']:has(.fundo-fim) {
+.bn-editor [data-style-type='backgroundColor']:has(.fundo-fim),
+.bn-editor [data-style-type='backgroundColor'].previa-fim {
   border-start-end-radius: 3px;
   border-end-end-radius: 3px;
+}
+.bn-editor [data-style-type='backgroundColor']:has(.folga-ini),
+.bn-editor [data-style-type='backgroundColor'].previa-folga-ini {
+  padding-inline-start: var(--fundo-folga);
+  margin-inline-start: calc(-1 * var(--fundo-folga));
+}
+.bn-editor [data-style-type='backgroundColor']:has(.folga-fim),
+.bn-editor [data-style-type='backgroundColor'].previa-folga-fim {
+  padding-inline-end: var(--fundo-folga);
+  margin-inline-end: calc(-1 * var(--fundo-folga));
 }
 
 /* tema escuro: fundo do bloco de código um pouco mais claro que a página */

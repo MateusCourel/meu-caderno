@@ -541,3 +541,53 @@ claro e o escuro.
 - [ ] Quando sair uma versão ainda mais nova → o aviso volta.
 - [ ] Instalador e Store: nada mudou (o "Depois" do instalador continua igual).
 
+
+## 18. Novidades da 1.3
+
+### 18.1 Marca-texto com folga nas pontas (rodada 1)
+
+- [ ] Pintar com fundo (claro e forte) um trecho no meio de uma frase → uma pequena folga (2–3 px)
+      antes da primeira e depois da última letra. As letras **não saem do lugar**: comparar com a
+      mesma frase sem fundo logo abaixo, ou desfazer com Ctrl+Z e olhar se nada pula.
+- [ ] Trecho com g, j, p, q, y, ç e acentos (Á, Ê, Ü) → o fundo cobre as pernas e os acentos sem
+      encostar no texto das linhas de cima e de baixo; a altura da linha não muda.
+- [ ] Trecho pintado com negrito, itálico ou link no meio → continua um retângulo só, com folga só
+      nas duas pontas.
+- [ ] Trecho longo que quebra de linha → a faixa é cortada reta na beirada e continua na linha de
+      baixo; a segunda linha começa alinhada com o resto do texto (sem folga no começo).
+- [ ] Pintar só um pedaço de uma palavra (ex.: "pala" de "palavra") → sem folga do lado em que a
+      palavra continua.
+- [ ] Prévia da cor (passar o mouse pelas cores) → a folga aparece também na prévia e some ao tirar
+      o mouse.
+- [ ] Tema claro e escuro; zoom 100%, 150% e 200%.
+- [ ] Exportar HTML e PDF → o marca-texto sai com a mesma folga e os cantos arredondados. (O Word
+      não tem folga: o sombreamento dele não tem espaço interno.)
+
+### 18.2 Página com conteúdo que o editor não aceita (rodada 1)
+
+Só com uma **cópia** do cofre (ou um cofre de teste), nunca com o cofre de verdade.
+
+- [ ] Numa página de teste, editar o arquivo `paginas/<id>.json` com o app fechado e trocar o
+      `"type"` de um bloco por um nome inventado (ex.: `"tipoQueNaoExiste"`). Abrir a página → o
+      resto aparece normalmente e, em cima, o aviso "⚠ Parte desta página não pôde ser mostrada
+      (1 bloco)…".
+- [ ] Editar o resto da página, trocar de página, fechar e abrir o app → o bloco estranho continua
+      no arquivo, no mesmo lugar (conferir no `.json`), e o aviso volta.
+- [ ] Só abrir e fechar a página, sem editar → o arquivo continua igual, byte a byte.
+- [ ] Configurações › Sobre e suporte › registro de erros → uma linha "página com conteúdo que o
+      editor não aceita… (tipo: tipo de bloco desconhecido)", sem o texto da página.
+- [ ] Arquivo com JSON quebrado → continua a mensagem de antes ("⚠ Não consegui abrir esta
+      página…"), sem apagar nada.
+- [ ] Página vazia (`"blocos": []`) → abre com uma linha vazia, sem aviso.
+
+### 18.3 App menor (rodada 1)
+
+- [ ] Tamanho: o `Meu-Caderno-1.3.0-Portatil.exe` e o instalador ficam bem menores que os da 1.2
+      (o `app.asar` estimado passa de ~66 MB para ~11 MB).
+- [ ] Na versão empacotada de verdade (portátil e instalador): abrir, editar, imagens, exportar
+      PDF/Word/HTML/Markdown, importar do Notion, backup e restaurar página, Assistente (com e sem
+      chave), capas, "Medir desempenho".
+- [ ] Atualização pelo GitHub (instalador e portátil): Configurações › Atualizações › "Verificar
+      agora" responde sem erro (o electron-updater é o único pacote que ficou no `node_modules`
+      do pacote).
+- [ ] Store: o .appx abre e funciona igual (o electron-updater não é carregado na Store).

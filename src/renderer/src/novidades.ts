@@ -11,6 +11,14 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    versao: '1.3.0',
+    itens: [
+      'Marca-texto mais bonito: o fundo do texto ganhou uma pequena folga antes da primeira e depois da última letra, e cobre as letras inteiras (as pernas do g, j, p, q, y e os acentos) sem encostar nas linhas de cima e de baixo. O texto não sai do lugar. Vale também para o HTML e o PDF exportados.',
+      'Página com algum conteúdo estranho (vindo de outro app, de uma versão diferente ou de um arquivo mexido à mão) não deixa mais o editor em branco: o app mostra tudo o que consegue e avisa o que ficou de fora. Nada é apagado, nem quando você edita o resto da página.',
+      'App menor: o instalador e a versão portátil ficaram bem mais leves, sem mudar nada no uso.'
+    ]
+  },
+  {
     versao: '1.2.0',
     itens: [
       'Fundo forte: além dos fundos claros, o seletor de cor tem 9 cores de fundo mais vivas, para o texto, os blocos e os destaques. A letra muda sozinha para continuar fácil de ler.',

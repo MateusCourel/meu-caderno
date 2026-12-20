@@ -1,4 +1,5 @@
 import {
+  Component,
   lazy,
   Suspense,
   useCallback,
@@ -20,8 +21,7 @@ import {
   SideMenu,
   SideMenuController,
   SuggestionMenuController,
-  useBlockNoteEditor,
-  useCreateBlockNote
+  useBlockNoteEditor
 } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { extensoesCodigo, schema } from './codigo'
@@ -63,6 +63,7 @@ import { atualizarBusca } from './busca'
 import { gravarPagina, pendentes, rascunhos } from './salvamento'
 import type { Documento } from './salvamento'
 import { trocaPronta } from './medirDesempenho'
+import { criarEditor, quantosGuardados } from './conteudoInvalido'
 
 /* o Assistente de IA só é carregado na primeira vez que é aberto (botão ou Ctrl+J): não pesa na
    abertura do app */
@@ -91,13 +92,19 @@ export default function Editor(props: Props): React.JSX.Element {
     rascunhos.get(props.meta.id)
   )
   const [erro, setErro] = useState('')
+  const [doDisco, setDoDisco] = useState(false)
 
   useEffect(() => {
     let vivo = true
     if (rascunhos.has(props.meta.id)) return
     window.api
       .lerPagina(props.meta.id)
-      .then((b) => vivo && setBlocos(b && b.length ? (b as Documento) : null))
+      .then((b) => {
+        if (!vivo) return
+        setDoDisco(true)
+        // "blocos" que não é uma lista (arquivo feito à mão): abre e guarda como está
+        setBlocos(Array.isArray(b) ? (b.length ? (b as Documento) : null) : b ? [b] : null)
+      })
       .catch((e: Error) => vivo && setErro(e.message))
     return () => {
       vivo = false
@@ -107,7 +114,44 @@ export default function Editor(props: Props): React.JSX.Element {
   // se o arquivo estiver corrompido, NÃO abre o editor (senão salvaria uma página vazia por cima)
   if (erro) return <div className="pagina aviso">⚠ Não consegui abrir esta página: {erro}</div>
   if (blocos === undefined) return <div className="pagina" />
-  return <EditorPagina {...props} inicial={blocos ?? undefined} />
+  return (
+    <LimiteDaPagina>
+      <EditorPagina {...props} inicial={blocos ?? undefined} doDisco={doDisco} />
+    </LimiteDaPagina>
+  )
+}
+
+/** qualquer erro ao desenhar a página (um bloco que quebra ao aparecer, por exemplo) fica só na
+ *  área da página, com um aviso: antes derrubava a tela inteira (1.3, rodada 1). O editor que
+ *  quebrou é desmontado; se havia mudança ainda não gravada, ela é gravada como sempre */
+class LimiteDaPagina extends Component<{ children: React.ReactNode }, { erro: boolean }> {
+  state = { erro: false }
+  static getDerivedStateFromError(): { erro: boolean } {
+    return { erro: true }
+  }
+  componentDidCatch(erro: unknown): void {
+    try {
+      const e = erro instanceof Error ? erro : null
+      window.api.registrarErroTela({
+        tipo: 'erro',
+        mensagem: `erro ao mostrar a página (${e?.name ?? typeof erro}); a página não foi gravada por causa disso`,
+        pilha: e?.stack?.slice(0, 3000),
+        onde: 'mostrar página'
+      })
+    } catch {
+      /* sem registro: segue */
+    }
+  }
+  render(): React.ReactNode {
+    if (this.state.erro)
+      return (
+        <div className="pagina aviso" role="alert">
+          ⚠ Não consegui mostrar esta página. O arquivo dela não foi alterado. Abra outra página e
+          volte, ou feche e abra o app de novo.
+        </div>
+      )
+    return this.props.children
+  }
 }
 
 function EditorPagina({
@@ -115,45 +159,60 @@ function EditorPagina({
   caminho,
   escuro,
   acoes,
-  inicial
-}: Props & { inicial?: Documento }): React.JSX.Element {
+  inicial,
+  doDisco
+}: Props & { inicial?: Documento; doDisco: boolean }): React.JSX.Element {
   const id = meta.id
-  const editor = useCreateBlockNote({
-    schema, // bloco de código com seletor de linguagem
-    // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
-    // nos ⠿ para blocos espalhados)
-    // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
-    // + bloco "Página" que sai da página manda a subpágina para a Lixeira; recortar só marca (acoesPagina.ts)
-    // + Ctrl+Z por palavra, não por tempo (desfazerPorPalavra.ts)
-    // + imagem da internet colada/arrastada/inserida por link vai para o cofre (imagensDaWeb.ts)
-    // + menus "/" e ":" reabrem depois de trocar de janela; Esc fecha de vez (reabrirMenuSugestao.ts)
-    // + o que é colado/solto entra sem U+FFFC, o "OBJ" (limparColagem.ts)
-    // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
-    // + destaques do Procurar na página, Ctrl+F (procurarNaPagina.ts)
-    // + arrastar a seleção de texto até a margem para no começo/fim da linha (selecaoNaMargem.ts)
-    // + fundo do texto num retângulo só, cantos só nas pontas do trecho (pontasDoFundo.ts)
-    // + prévia da cor ao passar o mouse no seletor de cor (previaCor.ts)
-    extensions: [
-      ...extensoesCodigo,
-      selecaoDeBlocos(),
-      linhaDepoisDoDivisor(),
-      vigiaBlocoPagina(),
-      desfazerPorPalavra(),
-      imagensDaWeb(),
-      reabrirMenuSugestao(),
-      limparColagem(),
-      arquivoNoBlocoVazio(),
-      procurarNaPagina(),
-      selecaoNaMargem(),
-      pontasDoFundo(),
-      previaCor()
-    ],
-    initialContent: inicial,
-    dictionary: pt,
-    uploadFile: enviarArquivo,
-    // texto colado com "- ", "# ", "1. " etc. vira lista/título de verdade
-    pasteHandler: ({ defaultPasteHandler }) => defaultPasteHandler({ plainTextAsMarkdown: true })
-  })
+  // como o useCreateBlockNote do BlockNote (criado uma vez por página), mas sem derrubar a tela
+  // quando o conteúdo não entra: os blocos ruins ficam de fora e guardados (conteudoInvalido.ts)
+  const editor = useMemo(
+    () =>
+      criarEditor(
+        id,
+        {
+          schema, // bloco de código com seletor de linguagem
+          // cores no código + seleção de bloco inteiro pelos ⠿ (Ctrl+C/X/D, Del, Esc; Ctrl/Shift+clique
+          // nos ⠿ para blocos espalhados)
+          // + "---" leva o cursor para a linha abaixo do novo divisor (divisor.ts)
+          // + bloco "Página" que sai da página manda a subpágina para a Lixeira; recortar só marca (acoesPagina.ts)
+          // + Ctrl+Z por palavra, não por tempo (desfazerPorPalavra.ts)
+          // + imagem da internet colada/arrastada/inserida por link vai para o cofre (imagensDaWeb.ts)
+          // + menus "/" e ":" reabrem depois de trocar de janela; Esc fecha de vez (reabrirMenuSugestao.ts)
+          // + o que é colado/solto entra sem U+FFFC, o "OBJ" (limparColagem.ts)
+          // + arquivo solto/colado numa imagem vazia preenche ela, com a legenda (arquivoNoBlocoVazio.ts)
+          // + destaques do Procurar na página, Ctrl+F (procurarNaPagina.ts)
+          // + arrastar a seleção de texto até a margem para no começo/fim da linha (selecaoNaMargem.ts)
+          // + fundo do texto num retângulo só, cantos só nas pontas do trecho (pontasDoFundo.ts)
+          // + prévia da cor ao passar o mouse no seletor de cor (previaCor.ts)
+          extensions: [
+            ...extensoesCodigo,
+            selecaoDeBlocos(),
+            linhaDepoisDoDivisor(),
+            vigiaBlocoPagina(),
+            desfazerPorPalavra(),
+            imagensDaWeb(),
+            reabrirMenuSugestao(),
+            limparColagem(),
+            arquivoNoBlocoVazio(),
+            procurarNaPagina(),
+            selecaoNaMargem(),
+            pontasDoFundo(),
+            previaCor()
+          ],
+          dictionary: pt,
+          uploadFile: enviarArquivo,
+          // texto colado com "- ", "# ", "1. " etc. vira lista/título de verdade
+          pasteHandler: ({ defaultPasteHandler }) =>
+            defaultPasteHandler({ plainTextAsMarkdown: true })
+        },
+        inicial,
+        doDisco
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- criado uma vez, como no BlockNote
+    []
+  )
+  // blocos deixados de fora ao abrir (o aviso fica enquanto a página está aberta)
+  const [guardados] = useState(() => quantosGuardados(id))
   const timer = useRef<number | undefined>(undefined)
   const sujo = useRef(rascunhos.has(id)) // aberta de um rascunho = ainda precisa gravar
   const acoesRef = useRef(acoes)
@@ -454,6 +513,13 @@ function EditorPagina({
             )}
           </div>
         </div>
+        {guardados > 0 && (
+          <div className="aviso-conteudo" role="status">
+            ⚠ Parte desta página não pôde ser mostrada ({guardados}{' '}
+            {guardados === 1 ? 'bloco' : 'blocos'}). Nada foi apagado: o que não aparece continua
+            guardado no arquivo da página, no mesmo lugar, mesmo que você edite o resto.
+          </div>
+        )}
         <BlockNoteView
           editor={editor}
           theme={escuro ? 'dark' : 'light'}

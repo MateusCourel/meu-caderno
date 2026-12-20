@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PartialBlock } from '@blocknote/core'
+import { devolverGuardados, esquecerGuardados } from './conteudoInvalido'
 
 /* Estado das gravações que falharam (páginas e índice).
  * Cada falha fica guardada por uma chave ('indice', 'pagina:<id>') com o motivo e uma
@@ -68,7 +69,8 @@ export const rascunhos = new Map<string, Documento>()
 /** Grava a página; se falhar, mostra o aviso, agenda nova tentativa e repassa o erro. */
 export async function gravarPagina(id: string, doc: Documento): Promise<void> {
   try {
-    await window.api.salvarPagina(id, doc)
+    // blocos que o editor não conseguiu mostrar voltam para o lugar deles (conteudoInvalido.ts)
+    await window.api.salvarPagina(id, devolverGuardados(id, doc))
     registrarSucesso('pagina:' + id)
   } catch (e) {
     // a nova tentativa usa o que estiver pendente na hora (o conteúdo mais recente)
@@ -103,7 +105,7 @@ export async function gravarPaginaFechada(id: string, doc: Documento): Promise<v
   // abre já com ele (e não com uma versão que logo seria gravada por cima)
   rascunhos.set(id, doc)
   try {
-    await window.api.salvarPagina(id, doc)
+    await window.api.salvarPagina(id, devolverGuardados(id, doc))
   } catch (e) {
     if (rascunhos.get(id) === doc) {
       if (anterior) rascunhos.set(id, anterior)
@@ -120,6 +122,7 @@ export async function gravarPaginaFechada(id: string, doc: Documento): Promise<v
 export function esquecerPagina(id: string): void {
   pendentes.delete(id)
   rascunhos.delete(id)
+  esquecerGuardados(id)
   registrarSucesso('pagina:' + id) // tira o aviso e cancela a nova tentativa
 }
 

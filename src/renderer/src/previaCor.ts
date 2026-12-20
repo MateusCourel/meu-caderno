@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from 'prosemirror-state'
 import type { Mark } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import type { EditorView } from 'prosemirror-view'
+import { folgaAntes, folgaDepois, vizinhas } from './pontasDoFundo'
 
 /* =========================================================
    PRÉVIA DA COR (1.2, rodada 1b)
@@ -118,7 +119,7 @@ function emVolta(inline: Element): { fundo: string; cor: string; forte: boolean 
 function decoracoesDoTexto(view: EditorView, p: Previa): DecorationSet {
   const { doc, selection } = view.state
   if (selection.empty) return DecorationSet.empty
-  const decos: Decoration[] = []
+  const decos: { de: number; ate: number; attrs: Record<string, string>; bloco: number }[] = []
   const cache = new Map<number, ReturnType<typeof emVolta>>()
   doc.nodesBetween(selection.from, selection.to, (no, pos) => {
     if (!no.isText) return true
@@ -159,10 +160,29 @@ function decoracoesDoTexto(view: EditorView, p: Previa): DecorationSet {
       const cor = fundo && ctx.forte ? 'var(--tema-editor-texto)' : ctx.cor
       attrs = { 'data-previa': '', style: `color: ${cor}` }
     }
-    if (attrs) decos.push(Decoration.inline(de, ate, attrs))
+    if (attrs) decos.push({ de, ate, attrs, bloco: inicio })
     return false
   })
-  return DecorationSet.create(doc, decos)
+  // fundo novo: cantos e folga nas pontas do trecho de cada bloco, como no texto já pintado
+  // (pontasDoFundo.ts: mesma regra das vizinhas). Classes próprias da prévia: as do texto pintado
+  // em volta (fundo-ini...) fariam a marca de fora ganhar a folga
+  if (p.tipo === 'backgroundColor' && p.cor !== 'default')
+    decos.forEach((d, i) => {
+      const extra: string[] = []
+      if (decos[i - 1]?.bloco !== d.bloco) {
+        extra.push('previa-ini')
+        if (folgaAntes(vizinhas(doc, d.de, d.ate)[0])) extra.push('previa-folga-ini')
+      }
+      if (decos[i + 1]?.bloco !== d.bloco) {
+        extra.push('previa-fim')
+        if (folgaDepois(vizinhas(doc, d.de, d.ate)[1])) extra.push('previa-folga-fim')
+      }
+      if (extra.length) d.attrs = { ...d.attrs, class: extra.join(' ') }
+    })
+  return DecorationSet.create(
+    doc,
+    decos.map((d) => Decoration.inline(d.de, d.ate, d.attrs))
+  )
 }
 
 /* ---------- a API ---------- */
