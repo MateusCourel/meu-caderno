@@ -554,7 +554,7 @@ claro e o escuro.
 - [ ] Trecho pintado com negrito, itálico ou link no meio → continua um retângulo só, com folga só
       nas duas pontas.
 - [ ] Trecho longo que quebra de linha → a faixa é cortada reta na beirada e continua na linha de
-      baixo; a segunda linha começa alinhada com o resto do texto (sem folga no começo).
+      baixo. (Desde a rodada 2, com a folga também na quebra: ver FS7.)
 - [ ] Pintar só um pedaço de uma palavra (ex.: "pala" de "palavra") → sem folga do lado em que a
       palavra continua.
 - [ ] Prévia da cor (passar o mouse pelas cores) → a folga aparece também na prévia e some ao tirar
@@ -591,3 +591,101 @@ Só com uma **cópia** do cofre (ou um cofre de teste), nunca com o cofre de ver
       agora" responde sem erro (o electron-updater é o único pacote que ficou no `node_modules`
       do pacote).
 - [ ] Store: o .appx abre e funciona igual (o electron-updater não é carregado na Store).
+
+### 18.4 Rodada 2: roda do mouse, quebra do marca-texto, licenças e anexos sem uso
+
+Para os testes de anexos, use uma **cópia** do cofre (ou um cofre de teste), nunca o de verdade.
+
+**Roda do mouse nas janelas**
+
+- [ ] **FS1 — Novidades, janela pequena.** Deixar a janela do app em ~800×600 e o zoom em 150%
+      (Ctrl+= três vezes). Abrir uma página comprida e rolar até o meio dela. Abrir Configurações ›
+      Sobre e suporte › "Novidades da versão" › "Ver todas as versões". Com o mouse em cima da
+      lista, girar a roda até o fim → a lista rola até a última versão; o rodapé ("Entendi")
+      continua visível o tempo todo. Continuar girando no fim e depois voltar ao começo e continuar
+      girando para cima → **a página de trás não se mexe** (conferir fechando o painel: ela está no
+      mesmo lugar).
+- [ ] **FS2 — Fundo escurecido e cabeçalho.** Com as Novidades abertas, girar a roda em cima do
+      fundo escurecido (fora do painel) e em cima do título do painel → nada rola.
+- [ ] **FS3 — Teclado.** Nas Novidades, Tab até a lista (aparece um contorno) e usar Page Down,
+      Page Up, setas, Home e End → a lista rola; a página de trás não.
+- [ ] **FS4 — Tema escuro.** Tema escuro, Novidades abertas → a barra de rolagem da lista é escura.
+- [ ] **FS5 — Zoom com a janela aberta.** Com as Novidades abertas, Ctrl+roda → o zoom muda (o
+      aviso de zoom aparece), como antes.
+- [ ] **FS6 — Todas as outras.** Repetir FS1 e FS2 (roda no meio, no fim e no começo) em: Atalhos
+      (F1), Configurações (cada seção, até Atualizações), Licenças de terceiros, Medir desempenho
+      (antes e depois de medir), Capa (Galeria, Web, Do computador), Ctrl+K, Assistente, Restaurar
+      uma página…, "Mover para…" de um bloco, menu de linguagem de um bloco de código e a caixa
+      "Esvaziar a Lixeira?" → em todas a roda rola só a janela (quando ela é maior que a tela) e
+      nunca a página.
+
+**Marca-texto onde a linha quebra**
+
+- [ ] **FS7 — Quebra com corte reto.** Pintar (fundo claro amarelo e depois fundo forte vermelho)
+      um trecho comprido que quebre em 3 linhas → no fim de cada linha a faixa passa um pouquinho
+      (2–3 px) da última letra, e no começo da linha de baixo começa um pouquinho antes da primeira
+      letra; os cantos nesses lados são **retos**; só a primeira e a última ponta do trecho são
+      arredondadas.
+- [ ] **FS8 — Letras no lugar.** Na mesma frase, comparar com uma cópia sem fundo logo abaixo (ou
+      Ctrl+Z / Ctrl+Y) → nenhuma letra anda, a quebra de linha é a mesma e a altura da linha também.
+      Conferir de perto a primeira letra do trecho e a letra antes de um negrito: nenhuma fica
+      cortada (um "O" não vira "C").
+- [ ] **FS9 — Negrito, itálico e link.** Trecho pintado com negrito, itálico e link no meio,
+      quebrando de linha → um retângulo contínuo por linha, sem degraus; a folga da quebra aparece
+      também quando a linha termina num negrito ou link.
+- [ ] **FS10 — Título e lista.** Um título (H2) e um item de lista pintados que quebrem de linha →
+      igual; no título a folga também não cobre a letra de antes.
+- [ ] **FS11 — Vizinhos e fundo do bloco.** Dois trechos de cores diferentes colados e um trecho
+      pintado num bloco com fundo verde → nenhum cobre letra do outro; o fundo do texto fica por
+      cima do fundo do bloco.
+- [ ] **FS12 — Prévia e Ctrl+F.** Passar o mouse pelas cores num trecho que quebra de linha → a
+      prévia é igual à de antes (sem a folga da quebra); Ctrl+F achando uma palavra dentro do trecho
+      → o destaque da busca aparece normal.
+- [ ] **FS13 — Zoom e temas.** Repetir FS7 em 100%, 150% e 200%, claro e escuro → sem linha de
+      pixels a mais embaixo da faixa.
+- [ ] **FS14 — Exportar.** Exportar a página em HTML e PDF → as quebras com a mesma folga e corte
+      reto; Word → igual ao de antes (sem folga).
+
+**Licenças de terceiros**
+
+- [ ] **FS15 — Lista completa.** Configurações › Sobre e suporte › Licenças de terceiros → aparecem
+      BlockNote (com o aviso da MPL-2.0), React, Mantine, ProseMirror, Tiptap, docx, Shiki e o
+      electron-updater; não aparecem TypeScript, ESLint, Vite, electron-builder nem pacotes
+      `@types/...`. A lista vai até o fim com a roda do mouse.
+
+**Anexos sem uso** (Configurações › Cofre)
+
+- [ ] **FS16 — Procurar.** Numa página de teste, colar 3 imagens e anexar um PDF; esperar 1 hora (ou
+      usar um cofre de teste com anexos antigos); apagar 2 imagens e o PDF da página. Clicar em
+      "Procurar anexos sem uso" → aparecem só esses 3, com miniatura das imagens, tamanho, data e o
+      total em KB/MB. A imagem que ficou na página **não** aparece.
+- [ ] **FS17 — Lixeira, capa e página aberta.** Mandar para a Lixeira uma página com imagem, pôr
+      uma capa de imagem em outra e colar uma imagem nova numa página aberta e já procurar → nenhuma
+      delas aparece (a da Lixeira continua em uso; a colada agora tem menos de 1 hora e foi gravada).
+- [ ] **FS18 — Quarentena.** "Mover 3 anexos para a quarentena…" → a caixa explica que nada é
+      apagado; confirmar → mensagem com quantos foram; "Na quarentena: 3 arquivos". Em Abrir pasta,
+      conferir a pasta `anexos-sem-uso\<data>` com os 3 arquivos, e que eles saíram de `anexos`.
+- [ ] **FS19 — Desfazer traz de volta.** Logo depois de FS18, voltar à página e usar Ctrl+Z até a
+      imagem apagada voltar → ela aparece normalmente (voltou sozinha da quarentena para `anexos`).
+- [ ] **FS20 — Devolver todos.** "Devolver todos" → os arquivos voltam para `anexos` e a pasta
+      `anexos-sem-uso` some.
+- [ ] **FS21 — Página que não abre.** Com o app fechado, estragar uma página de teste (apagar o fim
+      do `paginas/<id>.json` dela). Abrir e procurar → mensagem dizendo qual página não pôde ser lida
+      e que a procura foi cancelada; nada muda. Consertar ou apagar o arquivo depois.
+- [ ] **FS22 — Restaurar backup com anexo na quarentena.** Ligar o backup, fazer um backup, apagar a
+      imagem de uma página e mandá-la para a quarentena; apagar a cópia dela na pasta `anexos` do
+      backup; "Restaurar backup…" e escolher o backup feito → a imagem volta e aparece. Repetir com
+      "Restaurar uma página…".
+- [ ] **FS23 — Esvaziar.** Mandar algo para a quarentena e "Esvaziar a quarentena…" → caixa de
+      perigo (foco em Cancelar), "não pode ser desfeito"; confirmar → mensagem com quantos foram
+      apagados e a pasta some. Se antes uma página voltou a usar um deles (FS22), ele volta para
+      `anexos` em vez de ser apagado.
+- [ ] **FS24 — Anexo apagado de vez.** Depois de FS23, restaurar um backup que use um anexo apagado
+      (e sem cópia na pasta `anexos` do backup) → a restauração acontece e um aviso diz quantas
+      imagens/arquivos faltam e como recuperar; a imagem aparece como "Imagem indisponível".
+- [ ] **FS25 — Registro.** Configurações › Sobre e suporte › registro de erros (ou o
+      `meu-caderno.log`) → linhas "Anexos sem uso: movidos para a quarentena / devolvidos / apagados
+      de vez" com o nome técnico (hash) e o tamanho de cada arquivo, sem texto das páginas nem nome
+      original de arquivo.
+- [ ] **FS26 — Portátil, instalado e Store.** FS16, FS18 e FS20 na versão portátil, na instalada e
+      na da Microsoft Store (cada uma com o seu cofre de teste) → igual nas três.

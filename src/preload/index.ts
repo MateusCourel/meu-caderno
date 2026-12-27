@@ -23,6 +23,13 @@ const api = {
   escolherPastaBackup: () => ipcRenderer.invoke('backup:escolherPasta'),
   abrirPastaBackup: () => ipcRenderer.invoke('backup:abrirPasta'),
   restaurarBackup: () => ipcRenderer.invoke('backup:restaurar'),
+  // anexos sem uso (main/anexosSemUso.ts): `emUso` = anexos da tela ainda não gravados
+  anexosSemUsoProcurar: (emUso: string[]) => ipcRenderer.invoke('anexosSemUso:procurar', emUso),
+  anexosSemUsoMover: (nomes: string[], emUso: string[]) =>
+    ipcRenderer.invoke('anexosSemUso:mover', nomes, emUso),
+  anexosSemUsoQuarentena: () => ipcRenderer.invoke('anexosSemUso:quarentena'),
+  anexosSemUsoDevolver: () => ipcRenderer.invoke('anexosSemUso:devolver'),
+  anexosSemUsoEsvaziar: (emUso: string[]) => ipcRenderer.invoke('anexosSemUso:esvaziar', emUso),
   // restaurar UMA página de um backup: só o nome do backup e o id da página (nunca caminhos)
   backupsParaPagina: () => ipcRenderer.invoke('backupPagina:listar'),
   arvoreDoBackup: (backup: string) => ipcRenderer.invoke('backupPagina:arvore', backup),

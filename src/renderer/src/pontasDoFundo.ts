@@ -15,6 +15,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
    Ctrl+Z ou na gravação. Trecho = letras seguidas com o MESMO fundo no mesmo bloco de texto.
    Rodada 2 (desempenho): a cada mudança só os blocos de texto tocados são refeitos.
    1.3, rodada 1: as pontas também ganham folga (folga-ini/folga-fim, ver folgaAntes abaixo).
+   1.3, rodada 2: folga também onde a LINHA QUEBRA, com corte reto (ver partesDoTrecho).
    ========================================================= */
 
 const fundoDe = (no: NoPM): string | null => {
@@ -34,6 +35,69 @@ export const folgaAntes = (vizinha: string | null): boolean =>
   vizinha === null || /\s/.test(vizinha)
 export const folgaDepois = (vizinha: string | null): boolean =>
   vizinha === null || !/[\p{L}\p{N}]/u.test(vizinha)
+
+/* FOLGA NA QUEBRA DE LINHA (1.3, rodada 2). O <span> do fundo usa box-decoration-break: slice
+   (estilo.css): cantos e folga só na primeira e na última ponta do trecho, e na quebra a faixa é
+   cortada reto exatamente na letra. Com clone, cada pedaço de linha ganharia a folga, mas também
+   os cantos arredondados (e o <span> da ponta, se quebrasse, ficaria redondo no meio do trecho).
+   Por isso o fundo tem duas camadas da mesma cor (opaca: a sobreposição não aparece):
+   - por fora, o <span> do fundo (slice): pontas reais arredondadas, com a folga delas
+   - por dentro, decorações sem fundo próprio (clone, sem cantos) que só desenham sombras da cor
+     do fundo, para fora da caixa: a folga da quebra (estilo.css). Sombra e não padding: padding
+     ou margem dos lados no meio da palavra cortam o kerning (a letra anda)
+   O Chromium pinta o fundo e a sombra de cada <span> DEPOIS das letras dos <span> anteriores da
+   linha: uma sombra para a ESQUERDA cobriria o fim da letra de antes (o "O" virava "C"). Para a
+   direita não há perigo (o que vem depois é pintado por cima). Então:
+   - faixa-meio (do fim da 1ª letra ao começo da última): sombra para a direita, em todo pedaço
+     de linha: a faixa passa a folga da última letra da linha que quebra
+   - faixa-esq (junto com faixa-meio): sombra também para a esquerda, só a partir de um espaço.
+     A linha só continua depois de um espaço, e a sombra, no meio da linha, cobre só um pedaço
+     do espaço (que não tem tinta). Num pedaço que começa no meio da palavra (negrito, link...),
+     ela só começa depois do primeiro espaço
+   - faixa-ponta-ini / faixa-ponta-fim: a 1ª e a última letra, com a sombra só para DENTRO do
+     trecho (a do fim só depois de um espaço), para quando a linha quebra bem ao lado delas
+   O meio deixa de fora a primeira e a última letra: as sombras dele não chegam no canto
+   arredondado (o canto tem 3 px e a folga, 2,4 px: a letra da ponta precisa de uns 5,4 px de
+   largura; uma letra estreita (i, l, j, pontuação) deixa de fora mais uma, menos quando essa
+   outra é um espaço ou um hífen, onde a linha pode quebrar). Quebra depois de hífen ou traço:
+   sem a folga do começo da linha seguinte (a sombra cobriria o traço) */
+const ESTREITA = /^[\s\p{P}\p{S}iljIíìîïıĺļľłfrt1|]$/u
+const QUEBRA = /^[\s\-\u2010\u2013\u2014/]$/u // a linha pode quebrar aqui
+const grafemas = new Intl.Segmenter('pt', { granularity: 'grapheme' })
+/** quantas unidades (UTF-16) deixar de fora numa ponta do trecho: 1 letra (2 se for estreita),
+ *  sem partir um emoji ou uma letra com acento combinado */
+function pontaDeFora(texto: string, doFim: boolean): number {
+  const pedaco = doFim ? texto.slice(-24) : texto.slice(0, 24)
+  const l = [...grafemas.segment(pedaco)].map((g) => g.segment)
+  if (doFim) l.reverse()
+  if (!l.length) return 0
+  const n = ESTREITA.test(l[0]) && l.length > 1 && !QUEBRA.test(l[1]) ? 2 : 1
+  return l.slice(0, n).reduce((t, g) => t + g.length, 0)
+}
+const ESPACO = /\s/
+/** as decorações de sombra de um trecho, em posições relativas ao começo dele: [de, ate, classes].
+ *  `texto` = as letras do trecho; `cortes` = onde começa cada pedaço (nó de texto) depois do 1º.
+ *  Vazio se o trecho é curto demais para ter meio */
+export function partesDoTrecho(texto: string, cortes: number[] = []): [number, number, string][] {
+  const m0 = pontaDeFora(texto, false)
+  const m1 = texto.length - pontaDeFora(texto, true)
+  if (m0 >= m1) return []
+  const depoisDeEspaco = (i: number): boolean => i > 0 && ESPACO.test(texto[i - 1])
+  const corte = new Set(cortes)
+  const partes: [number, number, string][] = [[0, m0, 'faixa-ponta-ini']]
+  let de = m0
+  let esq = depoisDeEspaco(m0)
+  for (let i = m0 + 1; i < m1; i++) {
+    const agora = depoisDeEspaco(i) ? true : corte.has(i) ? false : esq
+    if (agora === esq) continue
+    partes.push([de, i, esq ? 'faixa-meio faixa-esq' : 'faixa-meio'])
+    de = i
+    esq = agora
+  }
+  partes.push([de, m1, esq ? 'faixa-meio faixa-esq' : 'faixa-meio'])
+  if (depoisDeEspaco(m1)) partes.push([m1, texto.length, 'faixa-ponta-fim'])
+  return partes
+}
 
 /** classes da ponta: `fundo-ini`/`fundo-fim` (cantos) e `folga-ini`/`folga-fim` (folga) */
 const classes = (ini: boolean, fim: boolean, antes: string | null, depois: string | null): string =>
@@ -58,8 +122,12 @@ function pontasDoBloco(no: NoPM, pos: number, decos: Decoration[]): void {
   let fim = 0
   let antes: string | null = null // a letra logo antes do trecho
   let ultima: string | null = null // a última letra do nó anterior (null: começo ou não é texto)
+  let letras = '' // o texto do trecho (para as sombras)
+  let cortes: number[] = [] // onde começa cada pedaço do trecho depois do 1º (em letras)
   const fechar = (depois: string | null): void => {
     if (cor === null) return
+    for (const [a, b, classe] of partesDoTrecho(letras, cortes))
+      decos.push(Decoration.inline(ini + a, ini + b, { class: classe }))
     if (fim === fimPrimeiro)
       decos.push(Decoration.inline(ini, fim, { class: classes(true, true, antes, depois) }))
     else {
@@ -74,12 +142,16 @@ function pontasDoBloco(no: NoPM, pos: number, decos: Decoration[]): void {
     if (c !== null && c === cor) {
       iniUltimo = de
       fim = de + filho.nodeSize
+      cortes.push(letras.length)
+      letras += texto
     } else {
       fechar(texto ? texto[0] : null)
       cor = c
       antes = ultima
       ini = iniUltimo = de
       fim = fimPrimeiro = de + filho.nodeSize
+      letras = texto
+      cortes = []
     }
     ultima = texto ? texto[texto.length - 1] : null
   })
@@ -135,7 +207,40 @@ export function pontasNoHtml(raiz: ParentNode): void {
       s1.style.borderTopRightRadius = s1.style.borderBottomRightRadius = '3px'
       if (folgaAntes(antes)) ini.classList.add('folga-ini')
       if (folgaDepois(depois)) s1.classList.add('folga-fim')
+      meioNoHtml(textos.slice(i, j + 1), ini.style.backgroundColor)
       i = j + 1
+    }
+  }
+}
+
+/** HTML exportado: as mesmas decorações de sombra do app (partesDoTrecho), cada uma num
+ *  <span> próprio, um por nó de texto. A cor das sombras (--faixa) é a do <span> do fundo, que no
+ *  HTML exportado vem no style dele */
+function meioNoHtml(textos: Text[], cor: string): void {
+  const todo = textos.map((t) => t.data).join('')
+  const cortes: number[] = []
+  let soma = 0
+  for (const t of textos.slice(0, -1)) cortes.push((soma += t.data.length))
+  const partes = partesDoTrecho(todo, cortes)
+  let pos = 0
+  for (const t0 of textos) {
+    const comeco = pos
+    pos += t0.data.length
+    let resto: Text | null = t0 // o que falta embrulhar deste nó (começa em `comeco + andou`)
+    let andou = 0
+    for (const [a, b, classe] of partes) {
+      const de = Math.max(a, comeco)
+      const ate = Math.min(b, pos)
+      if (!resto || de >= ate) continue
+      let alvo: Text = resto
+      if (de - comeco > andou) alvo = alvo.splitText(de - comeco - andou)
+      resto = ate - de < alvo.data.length ? alvo.splitText(ate - de) : null
+      andou = ate - comeco
+      const envolto = alvo.ownerDocument.createElement('span')
+      envolto.className = classe
+      if (cor) envolto.style.setProperty('--faixa', cor)
+      alvo.replaceWith(envolto)
+      envolto.appendChild(alvo)
     }
   }
 }

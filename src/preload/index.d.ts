@@ -150,6 +150,18 @@ declare global {
     anexos: number
   }
 
+  /** Configurações › Cofre › "Procurar anexos sem uso" (main/anexosSemUso.ts) */
+  interface ResultadoAnexosSemUso {
+    /** do maior para o menor; nome = o do arquivo na pasta "anexos" (hash do conteúdo) */
+    anexos: { nome: string; tamanho: number; data: number; imagem: boolean }[]
+    /** soma dos tamanhos (bytes) */
+    tamanho: number
+    emUso: number
+    /** sem uso, mas de menos de 1 hora: ficam de fora */
+    recentes: number
+    paginas: number
+  }
+
   interface ResultadoRestaurarPagina {
     /** id novo da página restaurada (as subpáginas vêm dentro dela) */
     raiz: string
@@ -197,7 +209,11 @@ declare global {
       lerIndice: () => Promise<EstadoIndice>
       salvarIndice: (indice: Indice) => Promise<void>
       reconstruirIndice: () => Promise<void>
-      restaurarUltimoBackup: () => Promise<{ arquivo: string; data?: number }>
+      restaurarUltimoBackup: () => Promise<{
+        arquivo: string
+        data?: number
+        anexosFaltando: number
+      }>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       lerPagina: (id: string) => Promise<any[] | null>
       salvarPagina: (id: string, blocos: unknown) => Promise<void>
@@ -211,7 +227,30 @@ declare global {
       definirBackupAtivo: (ativo: boolean) => Promise<void>
       escolherPastaBackup: () => Promise<boolean>
       abrirPastaBackup: () => Promise<string>
-      restaurarBackup: () => Promise<boolean>
+      /** false = cancelou; senão quantos anexos citados pelas páginas restauradas não
+       *  foram achados (nem no backup nem na quarentena de anexos sem uso) */
+      restaurarBackup: () => Promise<false | { anexosFaltando: number }>
+      /** anexos que nenhuma página, capa ou ícone usa (não muda nada). Lança erro (com a
+       *  mensagem) se alguma página não puder ser lida */
+      anexosSemUsoProcurar: (emUso: string[]) => Promise<ResultadoAnexosSemUso>
+      /** move os escolhidos (que continuarem sem uso) para a quarentena, dentro do cofre */
+      anexosSemUsoMover: (
+        nomes: string[],
+        emUso: string[]
+      ) => Promise<{
+        movidos: number
+        tamanho: number
+        ficaram: number
+        falhas: number
+        pasta: string
+      }>
+      anexosSemUsoQuarentena: () => Promise<{ arquivos: number; tamanho: number; lotes: number }>
+      /** devolve tudo o que está na quarentena para a pasta de anexos */
+      anexosSemUsoDevolver: () => Promise<{ devolvidos: number; tamanho: number; falhas: number }>
+      /** apaga de vez a quarentena (o que voltou a ser usado volta para os anexos) */
+      anexosSemUsoEsvaziar: (
+        emUso: string[]
+      ) => Promise<{ apagados: number; tamanho: number; devolvidos: number; falhas: number }>
       backupsParaPagina: () => Promise<ItemBackupPagina[]>
       arvoreDoBackup: (backup: string) => Promise<ArvoreBackupPagina>
       previaDoBackup: (backup: string, pagina: string) => Promise<PreviaBackupPagina>

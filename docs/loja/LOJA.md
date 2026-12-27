@@ -147,15 +147,16 @@ O que há de novo na 1.2
 
 ### Notas da versão 1.3 ("O que há de novo") — RASCUNHO
 
-Rodada 1; completar com o que entrar nas próximas rodadas (2: anexos órfãos).
-[CONFERIR o limite do campo na hora]
+~500 caracteres (como na 1.2). Rodadas 1 e 2. [CONFERIR o limite do campo na hora]
 
 O que há de novo na 1.3
-• Marca-texto mais bonito: uma pequena folga nas pontas e as letras cobertas por inteiro, sem
-  mexer no texto. Vale também para o HTML e o PDF.
-• Página com algum conteúdo estranho não deixa mais o editor em branco: o app mostra o que
-  consegue, avisa o que ficou de fora e não apaga nada.
-• App menor: instalação mais leve, sem mudar nada no uso.
+• Marca-texto com folga nas pontas e onde a linha quebra; também no HTML e no PDF.
+• Página com conteúdo estranho não deixa mais o editor em branco: o app mostra o que
+  consegue e não apaga nada.
+• A roda do mouse numa janela (Novidades, Configurações...) rola só a janela.
+• Novo: "Procurar anexos sem uso" (Configurações › Cofre) guarda numa quarentena os arquivos
+  que nenhuma página usa. Nada é apagado sem você pedir.
+• App menor: instalação mais leve.
 
 ### Outros campos
 

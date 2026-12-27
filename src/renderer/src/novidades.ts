@@ -15,7 +15,10 @@ export const NOVIDADES: Novidade[] = [
     itens: [
       'Marca-texto mais bonito: o fundo do texto ganhou uma pequena folga antes da primeira e depois da última letra, e cobre as letras inteiras (as pernas do g, j, p, q, y e os acentos) sem encostar nas linhas de cima e de baixo. O texto não sai do lugar. Vale também para o HTML e o PDF exportados.',
       'Página com algum conteúdo estranho (vindo de outro app, de uma versão diferente ou de um arquivo mexido à mão) não deixa mais o editor em branco: o app mostra tudo o que consegue e avisa o que ficou de fora. Nada é apagado, nem quando você edita o resto da página.',
-      'App menor: o instalador e a versão portátil ficaram bem mais leves, sem mudar nada no uso.'
+      'App menor: o instalador e a versão portátil ficaram bem mais leves, sem mudar nada no uso.',
+      'A roda do mouse em cima de uma janela (Novidades, Atalhos, Configurações, Licenças…) rola só a janela, nunca a página de trás. A lista comprida das Novidades agora rola até o fim.',
+      'Marca-texto: onde a linha quebra, o fundo passa um pouquinho da última letra e começa um pouquinho antes da primeira letra da linha de baixo, com o corte reto.',
+      'Configurações › Cofre › “Procurar anexos sem uso”: acha imagens e arquivos que nenhuma página usa mais e os guarda numa quarentena dentro do cofre. Nada é apagado sem você pedir, e dá para devolver tudo.'
     ]
   },
   {

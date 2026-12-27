@@ -88,7 +88,12 @@ export default function Recuperacao({ problema, onTentarDeNovo }: Props): React.
       const r = await window.api.restaurarUltimoBackup()
       await avisar({
         titulo: 'Backup restaurado',
-        texto: `O caderno voltou ao backup de ${r.data ? dataLegivel(r.data) : r.arquivo}. A tela vai recarregar.`
+        texto:
+          `O caderno voltou ao backup de ${r.data ? dataLegivel(r.data) : r.arquivo}.` +
+          (r.anexosFaltando
+            ? ` ${r.anexosFaltando === 1 ? '1 imagem ou arquivo usado pelas páginas não foi encontrado' : `${r.anexosFaltando} imagens ou arquivos usados pelas páginas não foram encontrados`} (nem no backup nem na quarentena de anexos sem uso).`
+            : '') +
+          ' A tela vai recarregar.'
       })
       location.reload()
     })

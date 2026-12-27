@@ -113,6 +113,9 @@ const CSS = `
   [data-style-type="backgroundColor"] { padding: 0.0625em 0; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
   .folga-ini { padding-left: 2.5px; margin-left: -2.5px; }
   .folga-fim { padding-right: 2.5px; margin-right: -2.5px; }
+  .faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim { padding: 0.0625em 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; box-shadow: 2.5px 0 0 0 var(--faixa, transparent); }
+  .faixa-ponta-fim { box-shadow: -2.5px 0 0 0 var(--faixa, transparent); }
+  .faixa-meio.faixa-esq { box-shadow: -2.5px 0 0 0 var(--faixa, transparent), 2.5px 0 0 0 var(--faixa, transparent); }
 `
 
 async function documentoHtml(

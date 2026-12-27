@@ -59,6 +59,17 @@ import {
 } from './backupLer'
 import { registrarRestaurarPagina } from './restaurarPagina'
 import {
+  conferirAnexosDoCaderno,
+  devolverDaQuarentena,
+  esvaziarQuarentena,
+  estadoQuarentena,
+  moverParaQuarentena,
+  NOME_DE_ANEXO,
+  nomesValidos,
+  procurarSemUso,
+  restaurarQuarentena
+} from './anexosSemUso'
+import {
   abrirAnexo,
   gravarAnexo,
   gravarConvertido,
@@ -494,7 +505,7 @@ async function lerBackupValidado(arquivo: string): Promise<BackupValidado> {
   return { indice: pacote.indice, paginas }
 }
 
-async function restaurarBackup(arquivo: string): Promise<void> {
+async function restaurarBackup(arquivo: string): Promise<{ anexosFaltando: number }> {
   // 1) valida TUDO antes de tocar no cofre
   const { indice, paginas } = await lerBackupValidado(arquivo)
 
@@ -573,6 +584,10 @@ async function restaurarBackup(arquivo: string): Promise<void> {
         )
     }
   }
+  // 6) anexos citados pelas páginas restauradas que ainda faltam: voltam da quarentena de
+  //    anexos sem uso, se estiverem lá (anexosSemUso.ts). Os que faltarem mesmo, a tela avisa
+  const r = await conferirAnexosDoCaderno(cofre())
+  return { anexosFaltando: r.faltando }
 }
 
 /* =========================================================
@@ -819,8 +834,7 @@ function registrarIPC(): void {
       properties: ['openFile']
     })
     if (r.canceled || !r.filePaths[0]) return false
-    await restaurarBackup(r.filePaths[0])
-    return true
+    return restaurarBackup(r.filePaths[0]) // { anexosFaltando }
   })
   /* restaura o backup mais recente que estiver válido (usado na tela de recuperação) */
   tratar('backup:restaurarUltimo', async () => {
@@ -833,8 +847,8 @@ function registrarIPC(): void {
       } catch {
         continue // backup inválido: tenta o anterior
       }
-      await restaurarBackup(arq)
-      return { arquivo: basename(arq), data: dataDoBackup(arq) }
+      const { anexosFaltando } = await restaurarBackup(arq)
+      return { arquivo: basename(arq), data: dataDoBackup(arq), anexosFaltando }
     }
     throw new Error(
       'Nenhum dos ' + backups.length + ' backups encontrados está válido. Nada foi alterado.'
@@ -850,8 +864,31 @@ function registrarIPC(): void {
     arqIndice,
     marcarAlterado: () => {
       alterado = true
-    }
+    },
+    // anexo que não está no backup, mas está na quarentena de anexos sem uso: volta de lá
+    daQuarentena: async (nome) => (await devolverDaQuarentena(cofre(), [nome])).has(nome)
   })
+
+  /* ---------- anexos sem uso (anexosSemUso.ts): procurar, quarentena, devolver, esvaziar ----------
+     A tela manda os anexos que ela usa e ainda não gravou (página aberta, rascunhos): esses
+     nunca entram. Tudo é conferido de novo aqui antes de mover ou apagar */
+  tratar('anexosSemUso:procurar', (_e, emUso: unknown) =>
+    procurarSemUso(cofre(), nomesValidos(emUso))
+  )
+  tratar('anexosSemUso:mover', async (_e, nomes: unknown, emUso: unknown) => {
+    const r = await moverParaQuarentena(cofre(), nomesValidos(nomes), nomesValidos(emUso))
+    if (r.movidos) alterado = true
+    return r
+  })
+  tratar('anexosSemUso:quarentena', () => estadoQuarentena(cofre()))
+  tratar('anexosSemUso:devolver', async () => {
+    const r = await restaurarQuarentena(cofre())
+    if (r.devolvidos) alterado = true
+    return r
+  })
+  tratar('anexosSemUso:esvaziar', (_e, emUso: unknown) =>
+    esvaziarQuarentena(cofre(), nomesValidos(emUso))
+  )
 
   tratar('tema:definir', (_e, tema: string) => {
     nativeTheme.themeSource = tema === 'escuro' ? 'dark' : tema === 'claro' ? 'light' : 'system'
@@ -1264,13 +1301,23 @@ if (!app.requestSingleInstanceLock()) {
         // endereço com "%" mal formado (ex.: cofre://anexo/%E0): o decodeURIComponent lançaria
         // erro; vira 404 e a imagem mostra o cartão "Imagem indisponível"
         let nome: string
+        let soMiniatura: boolean // a lista de anexos sem uso: só mostra, não traz da quarentena
         try {
-          nome = basename(decodeURIComponent(new URL(req.url).pathname))
+          const u = new URL(req.url)
+          nome = basename(decodeURIComponent(u.pathname))
+          soMiniatura = u.searchParams.has('miniatura')
         } catch {
           return new Response('Endereço inválido', { status: 404 })
         }
         if (!nome) return new Response('Endereço inválido', { status: 404 })
-        return net.fetch(pathToFileURL(join(dirAnexos(), nome)).toString())
+        const arq = join(dirAnexos(), nome)
+        // na quarentena de anexos sem uso (anexosSemUso.ts) e pedido de novo (Desfazer, colar
+        // de novo, restaurar): volta para a pasta "anexos" e aparece normalmente
+        if (!soMiniatura && !existsSync(arq) && NOME_DE_ANEXO.test(nome))
+          return devolverDaQuarentena(cofre(), [nome]).then(() =>
+            net.fetch(pathToFileURL(arq).toString())
+          )
+        return net.fetch(pathToFileURL(arq).toString())
       })
 
       registrarIPC()

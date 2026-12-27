@@ -6,11 +6,12 @@ import { SecaoIA } from './Assistente'
 import { esquecerMover } from './moverBlocos'
 import { CaixaAviso, TEMPO_AVISO_PAINEL } from './CaixaAviso'
 import { instalarAtualizacao, useAtualizacao } from './atualizacao'
-import { confirmar } from './Confirmar'
+import { avisar, confirmar } from './Confirmar'
 import Painel from './Painel'
 import TextoLicencas from './TextoLicencas'
 import { usePrenderFoco } from './prenderFoco'
 import icone from './assets/icone.png'
+import SecaoAnexosSemUso from './AnexosSemUso'
 
 /** mensagem do painel: andamento (fica enquanto a tarefa roda), ok (some sozinha) ou erro
  *  (fica até fechar). `n` muda a cada mensagem (o tempo recomeça). */
@@ -128,7 +129,19 @@ export default function Configuracoes({
       if (!ok) return
       esquecerMover() // nada de colar no caderno restaurado blocos recortados antes
       await salvarTudo()
-      if (await window.api.restaurarBackup()) location.reload()
+      const r = await window.api.restaurarBackup()
+      if (!r) return
+      // anexos citados pelas páginas restauradas que não estavam nem no backup nem na quarentena
+      // de anexos sem uso (main/anexosSemUso.ts): avisa antes de recarregar
+      if (r.anexosFaltando)
+        await avisar({
+          titulo: 'Backup restaurado, com anexos faltando',
+          texto: `${r.anexosFaltando === 1 ? '1 imagem ou arquivo usado pelas páginas restauradas não foi encontrado' : `${r.anexosFaltando} imagens ou arquivos usados pelas páginas restauradas não foram encontrados`} nem no backup nem na quarentena de anexos sem uso. Eles aparecem como “Imagem indisponível”.`,
+          itens: [
+            'Se você esvaziou a quarentena, eles só voltam de um backup mais antigo que ainda os tenha, ou de uma cópia antiga da pasta “anexos” do cofre.'
+          ]
+        })
+      location.reload()
     })
 
   const trocarCofre = (): Promise<void> =>
@@ -267,6 +280,12 @@ export default function Configuracoes({
                 ? 'Versão portátil: o cofre fica ao lado do .exe.'
                 : 'Versão instalada.'}
           </p>
+          <SecaoAnexosSemUso
+            ocupado={ocupado}
+            tarefa={tarefa}
+            mostrar={mostrar}
+            salvarTudo={salvarTudo}
+          />
         </section>
 
         <SecaoIA statusInicial={statusIA} />

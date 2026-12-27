@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { enviarArquivo } from './anexos'
 import { CaixaAviso } from './CaixaAviso'
 import { GRADIENTES } from './capas'
+import { useSegurarRoda } from './rodaNoPainel'
 
 /* ================= janela de escolha ================= */
 type Aba = 'galeria' | 'enviar' | 'web'
@@ -182,6 +183,8 @@ export default function SeletorCapa({
   const [ocupado, setOcupado] = useState('')
   const [erro, setErro] = useState('')
   const caixa = useRef<HTMLDivElement>(null)
+  // roda do mouse: rola a janela da capa e, no fim da lista, não passa para a página (rodaNoPainel.ts)
+  useSegurarRoda(caixa, { soNaCaixa: true })
   const escolherArquivo = useRef<HTMLInputElement>(null)
 
   // enquanto a janela está aberta, soltar fora da área de soltar não faz nada: nem insere a

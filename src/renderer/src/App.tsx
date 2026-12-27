@@ -648,8 +648,8 @@ export default function App(): React.JSX.Element {
     const extras = [
       r.anexosFaltando
         ? r.anexosFaltando === 1
-          ? '1 anexo não foi encontrado no backup'
-          : `${r.anexosFaltando} anexos não foram encontrados no backup`
+          ? '1 anexo não foi encontrado (nem no backup nem na quarentena de anexos sem uso)'
+          : `${r.anexosFaltando} anexos não foram encontrados (nem no backup nem na quarentena de anexos sem uso)`
         : '',
       r.semConteudo
         ? r.semConteudo === 1

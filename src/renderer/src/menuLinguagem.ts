@@ -4,7 +4,9 @@
      ele não intercepta os cliques nem as teclas)
    - Campo de busca no topo; setas ↑/↓, Enter escolhe, Esc fecha
    - A linguagem atual aparece marcada com ✓
+   - A roda do mouse rola a lista e, no fim dela, não passa para a página (rodaNoPainel.ts)
    ========================================================= */
+import { segurarRoda } from './rodaNoPainel'
 
 export interface OpcaoLinguagem {
   id: string
@@ -180,6 +182,7 @@ export function abrirMenuLinguagem(o: Opcoes): void {
   document.addEventListener('mousedown', aoPressionarFora, true)
   window.addEventListener('scroll', aoRolarOuRedimensionar, true)
   window.addEventListener('resize', aoRolarOuRedimensionar)
+  const soltarRoda = segurarRoda(menu)
 
   let fechado = false
   const fechar = (devolverFoco: boolean): void => {
@@ -189,6 +192,7 @@ export function abrirMenuLinguagem(o: Opcoes): void {
     document.removeEventListener('mousedown', aoPressionarFora, true)
     window.removeEventListener('scroll', aoRolarOuRedimensionar, true)
     window.removeEventListener('resize', aoRolarOuRedimensionar)
+    soltarRoda()
     menu.remove()
     o.ancora.setAttribute('aria-expanded', 'false')
     o.aoFechar(devolverFoco)

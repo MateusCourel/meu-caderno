@@ -611,6 +611,57 @@ input {
   gap: 8px;
   margin: 8px 0;
 }
+/* Configurações › Cofre › anexos sem uso (AnexosSemUso.tsx): lista com miniatura, nome (o hash
+   do conteúdo), tamanho e data; rola por dentro (a roda fica nela: rodaNoPainel.ts) */
+.anexos-sem-uso {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--borda);
+}
+.anexos-lista {
+  list-style: none;
+  margin: 6px 0 8px;
+  padding: 0;
+  max-height: min(260px, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+.anexos-lista li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.anexos-lista li + li {
+  border-top: 1px solid var(--borda);
+}
+.anexos-lista img,
+.anexos-icone {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+}
+.anexos-nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Consolas, monospace;
+}
+.anexos-info {
+  flex: none;
+  color: var(--sutil);
+  opacity: 0.8;
+}
 .check {
   display: flex;
   align-items: center;
@@ -716,14 +767,20 @@ input {
   position: absolute;
   right: 24px;
   bottom: 12px;
+  /* 1.3 r2: acima do ícone grande da página, que sobe para cima da capa e, na janela estreita,
+     cobria o "Trocar capa"; escondidos, não pegam o clique do ícone */
+  z-index: 1;
   display: flex;
   gap: 6px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.15s;
 }
 .capa:hover .capa-acoes,
+.capa:focus-within .capa-acoes,
 .capa.reposicionando .capa-acoes {
   opacity: 1;
+  pointer-events: auto;
 }
 .capa-acoes button {
   padding: 4px 10px;
@@ -1888,7 +1945,7 @@ mark {
   border-radius: 0;
   box-decoration-break: slice;
   -webkit-box-decoration-break: slice;
-  padding-block: min(0.0625em, max(0px, (1lh - 1.25em) / 4));
+  padding-block: var(--fundo-alto);
 }
 .bn-editor [data-style-type='backgroundColor']:has(.fundo-ini),
 .bn-editor [data-style-type='backgroundColor'].previa-ini {
@@ -1909,6 +1966,93 @@ mark {
 .bn-editor [data-style-type='backgroundColor'].previa-folga-fim {
   padding-inline-end: var(--fundo-folga);
   margin-inline-end: calc(-1 * var(--fundo-folga));
+}
+/* 1.3, rodada 2: FOLGA NA QUEBRA DE LINHA, com corte reto. Por dentro do <span> do fundo,
+   decorações (pontasDoFundo.ts, partesDoTrecho) sem fundo próprio desenham, em CADA pedaço de
+   linha (clone), sombras da cor do fundo: a faixa passa a folga da última letra da linha que
+   quebra e começa a folga antes da primeira letra da linha seguinte, com corte reto (sem cantos).
+   As pontas reais continuam com o <span> de fora (slice, cantos de 3 px).
+   Sombra, e não padding + margem negativa como nas pontas: margem, padding ou borda dos lados
+   num <span> no meio da palavra cortam o kerning do Chromium (medido: "lev|e" em itálico andava
+   0,34 px), e a sombra é só pintura (não mexe em letra nem na quebra). Sombra para a esquerda só
+   em faixa-esq (depois de um espaço): ela é pintada por cima do que vem antes na linha. A cor é a mesma variável que pinta o <span> do fundo (claros:
+   --bn-colors-highlights-*-background, que o tema escuro e o "claro dentro de forte" trocam;
+   fortes: --fundo-forte). Resultado do Ctrl+F e prévia da cor (o PM junta as decorações no
+   mesmo <span>) ficam sem: eles têm a cor deles */
+.bn-editor {
+  --fundo-alto: min(0.0625em, max(0px, (1lh - 1.25em) / 4));
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='gray']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-gray-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='brown']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-brown-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='red']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-red-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='orange']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-orange-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='yellow']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-yellow-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='green']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-green-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='blue']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-blue-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='purple']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-purple-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value='pink']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--bn-colors-highlights-pink-background);
+}
+.bn-editor
+  [data-style-type='backgroundColor'][data-value$='-forte']
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim) {
+  --faixa: var(--fundo-forte);
+}
+/* Cada sombra é a própria caixa andando a folga inteira para o lado, sem espalhar (o
+   espalhamento também iria para trás e, num título, cobria a letra de antes). A altura vem do
+   padding de cima e de baixo, igual ao do <span> do fundo (padding vertical não mexe na letra nem
+   na linha): sombras deslocadas para cima e para baixo deixavam, em 150%, meia linha de pixels
+   abaixo da faixa (o fundo é alinhado aos pixels da tela, a sombra não). As pontas: sombra só
+   para DENTRO do trecho (a do fim só existe depois de um espaço), para quando a linha quebra bem
+   ao lado delas; o lado de fora fica a folga para dentro da letra, longe do canto redondo */
+.bn-editor
+  :is(.faixa-meio, .faixa-ponta-ini, .faixa-ponta-fim):not(.procura-achado, [data-previa]) {
+  padding-block: var(--fundo-alto);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  box-shadow: var(--fundo-folga) 0 0 0 var(--faixa, transparent);
+}
+.bn-editor .faixa-ponta-fim:not(.procura-achado, [data-previa]) {
+  box-shadow: calc(-1 * var(--fundo-folga)) 0 0 0 var(--faixa, transparent);
+}
+.bn-editor .faixa-meio.faixa-esq:not(.procura-achado, [data-previa]) {
+  box-shadow:
+    calc(-1 * var(--fundo-folga)) 0 0 0 var(--faixa, transparent),
+    var(--fundo-folga) 0 0 0 var(--faixa, transparent);
 }
 
 /* tema escuro: fundo do bloco de código um pouco mais claro que a página */
@@ -3139,7 +3283,37 @@ mark {
   display: flex;
   flex-direction: column;
   padding: 0 20px 16px;
-  overflow: hidden;
+  /* 1.3 r2: era overflow: hidden, e a lista comprida das Novidades ficava cortada, sem rolar, e
+     a roda passava para a página de trás. Agora o corpo rola (topo e rodapé ficam à vista); as
+     listas que rolam sozinhas (Atalhos, Licenças, texto do suporte) encolhem e o corpo não rola */
+  overflow-y: auto;
+}
+.painel-corpo[tabindex]:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+/* 1.3 r2: a rolagem das áreas dos painéis e janelas não passa para a página de trás quando chega
+   no fim ou no começo (a outra trava é o ouvinte da roda do rodaNoPainel.ts) */
+.painel-corpo,
+.atalhos-lista,
+.texto-leitura,
+.lic-corpo,
+.modal,
+.confirmar,
+.paleta-lista,
+.seletor-capa,
+.mensagem-detalhes,
+.menu-linguagem-lista,
+.previa-ia pre,
+.manual-ia textarea,
+.rp-backups,
+.rp-paginas,
+.rp-previa,
+.bn-suggestion-menu,
+.bn-grid-suggestion-menu,
+.mantine-Menu-dropdown {
+  overscroll-behavior: contain;
 }
 .painel-corpo > p {
   margin: 0 0 8px;
@@ -3168,7 +3342,7 @@ mark {
 }
 .texto-leitura {
   flex: 1;
-  min-height: 300px;
+  min-height: min(300px, 40vh); /* 1.3 r2: janela pequena / zoom alto: cabe sem cortar */
   width: 100%;
   resize: none;
   padding: 10px 12px;
@@ -3372,7 +3546,7 @@ textarea::placeholder {
 }
 .lic-corpo {
   flex: 1;
-  min-height: 300px;
+  min-height: min(300px, 40vh); /* 1.3 r2: janela pequena / zoom alto: cabe sem cortar */
   overflow: auto;
   padding: 4px 12px 12px;
   border: 1px solid var(--borda);

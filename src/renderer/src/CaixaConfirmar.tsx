@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { useSegurarRoda } from './rodaNoPainel'
 
 /* =========================================================
    CAIXA DE CONFIRMAÇÃO DO APP (no lugar do confirm()/alert() do navegador)
@@ -44,6 +45,8 @@ export default function CaixaConfirmar({
 }): React.JSX.Element {
   const id = useId()
   const caixa = useRef<HTMLDivElement>(null)
+  // roda do mouse: rola a caixa (texto comprido), nunca o que está atrás (rodaNoPainel.ts)
+  useSegurarRoda(caixa)
   const botaoSim = useRef<HTMLButtonElement>(null)
   const botaoNao = useRef<HTMLButtonElement>(null)
   const temCancelar = opcoes.cancelar !== null

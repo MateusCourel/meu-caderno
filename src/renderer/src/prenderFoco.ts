@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
+import { useSegurarRoda } from './rodaNoPainel'
 
 /* =========================================================
    FOCO PRESO NOS PAINÉIS (o jeito do Painel.tsx, num lugar só)
@@ -12,6 +13,7 @@ import type { RefObject } from 'react'
      volta para ele
    - Esc fecha. Ouvido na janela, na captura; com dois painéis abertos (Atalhos por cima das
      Configurações), só o de cima responde (pilha)
+   - a roda do mouse rola o painel e nunca a página de trás (rodaNoPainel.ts)
    ========================================================= */
 
 export const FOCAVEIS =
@@ -33,6 +35,8 @@ export function usePrenderFoco(
   { pronto = true, segurarAtalhos = false }: OpcoesFoco = {}
 ): void {
   const fechar = useRef(onFechar)
+  // roda do mouse: rola o painel, nunca a página de trás (1.3, rodada 2)
+  useSegurarRoda(caixa, { pronto })
   useEffect(() => {
     fechar.current = onFechar
   }, [onFechar])

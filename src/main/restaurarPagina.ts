@@ -39,6 +39,8 @@ interface Dependencias {
   dirAnexos: () => string
   arqIndice: () => string
   marcarAlterado: () => void
+  /** traz de volta da quarentena de anexos sem uso (anexosSemUso.ts); true = voltou */
+  daQuarentena: (nome: string) => Promise<boolean>
 }
 
 /* ---------- limites ---------- */
@@ -519,7 +521,12 @@ export function registrarRestaurarPagina(dep: Dependencias): void {
       const origem = anexosBk ? join(anexosBk, nome) : null
       const st = origem ? await fs.lstat(origem).catch(() => null) : null
       if (!origem || !st || !st.isFile() || st.isSymbolicLink()) {
-        faltando++
+        // fora do backup: já está no cofre, ou volta da quarentena de anexos sem uso?
+        const noCofre = existsSync(join(dep.dirAnexos(), nome))
+        if (noCofre || (await dep.daQuarentena(nome).catch(() => false))) {
+          troca.set(nome, 'cofre://anexo/' + nome)
+          if (!noCofre) copiados++
+        } else faltando++
         continue
       }
       try {
